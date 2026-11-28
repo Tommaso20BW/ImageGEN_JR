@@ -46,8 +46,11 @@ class BlocchiTest(unittest.TestCase):
         self.assertIn('complimenti”.</i>\n\n', p['tg'])
         self.assertTrue(p['x'].startswith('🇮🇹🗣️ Luciano #Spalletti a @SkySport'))
         self.assertIsNone(p['limit'])
-        only_full = d.convert(TEXT.split('\n\n240')[0])['post']        # solo COMPLETO: anche X dal completo
-        self.assertTrue(only_full['x'].startswith('🗣️ Luciano #Spalletti a @SkySport post #JuveOmonia:\n\nPARTITA'))
+        only_full = d.convert(TEXT.split('\n\n240')[0])['post']        # solo COMPLETO: solo Telegram
+        self.assertIn('<b>PARTITA</b>', only_full['tg'])
+        self.assertEqual((only_full['x'], only_full['raw']['x']), ('', ''))
+        long_bare = d.convert(TEXT.split('\n\n240')[0].replace('COMPLETO\n\n', '') + ' ' + 'parola ' * 40)['post']
+        self.assertEqual(long_bare['x'], '')                           # senza etichetta ma lungo: è un completo
 
     def test_two_versions_without_labels(self):
         bare = TEXT.replace('COMPLETO\n\n', '').replace('240\n\n', '')
@@ -93,6 +96,13 @@ class SendTest(unittest.TestCase):
         self.assertIn('Luciano #Spalletti a @SkySport post', second.args[0])
         self.assertIn('Ekhator merita', second.args[0])                 # X: il 240
         self.assertEqual(second.kwargs['reply_to'], 11)
+
+    def test_only_full_goes_only_to_telegram(self):
+        tg = mock.Mock()
+        tg.copy_text.side_effect = [31]
+        raw = d.convert(TEXT.split('\n\n240')[0])['post']['raw']
+        self.assertEqual(d.send(tg, {'raw': raw}), [31])
+        self.assertEqual(tg.copy_text.call_count, 1)
 
 
 if __name__ == '__main__':

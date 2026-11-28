@@ -1,7 +1,7 @@
 """Dichiarazioni: testo già scritto (conferenza, intervista) -> versione Telegram e versione X.
 
 Si incolla il testo così come va pubblicato, anche diviso in blocchi con un'etichetta da sola sulla
-riga (COMPLETO, 240...): il completo va su Telegram, il 240 su X; con un blocco solo, va su tutti e due.
+riga (COMPLETO, 240...): il completo va su Telegram, il 240 su X; con un blocco solo, il 240 va su tutti e due e il completo solo su Telegram.
   Telegram: emoji del canale, chi parla in grassetto, temi in grassetto, parlato e testata in corsivo
             (<b>PARTITA</b> – <i>“…”.</i>),
             firma 👉 @Juventus_Reborn in fondo, come i post del canale;
@@ -283,21 +283,28 @@ def x_version(block):
     return '\n'.join(lines)
 
 
+SHORT_LIMIT = 240                                           # un testo senza etichetta fino a qui è un 240
+
+
 def pick(parts):
-    """(blocco per Telegram, blocco per X): con COMPLETO e 240 il completo va su Telegram e il 240 su X;
-    con un blocco solo, quello va su tutti e due."""
+    """(blocco per Telegram, blocco per X o None): con COMPLETO e 240 il completo va su Telegram e il 240 su X.
+    Un blocco solo: il 240 (o un testo corto senza etichetta) va su tutti e due, il completo solo su Telegram."""
     if not parts:
         return None, None
-    tg = next((p for p in parts if not p[0].isdigit()), parts[0])
-    x = next((p for p in parts if p[0].isdigit() or p[0] == 'BREVE'), tg)
+    short = lambda p: p[0].isdigit() or p[0] == 'BREVE'      # noqa: E731
+    tg = next((p for p in parts if not short(p)), parts[0])
+    x = next((p for p in parts if short(p)), None)
+    if x is None and not tg[0] and x_length(x_version(tg[1])) <= SHORT_LIMIT:
+        x = tg                                              # senza etichetta e corto: è già un 240
     return tg, x
 
 
 def render(parts):
     """Un risultato solo: versione Telegram e versione X pronte, con i caratteri contati come X."""
     import caption
-    (tg_label, tg_block), (x_label, x_block) = pick(parts)
-    tg, x = telegram_version(tg_block), x_version(x_block)
+    (tg_label, tg_block), x_part = pick(parts)
+    x_label, x_block = x_part or ('', '')
+    tg, x = telegram_version(tg_block), (x_version(x_block) if x_part else '')
     limit = int(x_label) if x_label.isdigit() else None
     x_len = x_length(x)
     return {'tg_label': tg_label, 'x_label': x_label, 'raw': {'tg': tg_block, 'x': x_block}, 'tg': tg, 'x': x,
@@ -325,7 +332,7 @@ def send(telegram, post):
     """Bot JR: versione Telegram (pronta per il canale) e, in risposta, la versione per X. -> id."""
     raw = (post or {}).get('raw')
     tg_block, x_block = (raw.get('tg'), raw.get('x')) if isinstance(raw, dict) else (raw, raw)
-    tg_block, x_block = _clean(tg_block), _clean(x_block or tg_block)
+    tg_block, x_block = _clean(tg_block), _clean(x_block if isinstance(raw, dict) else tg_block)
     if not tg_block:
         raise ValueError('Nessun testo da mandare.')
     if isinstance(raw, dict) and raw.get('mode') == 'news':
@@ -334,5 +341,7 @@ def send(telegram, post):
         second = int(telegram.copy_text(html.escape(notizie.x_version(x_block), quote=False), reply_to=first))
         return [first, second]
     first = int(telegram.copy_text(telegram_version(tg_block)))
+    if not x_block:                                         # solo il completo: niente X
+        return [first]
     second = int(telegram.copy_text(html.escape(x_version(x_block), quote=False), reply_to=first))
     return [first, second]
