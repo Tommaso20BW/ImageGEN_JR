@@ -157,3 +157,5 @@ html[data-theme="dark"]{--bg:#000000;--bg-grad-a:#000000;--bg-grad-b:#000000;--s
 body.last-step:not(.preview-mode) .bar{display:block}
 body.last-step #backButton{display:none}
 body.last-step .bar-inner{grid-template-columns:minmax(0,1fr)}
+.pv-texts{width:100%;justify-self:stretch;margin:4px 0 0}
+.pv-texts[hidden]{display:none}

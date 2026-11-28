@@ -74,21 +74,29 @@ function dichRender() {
   box.innerHTML = '';
   const p = dich.post;
   if (!p) return;
-  const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  const xHtml = esc(p.x).replace(/(^|[\s(“"])([#@][\p{L}\p{N}_]+)/gu, '$1<span class="dx-link">$2</span>');
-  const over = p.limit && p.x_len > p.limit;
-  const head = (cls, icon, name, label, n) => `<div class="dp-head"><svg class="dp-logo ${cls}" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>` +
-    `<span class="dp-name">${name}${label ? ` · ${esc(label)}` : ''}</span><span class="dp-n${n.over ? ' over' : ''}">${n.text}</span></div>`;
-  box.innerHTML =
-    `<section class="dp">${head('tg', DICH_TG, 'Telegram', p.tg_label, {text:`${p.tg_len} caratteri`})}` +
-      `<div class="dtg-bub"><div class="dtg-ch">Juventus Reborn</div><div class="dtg-txt"></div>` +
-      `<div class="dtg-meta">👁 1 · ora</div></div></section>` +
-    `<section class="dp">${head('x', ICONS.xq, 'X', p.x_label, {text: !p.x ? 'non va' : p.limit ? `${p.x_len}/${p.limit}` : `${p.x_len} caratteri`, over})}` +
-      (p.x ? `<div class="dx"><div class="dx-who"><b>Juventus Reborn</b> <span>@Juventus_Reborn</span></div>` +
-      `<div class="dx-txt">${xHtml}</div></div></section>`
-           : `<div class="dx dx-none">Solo il completo: su X non va. Per X aggiungi anche il 240.</div></section>`);
+  postCards(box, p, 'Solo il completo: su X non va. Per X aggiungi anche il 240.');
   $('dichOutLead').textContent = p.x ? 'Così escono i post. Arrivano nel bot: prima Telegram, poi X in risposta.' : 'Così esce il post. Arriva nel bot solo per Telegram.';
-  box.querySelector('.dtg-txt').innerHTML = p.tg;             // HTML di Telegram fatto dal servizio (testo già con l'escape)
+}
+
+// Riquadri Telegram e X in `box`. p: {tg (HTML Telegram), x, tg_len?, x_len?, tg_label?, x_label?, limit?}.
+// Senza testo X: il riquadro X dice `noX`, o sparisce se noX è vuoto (grafiche che su X non vanno).
+function postCards(box, p, noX='') {
+  const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const xHtml = esc(p.x || '').replace(/(^|[\s(“"])([#@][\p{L}\p{N}_]+)/gu, '$1<span class="dx-link">$2</span>');
+  const xLen = p.x_len != null ? p.x_len : [...(p.x || '')].length;
+  const over = p.limit && xLen > p.limit;
+  const head = (cls, icon, name, label, n) => `<div class="dp-head"><svg class="dp-logo ${cls}" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>` +
+    `<span class="dp-name">${name}${label ? ` · ${esc(label)}` : ''}</span>${n.text ? `<span class="dp-n${n.over ? ' over' : ''}">${n.text}</span>` : ''}</div>`;
+  let html = '';
+  if (p.tg) html += `<section class="dp">${head('tg', DICH_TG, 'Telegram', p.tg_label, {text: p.tg_len != null ? `${p.tg_len} caratteri` : ''})}` +
+      `<div class="dtg-bub"><div class="dtg-ch">Juventus Reborn</div><div class="dtg-txt"></div>` +
+      `<div class="dtg-meta">👁 1 · ora</div></div></section>`;
+  if (p.x) html += `<section class="dp">${head('x', ICONS.xq, 'X', p.x_label, {text: p.limit ? `${xLen}/${p.limit}` : `${xLen} caratteri`, over})}` +
+      `<div class="dx"><div class="dx-who"><b>Juventus Reborn</b> <span>@Juventus_Reborn</span></div><div class="dx-txt">${xHtml}</div></div></section>`;
+  else if (noX) html += `<section class="dp">${head('x', ICONS.xq, 'X', p.x_label, {text:'non va'})}<div class="dx dx-none">${esc(noX)}</div></section>`;
+  box.innerHTML = html;
+  const tg = box.querySelector('.dtg-txt');
+  if (tg) tg.innerHTML = p.tg;                                // HTML di Telegram fatto dal servizio (testo già con l'escape)
   // testi lunghi (il completo): chiusi, con "Mostra altro" per vederli interi
   box.querySelectorAll('.dtg-txt,.dx-txt').forEach(el => {
     if (el.scrollHeight <= DICH_FOLD + 40) return;
@@ -104,6 +112,24 @@ function dichRender() {
     });
     el.after(more);
   });
+}
+
+// Anteprima delle grafiche: sotto l'immagine, i testi che partiranno con la foto (didascalia Telegram e X).
+let previewTextsKey = '';
+async function previewTextsLoad() {
+  const box = $('previewTexts');
+  const raw = previewPayloadText;
+  if (!box || !raw || previewTextsKey === raw) return;
+  previewTextsKey = raw;
+  box.innerHTML = '';
+  box.hidden = true;
+  try {
+    const t = await setPost({action:'caption_preview', payload:JSON.parse(raw)});
+    if (previewTextsKey !== raw || (!t.tg && !t.x)) return;
+    box.hidden = false;
+    const tgLen = t.tg ? (() => { const d = document.createElement('div'); d.innerHTML = t.tg; return [...d.textContent.trim()].length; })() : null;
+    postCards(box, {tg:t.tg, x:t.x, tg_len:tgLen});
+  } catch (_) { if (previewTextsKey === raw) previewTextsKey = ''; }    // testi non indispensabili: resta la sola immagine
 }
 const DICH_FOLD = 210;                                         // px visibili prima di "Mostra altro" (circa 10 righe)
 
