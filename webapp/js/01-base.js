@@ -138,10 +138,10 @@ const HOME_GROUPS = [
   {icon:'g-play', title:'In partita',            ids:['goal','saved','sub','stats']},
   {icon:'motm', title:'Giocatori',               ids:['awards','af','rin','bday']},
   {icon:'jr', title:'Post e storie',             ids:['jr','igbn']},
-  {icon:'g-news', title:'Notizie',               ids:['news','dich']},
   {icon:'igq', title:'Citazioni',                ids:['igq','xq','thq']},
   {icon:'cal', title:'Calendario e classifiche', ids:['cal','table']},
   {icon:'ita', title:'Nazionale',                ids:['ita','conv']},
+  {icon:'g-news', title:'Notizie',               ids:['news','dich']},
   {icon:'free', title:'Altro',                   ids:['free']}          // Ultimi invii: in Impostazioni
 ];
 const currentRequest = () => REQUESTS.find(r => r.kind === kind && ((kind !== 'match' && kind !== 'dich') || (r.phase || '') === phase));   // Dichiarazioni e News: stesso flusso, phase 'news';
