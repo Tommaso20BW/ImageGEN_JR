@@ -371,22 +371,56 @@ async function uploadPhoto(file) {
   }
 }
 
-/* ---------- Aggancio al centro (come Canva) ----------
-   Trascinando, quando il centro della foto arriva a meno di 8 px (sullo schermo)
-   dal centro della pagina si ferma esattamente lì: linea rosa e piccola vibrazione.
-   Continuando a trascinare si sgancia. o._rx/_ry = posizione "vera" del dito. */
+/* ---------- Aggancio al centro (come Canva, ma solo da fermi) ----------
+   Trascinando la foto resta libera. Se il dito si ferma per SNAP_HOLD ms con il centro della foto
+   a meno di 8 px (sullo schermo) dal centro della pagina, si centra lì: linea rosa e vibrazione.
+   Continuando a trascinare oltre gli 8 px si sgancia. o._rx/_ry = posizione "vera" del dito. */
 const SNAP_PX = 8;
+const SNAP_HOLD = 1000;
+let snapLastMove = null;
+document.addEventListener('pointermove', e => { if (e.isTrusted) snapLastMove = e; }, true);
+// Rifà l'ultimo movimento nello stesso punto: il gestore del trascinamento ricalcola e ora aggancia.
+function snapReplay() {
+  const e = snapLastMove;
+  if (!e || !e.target || !e.target.isConnected) return;
+  e.target.dispatchEvent(new PointerEvent('pointermove', {pointerId:e.pointerId, pointerType:e.pointerType,
+    isPrimary:e.isPrimary, clientX:e.clientX, clientY:e.clientY, bubbles:true}));
+}
+// Stato di un trascinamento. at(v, c, thr): posizione vera [x,y], centro, soglia -> {pos, hit:[sx,sy]}.
+function snapHold() {
+  const st = {lock:[false, false], hold:null, go:false};
+  st.stop = () => { if (st.hold) { clearTimeout(st.hold.t); st.hold = null; } };
+  st.end = () => { st.stop(); st.lock = [false, false]; st.go = false; };
+  st.at = (v, c, thr) => {
+    const near = [0, 1].map(k => Math.abs(v[k] - c[k]) < thr[k]);
+    if (st.go) { st.go = false; near.forEach((n, k) => { if (n) st.lock[k] = true; }); }
+    near.forEach((n, k) => { if (!n) st.lock[k] = false; });
+    const h = st.hold;
+    if (!near.some((n, k) => n && !st.lock[k])) st.stop();
+    else if (!h || [0, 1].some(k => Math.abs(v[k] - h.v[k]) > thr[k] / 2)) {   // il dito si è mosso: si riparte da zero
+      st.stop();
+      st.hold = {v:[...v], t:setTimeout(() => { st.hold = null; st.go = true; snapReplay(); }, SNAP_HOLD)};
+    }
+    return {pos:v.map((x, k) => st.lock[k] ? c[k] : x), hit:[...st.lock]};
+  };
+  return st;
+}
+const snapStates = new WeakMap();
 function snapMove(o, dx, dy, thrX, thrY, cx=0, cy=0) {
   if (o._rx === undefined) { o._rx = o.x; o._ry = o.y; }
   o._rx += dx; o._ry += dy;
-  const sx = Math.abs(o._rx - cx) < thrX, sy = Math.abs(o._ry - cy) < thrY;
-  o.x = sx ? cx : o._rx;
-  o.y = sy ? cy : o._ry;
-  return [sx, sy];
+  if (!snapStates.has(o)) snapStates.set(o, snapHold());
+  const {pos, hit} = snapStates.get(o).at([o._rx, o._ry], [cx, cy], [thrX, thrY]);
+  [o.x, o.y] = pos;
+  return hit;
 }
 // Dopo i limiti della foto (che deve coprire la pagina): il dito riparte da lì.
 function snapSync(o, [sx, sy]) { if (!sx) o._rx = o.x; if (!sy) o._ry = o.y; }
-function snapEnd(o) { if (o) { delete o._rx; delete o._ry; } }
+function snapEnd(o) {
+  if (!o) return;
+  if (snapStates.has(o)) { snapStates.get(o).end(); snapStates.delete(o); }
+  delete o._rx; delete o._ry;
+}
 function snapShow(frame, [sx, sy]) {
   if ((sx && !frame.classList.contains('snap-x')) || (sy && !frame.classList.contains('snap-y'))) haptic('select');
   frame.classList.toggle('snap-x', sx);
@@ -1270,7 +1304,7 @@ function colPan(i, dx, dy, rect) {
   if (cell) snapShow(cell, shown);
 }
 function colPanEnd() {
-  jrb.cards.forEach(c => { if (c) delete c._snap; });
+  jrb.cards.forEach(c => { if (c) { snapEnd(c._snap); delete c._snap; } });
   $('colBig').querySelectorAll('.col-cell').forEach(snapClear);
 }
 

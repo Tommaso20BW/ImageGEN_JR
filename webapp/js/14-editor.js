@@ -566,6 +566,7 @@ function initFreeCanvas() {
     if (hit) { if (!wasSel) frSelect(hit.id, true); mode = 'move'; start = {x:hit.x, y:hit.y, p}; }
     else { mode = ''; if (fr.sel) frSelect('', true); }
   });
+  const centerHold = snapHold();
   area.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) return;
     const p = toPage(e);
@@ -588,10 +589,10 @@ function initFreeCanvas() {
     } else if (mode === 'move') {
       const thr = 8 / frCssK();
       const nx = start.x + p[0] - start.p[0], ny = start.y + p[1] - start.p[1];
-      const sx = Math.abs(nx - fr.doc.w / 2) < thr, sy = Math.abs(ny - fr.doc.h / 2) < thr;
+      const {pos, hit:[sx, sy]} = centerHold.at([nx, ny], [fr.doc.w / 2, fr.doc.h / 2], [thr, thr]);   // centro solo da fermi
       if ((sx && !fr.guides[0]) || (sy && !fr.guides[1])) haptic('select');
       fr.guides = [sx, sy];
-      l.x = sx ? fr.doc.w / 2 : nx; l.y = sy ? fr.doc.h / 2 : ny;
+      [l.x, l.y] = pos;
     } else if (mode === 'rot') {
       const a = Math.atan2(p[1] - l.y, p[0] - l.x);
       const r = snapRot(norm(start.rot + (a - start.a) * 180 / Math.PI));
@@ -618,7 +619,7 @@ function initFreeCanvas() {
       if (l.type === 'photo' && !fr.images[l.id]) { frPick(l.id); }
       else if (l.type === 'text' && wasSel) frTool('edit', true);
     } else if (!moved && !l && !fr.doc.layers.length && mode !== 'pinch') frPick('new');
-    mode = ''; fr.dragging = ''; fr.guides = [0, 0];
+    mode = ''; fr.dragging = ''; fr.guides = [0, 0]; centerHold.end();
     frDraw();
     if (moved && fr.tool) frPanel();
   };

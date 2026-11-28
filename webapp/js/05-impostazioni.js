@@ -268,7 +268,8 @@ function bindEditor(e) {
     $('setEdV').classList.toggle('on', e.frame.x === 0);
     $('setEdH').classList.toggle('on', e.frame.y === 0);
   };
-  const snap = v => Math.abs(v) < 0.012 ? 0 : Math.max(-0.5, Math.min(0.5, v));
+  const clamp = v => Math.max(-0.5, Math.min(0.5, v));
+  const hold = snapHold();                                     // centro: solo tenendo fermo il dito (07-foto-post.js)
   const pts = new Map();
   let start = null;
   const begin = () => {
@@ -282,13 +283,16 @@ function bindEditor(e) {
     pts.set(ev.pointerId, {x:ev.clientX, y:ev.clientY});
     const p = [...pts.values()], size = box.getBoundingClientRect().width;
     const cx = p.reduce((a, q) => a + q.x, 0) / p.length, cy = p.reduce((a, q) => a + q.y, 0) / p.length;
-    e.frame.x = snap(start.x + (cx - start.cx) / size);
-    e.frame.y = snap(start.y + (cy - start.cy) / size);
+    const was = [e.frame.x === 0, e.frame.y === 0];
+    const {pos, hit} = hold.at([start.x + (cx - start.cx) / size, start.y + (cy - start.cy) / size], [0, 0], [0.012, 0.012]);
+    e.frame.x = clamp(pos[0]);
+    e.frame.y = clamp(pos[1]);
+    if ((hit[0] && !was[0]) || (hit[1] && !was[1])) haptic('select');
     if (p.length > 1 && start.d) e.frame.s = Math.max(0.3, Math.min(1.1, start.s * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / start.d));
     e.moved = true;
     paint();
   });
-  const end = ev => { pts.delete(ev.pointerId); if (pts.size) begin(); else start = null; };
+  const end = ev => { pts.delete(ev.pointerId); if (pts.size) begin(); else { start = null; hold.end(); } };
   box.addEventListener('pointerup', end);
   box.addEventListener('pointercancel', end);
   paint();
