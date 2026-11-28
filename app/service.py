@@ -1157,6 +1157,8 @@ class Service:
                 return {'preview': team_settings.preview_uri(mono, 480), 'aspect': w / h, 'frame': frame, 'photo_id': photo_id}
             w, h = Image.open(io.BytesIO(mono)).size
             return {'preview': team_settings.preview_uri(mono, 480), 'aspect': w / h, 'frame': frame}
+        if action == 'caption_preview':   # Anteprima: testi Telegram e X che partiranno con la grafica
+            return caption.preview_texts(self._parse_request(envelope.get('payload') or {})['data'])
         if action in ('captions_list', 'caption_save'):   # Impostazioni › Messaggi: modelli dei testi
             return self.captions(envelope)
         if action in ('tv_list', 'tv_save'):             # Impostazioni › Matchday: canale TV

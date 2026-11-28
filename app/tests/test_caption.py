@@ -25,6 +25,18 @@ class CaptionTest(unittest.TestCase):
         self.assertEqual(text, "<b>GOAL · 90+2' 🎙</b>\n\nFiorentina 2-<b>1 Juventus</b>\n"
                                "⚽️ <i>D. Vlahovic (Rig.)</i>\n\n🇮🇹 #FiorentinaJuve")
 
+    def test_preview_texts_like_the_send(self):
+        goal = {'kind': 'goal', 'competition': 'ita.1', 'side': 'away', 'opponent': FIO,
+                'goal_type': 'penalty', 'player': 'Dusan Vlahovic', 'minute': '90+2', 'score': (2, 1)}
+        t = caption.preview_texts(goal)
+        self.assertEqual(t['tg'], caption.safe_build(goal).strip())
+        self.assertEqual(t['x'], '')                                   # il gol su X non va
+        full = {'kind': 'full', 'competition': 'ita.1', 'side': 'home', 'opponent': FIO, 'score': (2, 1)}
+        t = caption.preview_texts(full)
+        self.assertTrue(t['tg'].startswith('<b>FINE PARTITA'))
+        self.assertTrue(t['x'] and '&amp;' not in t['x'] and '<b>' not in t['x'])   # X in chiaro
+        self.assertEqual(caption.preview_texts({**full, 'story': True}), {'tg': '', 'x': ''})
+
     def test_full_time_with_penalties(self):
         text = caption.build({'kind': 'full', 'competition': 'ita.coppa_italia', 'side': 'home', 'opponent': FIO,
                               'score': (1, 1), 'shootout': (4, 3)})

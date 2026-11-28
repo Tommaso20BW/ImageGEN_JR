@@ -752,3 +752,11 @@ def copy_messages(data, telegram_text):
     # Della partita su X vanno solo le fine dei tempi: gol, parate, inizi e statistiche no.
     x = '' if data.get('kind') in LIVE_KINDS - X_LIVE_KINDS else x_text(data, telegram_text)
     return telegram_text.strip(), (html.escape(x, quote=False) if x else '')
+
+
+def preview_texts(data):
+    """Per l'anteprima della Mini App: {'tg': didascalia HTML della foto, 'x': testo per X in chiaro}.
+    Stessi testi dell'invio ('' dove non c'è: storia IG, grafiche senza testo, X solo dove serve)."""
+    text = None if data.get('story') else safe_build(data)
+    tg, x = copy_messages(data, text)
+    return {'tg': tg, 'x': html.unescape(x)}
