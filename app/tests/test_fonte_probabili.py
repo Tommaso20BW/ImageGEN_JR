@@ -19,7 +19,8 @@ class FontePxiTest(unittest.TestCase):
         sky = caption.build({**PXI, 'source': 'sky'})
         self.assertIn('<i><tg-emoji emoji-id="5974058122984038105">📰</tg-emoji> Sky Sport</i>', sky)
         gaz = caption.build({**PXI, 'source': 'gazzetta'})
-        self.assertIn('<i><tg-emoji emoji-id="5974032198561439462">📰</tg-emoji> La Gazzetta dello Sport</i>', gaz)
+        self.assertIn('<i><tg-emoji emoji-id="5974032198561439462">📰</tg-emoji> Gazzetta dello Sport</i>', gaz)
+        self.assertNotIn('La Gazzetta', gaz)
 
     def test_x_uses_the_profile(self):
         text = caption.build({**PXI, 'source': 'gazzetta'})

@@ -105,5 +105,14 @@ class SendTest(unittest.TestCase):
         self.assertEqual(tg.copy_text.call_count, 1)
 
 
+
+class TestateSenzaArticoloTest(unittest.TestCase):
+    def test_outlet_without_article(self):
+        p = d.convert('🇮🇹🗣️ Spalletti a La Gazzetta dello Sport: “Bene La Gazzetta”.')['post']
+        self.assertIn('a <i>Gazzetta dello Sport</i>:', p['tg'])
+        self.assertIn('“Bene La Gazzetta”', p['tg'])                    # dentro le virgolette non si tocca
+        self.assertIn('a @Gazzetta_it:', p['x'])
+
+
 if __name__ == '__main__':
     unittest.main()

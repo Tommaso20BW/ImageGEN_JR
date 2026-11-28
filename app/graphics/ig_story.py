@@ -28,6 +28,7 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 
+import dichiarazioni as dich
 from graphics import compleanno as cp
 from graphics.common import asset_dir
 from graphics.starting_xi import check_photo
@@ -154,7 +155,7 @@ def tidy(value):
     text = unicodedata.normalize('NFKC', strip_emoji(str(value or '')))
     text = strip_emoji(text.replace('\r\n', '\n').replace('\r', '\n'))
     lines = [' '.join(line.split()) for line in text.split('\n')]
-    return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()
+    return dich.outlet_names(re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip())   # Gazzetta, non La Gazzetta
 
 
 def split_source(value):

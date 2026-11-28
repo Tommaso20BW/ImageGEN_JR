@@ -51,5 +51,31 @@ class SendNewsTest(unittest.TestCase):
         self.assertEqual(second.kwargs['reply_to'], 21)
 
 
+
+class TestateSenzaArticoloTest(unittest.TestCase):
+    """Gazzetta dello Sport, Corriere dello Sport: l'articolo resta solo in La Stampa e La Maglia Bianconera."""
+    def test_outlet_names(self):
+        cases = {'📰 La Gazzetta dello Sport': '📰 Gazzetta dello Sport', 'secondo La Gazzetta': 'secondo Gazzetta',
+                 'Il Corriere dello Sport': 'Corriere dello Sport', 'Il Corriere della Sera': 'Corriere della Sera',
+                 'come scrive La Repubblica.': 'come scrive Repubblica.', 'Il Bianconero': 'ilBianconero',
+                 'La Stampa': 'La Stampa', 'La Maglia Bianconera': 'La Maglia Bianconera',
+                 'contro La Repubblica Ceca': 'contro La Repubblica Ceca', 'alla Gazzetta': 'alla Gazzetta',
+                 'Lui: “Ho letto La Gazzetta”.': 'Lui: “Ho letto La Gazzetta”.'}       # tra virgolette niente
+        for text, want in cases.items():
+            self.assertEqual(d.outlet_names(text), want)
+
+    def test_news_source_and_text(self):
+        p = n.render(d._clean('🆙 Kalulu recuperato secondo La Gazzetta dello Sport.\n\n📰 Il Corriere dello Sport'))
+        self.assertNotIn('La Gazzetta', p['tg'])
+        self.assertIn('secondo <i>Gazzetta dello Sport</i>.', p['tg'])        # un nome solo, in corsivo
+        self.assertIn('</tg-emoji> <i>Corriere dello Sport</i>', p['tg'])
+        self.assertEqual(p['x'], '🆙 #Kalulu recuperato secondo @Gazzetta_it.\n\n📲 @CorSport')
+
+    def test_convert_news(self):
+        p = d.convert('🆙 Kalulu recuperato.\n\n📲 Giovanni Albanese - La Gazzetta dello Sport', 'news')['post']
+        self.assertIn('Giovanni Albanese - Gazzetta dello Sport', p['tg'])
+        self.assertNotIn('La Gazzetta', p['tg'] + p['raw']['tg'])
+
+
 if __name__ == '__main__':
     unittest.main()

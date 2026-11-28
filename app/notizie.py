@@ -50,7 +50,6 @@ SOURCES = {
     'Fussball News': ('', '📲', '@fussball_news'),
     'A Bola': ('', '📲', '@abolapt'),
     'Gazzetta dello Sport': ('5974032198561439462', '📰', '@Gazzetta_it'),
-    'La Gazzetta dello Sport': ('5974032198561439462', '📰', '@Gazzetta_it'),
     'Gazzetta': ('5974032198561439462', '📰', '@Gazzetta_it'),
     'Sky Sport': ('5974058122984038105', '📰', '@SkySport'),
     'Corriere dello Sport': ('5972246690462178631', '📰', '@CorSport'),
@@ -195,11 +194,21 @@ def parse(text):
     return '\n\n'.join(paras[:-1] if source else paras), source
 
 
+@lru_cache(maxsize=1)
+def _whole_sources():
+    """Fonti con parole minuscole (Gazzetta dello Sport, Calcio e Finanza, ilBianconero): nel testo un nome solo."""
+    names = sorted((k for k in SOURCES if any(w[:1].islower() for w in k.split())), key=len, reverse=True)
+    return re.compile(r'(?<![\w@#])(?:' + '|'.join(map(re.escape, names)) + r')(?!\w)')
+
+
 def _groups(segment, line_start):
     """[(inizio, fine, nome)] dei nomi da evidenziare in un pezzo di testo fuori dalle virgolette."""
     known = _known()
-    out = []
+    out = [(m.start(), m.end(), m.group(0)) for m in _whole_sources().finditer(segment)]
+    whole = list(out)
     for m in _GROUP.finditer(segment):
+        if any(s < m.end() and m.start() < e for s, e, _ in whole):
+            continue                                     # pezzo di una fonte già presa intera
         start, name = m.start(), m.group(0)
         before = segment[:start].rstrip()
         sentence_start = (not before and line_start) or before.endswith(('.', '!', '?', ':', '“', '"', '…', '|'))
@@ -224,7 +233,7 @@ def _groups(segment, line_start):
         if len(re.sub(r'\W', '', name)) < 2 or (single and dich._key(name) in _plain()):
             continue
         out.append((start, start + len(name), name))
-    return out
+    return sorted(out)
 
 
 def _foreign_looking(word):

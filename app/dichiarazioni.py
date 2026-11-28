@@ -22,7 +22,7 @@ MAX_TEXT = 40000
 # Testate con la loro pagina su X (come le scrive il profilo); le altre restano scritte.
 OUTLETS = {
     'Sky Sport': '@SkySport', 'SkySport': '@SkySport', 'DAZN': '@DAZN_IT',
-    'La Gazzetta dello Sport': '@Gazzetta_it', 'Gazzetta dello Sport': '@Gazzetta_it', 'Gazzetta': '@Gazzetta_it',
+    'Gazzetta dello Sport': '@Gazzetta_it', 'Gazzetta': '@Gazzetta_it',
     'Tuttosport': '@tuttosport', 'La Stampa': '@LaStampa', 'Corriere dello Sport': '@CorSport',
     'Sportmediaset': '@SportMediaset', 'Sport Mediaset': '@SportMediaset', 'Rai Sport': '@RaiSport',
     'Prime Video': '@PrimeVideoIT', 'Juventus TV': '@juventusfc', 'JTV': '@juventusfc',
@@ -94,10 +94,27 @@ def x_length(text):
 
 
 # --- lettura del testo ----------------------------------------------------------------------------
+# Testate senza articolo, come le scrive il canale: Gazzetta dello Sport, Corriere dello Sport, Repubblica...
+# L'articolo resta solo dove fa parte del nome (La Stampa, La Maglia Bianconera). Il Bianconero -> ilBianconero.
+_NO_ARTICLE = re.compile(
+    r"(?<![\w@#])(?:Il|La|Lo)\s+(?=(?:Gazzetta|Corriere|Messaggero|Mattino|Giornale|Sole 24 Ore|Fatto Quotidiano"
+    r"|Secolo XIX|Resto del Carlino|Repubblica(?!\s+(?:Ceca|Slovacca|Dominicana|Centrafricana|Democratica|Popolare"
+    r"|Federale|Islamica|Araba|Sudafricana|di|d['’]|del|della|dello|dei|degli|delle)))(?!\w))")
+_IL_BIANCONERO = re.compile(r"(?<![\w@#])Il\s+Bianconero(?!\w)")
+
+
+def outlet_names(text):
+    """Testate senza articolo (La Gazzetta dello Sport -> Gazzetta dello Sport). Dentro le virgolette niente."""
+    pieces = re.split(r'(“[^”]*”|"[^"]*")', str(text or ''))
+    for i in range(0, len(pieces), 2):
+        pieces[i] = _IL_BIANCONERO.sub('ilBianconero', _NO_ARTICLE.sub('', pieces[i]))
+    return ''.join(pieces)
+
+
 def _clean(text):
     text = str(text or '').replace('\r', '')
     text = '\n'.join(re.sub(r'[ \t]+', ' ', line).strip() for line in text.split('\n'))
-    return re.sub(r'\n{3,}', '\n\n', text).strip()
+    return outlet_names(re.sub(r'\n{3,}', '\n\n', text).strip())
 
 
 def blocks(text):

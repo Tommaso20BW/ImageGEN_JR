@@ -47,7 +47,7 @@ E_SOURCE = emoji('5785366354106261925', '📲')     # fonte del mercato (📲 Fa
 E_SIGNED = emoji('5470060791883374114', '✍️')
 # Fonti delle probabili (stesse emoji del pack usate dal bot delle notizie): nome, emoji, profilo su X.
 PXI_SOURCES = {'sky': ('Sky Sport', emoji('5974058122984038105', '📰'), '@SkySport'),
-               'gazzetta': ('La Gazzetta dello Sport', emoji('5974032198561439462', '📰'), '@Gazzetta_it')}
+               'gazzetta': ('Gazzetta dello Sport', emoji('5974032198561439462', '📰'), '@Gazzetta_it')}
 
 
 # --- Modelli dei messaggi (Impostazioni › Messaggi) ---------------------------------------------

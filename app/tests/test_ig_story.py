@@ -153,5 +153,13 @@ class PayloadTests(unittest.TestCase):
             self.parse(text='')
 
 
+
+class FonteSenzaArticoloTest(unittest.TestCase):
+    def test_source_block(self):
+        self.assertEqual(S.clean_source('📲 Giovanni Albanese - La Gazzetta dello Sport'),
+                         'Giovanni Albanese - Gazzetta dello Sport')
+        self.assertEqual(S.clean_source('📰 La Stampa'), 'La Stampa')
+
+
 if __name__ == '__main__':
     unittest.main()
