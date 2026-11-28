@@ -78,7 +78,7 @@ function dichRender() {
   $('dichOutLead').textContent = p.x ? 'Così escono i post. Arrivano nel bot: prima Telegram, poi X in risposta.' : 'Così esce il post. Arriva nel bot solo per Telegram.';
 }
 
-// Riquadri Telegram e X in `box`. p: {tg (HTML Telegram), x, tg_len?, x_len?, tg_label?, x_label?, limit?}.
+// Riquadri Telegram e X in `box`. p: {tg (HTML Telegram), x, emoji ({id: miniatura})?, tg_len?, x_len?, tg_label?, x_label?, limit?}.
 // Senza testo X: il riquadro X dice `noX`, o sparisce se noX è vuoto (grafiche che su X non vanno).
 function postCards(box, p, noX='') {
   const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -96,7 +96,19 @@ function postCards(box, p, noX='') {
   else if (noX) html += `<section class="dp">${head('x', ICONS.xq, 'X', p.x_label, {text:'non va'})}<div class="dx dx-none">${esc(noX)}</div></section>`;
   box.innerHTML = html;
   const tg = box.querySelector('.dtg-txt');
-  if (tg) tg.innerHTML = p.tg;                                // HTML di Telegram fatto dal servizio (testo già con l'escape)
+  if (tg) {
+    tg.innerHTML = p.tg;                                      // HTML di Telegram fatto dal servizio (testo già con l'escape)
+    // emoji personalizzate: la miniatura dal servizio al posto del simbolo normale (se manca, resta il simbolo)
+    tg.querySelectorAll('tg-emoji[emoji-id]').forEach(el => {
+      const src = (p.emoji || {})[el.getAttribute('emoji-id')];
+      if (!src) return;
+      const img = document.createElement('img');
+      img.className = 'tg-em';
+      img.src = src;
+      img.alt = el.textContent;
+      el.replaceWith(img);
+    });
+  }
   // testi lunghi (il completo): chiusi, con "Mostra altro" per vederli interi
   box.querySelectorAll('.dtg-txt,.dx-txt').forEach(el => {
     if (el.scrollHeight <= DICH_FOLD + 40) return;
@@ -128,7 +140,7 @@ async function previewTextsLoad() {
     if (previewTextsKey !== raw || (!t.tg && !t.x)) return;
     box.hidden = false;
     const tgLen = t.tg ? (() => { const d = document.createElement('div'); d.innerHTML = t.tg; return [...d.textContent.trim()].length; })() : null;
-    postCards(box, {tg:t.tg, x:t.x, tg_len:tgLen});
+    postCards(box, {tg:t.tg, x:t.x, tg_len:tgLen, emoji:t.emoji});
   } catch (_) { if (previewTextsKey === raw) previewTextsKey = ''; }    // testi non indispensabili: resta la sola immagine
 }
 const DICH_FOLD = 210;                                         // px visibili prima di "Mostra altro" (circa 10 righe)
