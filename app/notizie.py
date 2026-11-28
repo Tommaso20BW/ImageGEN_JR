@@ -1,0 +1,365 @@
+"""News: testo semplice già scritto -> versione Telegram e versione X, come le pubblica il canale.
+
+Si incolla la notizia (emoji iniziali, testo, in fondo la fonte su una riga):
+    🆙🏃 Verso Como-Juventus: Kalulu recuperato. Nico González non convocato.
+
+    📲 Marco Baridon
+Telegram: emoji del pack, nomi (giocatori, club, persone, competizioni) in grassetto, fonte con la sua
+          emoji del pack e il nome in corsivo (estera: bandiera dentro il corsivo), firma 👉 @Juventus_Reborn.
+X:        bandiera sempre come seconda emoji; persone "Nome #Cognome" (Gustavo #Varela), squadre e
+          competizioni attaccate (#ManUnited, #EuropaLeague), partita della Juve -> #ComoJuve;
+          fonte "📲 @profilo" (+ bandiera se estera), niente firma.
+Regole prese da 477 notizie uscite su tutti e due (novembre 2026). Dentro le virgolette non si tocca niente.
+"""
+from __future__ import annotations
+
+import html
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
+import dichiarazioni as dich
+
+EMOJI_FILE = Path(__file__).parent / 'data' / 'news_emoji.json'   # emoji -> id del pack, dai post del canale
+
+GENERIC_SOURCE = ('5406809207947142040', '📲')
+# Fonti: nome -> (id emoji del pack, emoji, profilo su X). Senza id: 📲 generica (📰 se è un giornale).
+SOURCES = {
+    'Fabrizio Romano': ('5785366354106261925', '📲', '@FabrizioRomano'),
+    'Gianluca Di Marzio': ('5785253271912324677', '📲', '@DiMarzio'),
+    'Alfredo Pedullà': ('5785322627044220734', '📲', '@AlfredoPedulla'),
+    'Nicolò Schira': ('5785305056333012850', '📲', '@NicoSchira'),
+    'Mirko Di Natale': ('5810081494302992771', '📲', '@_Morik92_'),
+    'Giovanni Albanese': ('5785204949235279563', '📲', '@GiovaAlbanese'),
+    'Romeo Agresti': ('5784902446098685755', '📲', '@romeoagresti'),
+    'Marco Baridon': ('', '📲', '@BaridonMarco'),
+    'Matteo Moretto': ('', '📲', '@MatteMoretto'),
+    'Footy Headlines': ('', '📲', '@Footy_Headlines'),
+    'FootyHeadlines': ('', '📲', '@Footy_Headlines'),
+    'Calcio e Finanza': ('', '📲', '@CalcioFinanza'),
+    'Transfermarkt': ('', '📲', '@TMit_news'),
+    'JuventusNews24': ('', '📲', '@junews24com'),
+    'TuttoJuve': ('', '📲', '@TUTTOJUVE_COM'),
+    'La Maglia Bianconera': ('', '📲', '@La_Bianconera'),
+    'Antonio Parrotto': ('', '📲', '@AntonioParr8'),
+    'SassuoloNews': ('', '📲', '@sassuolonews'),
+    'David Ornstein': ('', '📲', '@David_Ornstein'),
+    'Ben Jacobs': ('', '📲', '@JacobsBen'),
+    'Fabrice Hawkins': ('', '📲', '@FabriceHawkins'),
+    'Fussball News': ('', '📲', '@fussball_news'),
+    'A Bola': ('', '📲', '@abolapt'),
+    'Gazzetta dello Sport': ('5974032198561439462', '📰', '@Gazzetta_it'),
+    'La Gazzetta dello Sport': ('5974032198561439462', '📰', '@Gazzetta_it'),
+    'Gazzetta': ('5974032198561439462', '📰', '@Gazzetta_it'),
+    'Sky Sport': ('5974058122984038105', '📰', '@SkySport'),
+    'Corriere dello Sport': ('5972246690462178631', '📰', '@CorSport'),
+    'Tuttosport': ('6032834612990841221', '📰', '@tuttosport'),
+    'La Stampa': ('6032978691963752417', '📰', '@LaStampa'),
+    'ilBianconero': ('5972294171325636771', '📰', '@ilbianconerocom'),
+    'SportItalia': ('5972158312920130122', '📰', '@tvdellosport'),
+    'DAZN': ('5929086757378200912', '📰', '@DAZN_IT'),
+    'Calciomercato.com': ('', '📰', '@cmdotcom'),
+    'CM.COM': ('', '📰', '@cmdotcom'),
+}
+_SOURCE_EMOJI = {'📲': GENERIC_SOURCE, '📰': ('5433982607035474385', '📰'), '🖥': ('5974578526991425004', '🖥')}
+
+# Parole maiuscole a inizio frase che non sono nomi (il nome dopo resta in grassetto).
+STOP = set('''il lo la l i gli le un uno una dopo prima per con tra fra in su da di a e ed o ma anche nonostante
+secondo come verso oggi domani ieri ora intanto inoltre possibile nuova nuovo nuovi nuove primi prime primo
+stagione battendo ecco già non nessun nessuna nessuno mentre se quando questo questa questi queste quello quella
+c ci è tutto tutti sono ha hanno stasera stamattina alla al allo agli alle del della dello dei degli delle
+nel nella nei sul sulla dal dalla ufficiale ufficialmente attenzione occhio niente pista trattativa affare
+accordo contatti si sì no tanti molti alcuni tutte sarà saranno contro seconda secondo terza uscita evento
+preoccupano preoccupa designazione buone buona brutte cattive rientro sempre mai'''.split())
+COMPETITIONS = ['Serie A', 'Serie B', 'Serie C', 'Champions League', 'Champions', 'Europa League',
+                'Conference League', 'Coppa Italia', 'Supercoppa', 'UEFA', 'FIGC', 'Premier League', 'Liga',
+                'Bundesliga', 'Ligue 1', 'Next Gen', 'Juventus', 'Juve', 'FA Cup', 'Youth League']
+# Su X restano attaccati: squadre, competizioni, cose (#AllianzStadium), cognomi doppi (#DiGregorio) e
+# questi nomi che il profilo scrive interi; le altre persone sono "Nome #Cognome" (Gustavo #Varela).
+MERGED_PEOPLE = {'nicogonzalez', 'brunofernandes', 'douglasluiz', 'joaomario', 'thiagomotta', 'gabriveiga',
+                 'jorgemendes', 'kolomuani', 'bernardosilva', 'aitnouri'}
+PARTICLES = {'di', 'de', 'del', 'della', 'da', 'dal', 'van', 'von', 'ait', 'el', 'al', 'la', 'lo', 'mac', 'mc',
+             'kolo', 'ten', 'ter', 'dos', 'das'}
+THINGS = set('''club stadium stadio arena cup league united city real sporting women gen fc ac as ss inter
+atletico palace hotspur athletic county rovers wanderers academy primavera serie coppa supercoppa trophy
+continassa jtv tv news sport medical'''.split())
+X_ALIASES = {'atleticomadrid': '#Atleti', 'manchestercity': '#ManCity'}
+# Parole maiuscole che il canale non mette in grassetto (oltre alle nazioni).
+PLAIN = {'instagram', 'continassa', 'home', 'away', 'third', 'under', 'natale', 'pasqua', 'telegram', 'tiktok',
+         'facebook', 'youtube', 'mondiali', 'mondiale', 'europa', 'nazionale', 'm', 'mln'}
+
+X_ALIASES.update({'champions': '#UCL', 'championsleague': '#UCL'})
+WORDS_FILE = Path(__file__).parent / 'data' / 'parole_comuni.txt'   # parole scritte minuscole su canale e X
+
+_CONNECT = r'(?:de|van|von|der|dos|ten|ter)'
+_UPPER = re.escape(''.join(c for c in map(chr, range(0x41, 0x250)) if c.isupper()))   # anche Ž, Ć, Ł
+_WORD = rf"[{_UPPER}][\w’']*(?:\.\w+)*"     # niente punto finale (fine frase) né trattino
+_GROUP = re.compile(rf"(?<![\w@#]){_WORD}(?:\s+(?:{_CONNECT}\s+)?{_WORD})*")
+_QUOTES = re.compile(r'(“[^”]*”\.?|"[^"]*"\.?)')
+
+
+# --- dati ------------------------------------------------------------------------------------------
+@lru_cache(maxsize=1)
+def _emoji_table():
+    try:
+        return json.loads(EMOJI_FILE.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def _teams():
+    """{nome senza accenti -> (nome, tag)} da teams.json di LiveScore (Manchester United -> ManUnited)."""
+    out = {}
+    try:
+        from livescore.core import team_names
+        for key, entry in team_names.TEAM_MAP.items():
+            if isinstance(entry, (list, tuple)) and len(entry) >= 2:
+                for name in (key, entry[0]):
+                    out.setdefault(dich._key(name), (entry[0], entry[1]))
+    except Exception:  # noqa: BLE001 - senza elenco squadre restano hashtag normali
+        pass
+    out.setdefault('juve', ('Juventus', 'Juve'))
+    return out
+
+
+@lru_cache(maxsize=1)
+def _plain():
+    """Parole da lasciare normali: nazioni (nations.json di LiveScore) e PLAIN."""
+    out = set(PLAIN)
+    try:
+        from livescore.paths import DATA_DIR
+        data = json.loads((Path(DATA_DIR) / 'nations.json').read_text(encoding='utf-8'))
+        for code, names in data.items():
+            if code != '_' and isinstance(names, list):
+                out |= {dich._key(n) for n in names}
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+@lru_cache(maxsize=1)
+def _common():
+    """Parole italiane comuni (se una parola maiuscola è una di queste, non è un nome)."""
+    try:
+        return set(WORDS_FILE.read_text(encoding='utf-8').split()) | STOP
+    except OSError:
+        return set(STOP)
+
+
+def _known():
+    """Nomi da mettere in grassetto anche a inizio frase: rosa, staff, squadre, competizioni."""
+    return set(dich._people()) | set(_teams()) | {dich._key(c) for c in COMPETITIONS}
+
+
+def _source_key(name):
+    """Nome della fonte com'è in SOURCES: basta anche il solo cognome (Ornstein -> David Ornstein)."""
+    table = {}
+    for k in SOURCES:
+        last = dich._key(k.split()[-1])
+        table[last] = None if last in table and table[last] != k else k
+    table.update({dich._key(k): k for k in SOURCES})
+    return table.get(dich._key(name))
+
+
+# --- lettura ---------------------------------------------------------------------------------------
+def _is_flag(g):
+    cps = [ord(c) for c in g]
+    return (len(cps) == 2 and all(0x1F1E6 <= c <= 0x1F1FF for c in cps)) or (cps[:1] == [0x1F3F4] and len(cps) > 2)
+
+
+def _parse_source(line):
+    """Riga della fonte -> {'emoji', 'parts': [(testo, separatore)], 'flag'} o None se non è una fonte."""
+    text = line.strip()
+    lead, rest = dich._lead(text)
+    lead = lead.replace('️', '')
+    rest = re.sub(r'^(?:fonte|fonti)\s*:\s*', '', rest.strip(), flags=re.I)
+    gs = dich.graphemes(rest.rstrip())
+    flag = ''
+    if gs and _is_flag(gs[-1]):
+        flag, rest = gs[-1], ''.join(gs[:-1]).strip()
+    if not rest or len(rest) > 80 or re.search(r'[.!?:;]$', rest):
+        return None
+    pieces = re.split(r'\s+([-–&])\s+', rest)
+    parts = [(pieces[i].strip(), pieces[i + 1] if i + 1 < len(pieces) else '') for i in range(0, len(pieces), 2)]
+    if not (lead in _SOURCE_EMOJI or _source_key(parts[0][0]) or re.match(r'^(?:fonte|fonti)\s*:', text, re.I)):
+        return None
+    return {'emoji': lead if lead in _SOURCE_EMOJI else '', 'parts': parts, 'flag': flag}
+
+
+def parse(text):
+    """(testo, fonte o None): la fonte è l'ultimo paragrafo, se è una riga sola con una fonte."""
+    text = dich._clean(text)
+    paras = text.split('\n\n')
+    source = _parse_source(paras[-1]) if len(paras) > 1 and '\n' not in paras[-1] else None
+    return '\n\n'.join(paras[:-1] if source else paras), source
+
+
+def _groups(segment, line_start):
+    """[(inizio, fine, nome)] dei nomi da evidenziare in un pezzo di testo fuori dalle virgolette."""
+    known = _known()
+    out = []
+    for m in _GROUP.finditer(segment):
+        start, name = m.start(), m.group(0)
+        before = segment[:start].rstrip()
+        sentence_start = (not before and line_start) or before.endswith(('.', '!', '?', ':', '“', '"', '…', '|'))
+        elision = re.match(r"^[A-Za-z]{1,3}[’']", name)        # L’Atletico, Dell’Inter -> Atletico, Inter
+        if elision and len(name) > elision.end() and name[elision.end()].isupper():
+            start, name, sentence_start = start + elision.end(), name[elision.end():], False
+        words = name.split()
+        first = re.sub(r'[’\'].*$', '', words[0])
+        if (sentence_start and first.lower() in _common() and dich._key(words[0]) not in known) or len(first) == 1:
+            rest = name[len(words[0]):].lstrip()        # "La Juventus" -> Juventus, "B UEFA" -> UEFA
+            if not rest:
+                continue
+            start, name, sentence_start = start + len(name) - len(rest), rest, False
+        single = len(name.split()) == 1
+        if single and name.lower() in _common() and dich._key(name) not in known:
+            continue                                     # parola comune maiuscola (Squadra, Possibile)
+        if single and name.isupper() and segment[start + len(name):].startswith(':'):
+            continue                                     # etichetta: "ARBITRO:"
+        if sentence_start and single and dich._key(name) not in known and not _source_key(name) \
+                and not _foreign_looking(name):
+            continue                                     # a inizio frase solo nomi noti o stranieri (Adžić)
+        if len(re.sub(r'\W', '', name)) < 2 or (single and dich._key(name) in _plain()):
+            continue
+        out.append((start, start + len(name), name))
+    return out
+
+
+def _foreign_looking(word):
+    """Non sembra una parola italiana: lettere straniere o finale in consonante / u (Adžić, Sorloth, Owusu)."""
+    low = word.lower()
+    return bool(re.search(r'[jkwxyhçćčšžñøåöüäßđłő]', low)) or low[-1:] not in set('aeioàèéìòù')
+
+
+def _segments(line):
+    """Pezzi della riga: (testo, è tra virgolette)."""
+    return [(p, bool(i % 2)) for i, p in enumerate(_QUOTES.split(line)) if p]
+
+
+# --- Telegram --------------------------------------------------------------------------------------
+def _premium(g):
+    import caption
+    if not _is_flag(g):
+        found = _emoji_table().get(g.replace('️', ''))
+        if found:
+            return caption.emoji(found, g)
+    return dich._premium(g)
+
+
+def _tg_line(line, first):
+    lead, rest = dich._lead(line) if first else ('', line)
+    out = [''.join(_premium(g) for g in dich.graphemes(lead))]
+    for n, (seg, quoted) in enumerate(_segments(rest)):
+        if quoted:
+            out.append(f'<i>{html.escape(seg, quote=False)}</i>')
+            continue
+        pos = 0
+        for start, end, name in _groups(seg, n == 0):
+            out.append(html.escape(seg[pos:start], quote=False))
+            tag = 'i' if _source_key(name) else 'b'             # una fonte nel testo: corsivo, come il canale
+            out.append(f'<{tag}>{html.escape(name, quote=False)}</{tag}>')
+            pos = end
+        out.append(html.escape(seg[pos:], quote=False))
+    return ''.join(out)
+
+
+def _tg_source(source):
+    import caption
+    eid, fallback, _ = SOURCES.get(_source_key(source['parts'][0][0]), ('', '', ''))
+    if not eid:
+        eid, fallback = _SOURCE_EMOJI.get(source['emoji'] or fallback or '📲', GENERIC_SOURCE)
+    icon = caption.emoji(eid, fallback)
+    name = html.escape(' '.join(f'{p} {sep}' if sep else p for p, sep in source['parts']), quote=False)
+    if source['flag']:
+        return f'<i>{icon} {name} {_premium(source["flag"])}</i>'
+    return f'{icon} <i>{name}</i>'
+
+
+def telegram_version(text, sign=True):
+    """HTML di Telegram: emoji del pack, nomi in grassetto, fonte in corsivo, firma in fondo."""
+    import caption
+    body, source = parse(text)
+    out = '\n'.join(_tg_line(line, n == 0) for n, line in enumerate(body.split('\n')))
+    if source:
+        out += '\n\n' + _tg_source(source)
+    return f'{out}\n\n{caption.SIGN} @Juventus_Reborn' if sign else out
+
+
+# --- X ---------------------------------------------------------------------------------------------
+def _team_tag(name):
+    found = _teams().get(dich._key(name))
+    return found[1] if found else ''
+
+
+def _x_name(name):
+    """Nome in grassetto -> com'è sul profilo X."""
+    import caption
+    key = _source_key(name)
+    if key:
+        return SOURCES[key][2]
+    words, key = name.split(), dich._key(name)
+    if key in X_ALIASES:
+        return X_ALIASES[key]
+    team = _teams().get(key)
+    if team and len(words) > 1 and dich._key(team[0]) == key:   # come il profilo: #ManUnited, #RealMadrid
+        return f'#{team[1]}'
+    if len(words) > 1 and not team and key not in {dich._key(c) for c in COMPETITIONS} \
+            and not any(w.lower() in THINGS for w in words) and not name.isupper() \
+            and words[0].lower() not in PARTICLES and key not in MERGED_PEOPLE:
+        return caption.x_person(name)                 # persona: Gustavo #Varela
+    return caption.x_tag(name)
+
+
+def _x_line(line, first):
+    lead, rest = dich._lead(line) if first else ('', line)
+    gs = dich.graphemes(lead)
+    if len(gs) >= 2 and _is_flag(gs[0]) and not _is_flag(gs[1]):
+        gs[0], gs[1] = gs[1], gs[0]                       # su X la bandiera va per seconda
+    out = [''.join(gs)]
+    for n, (seg, quoted) in enumerate(_segments(rest)):
+        if quoted:
+            out.append(seg)
+            continue
+        groups = _groups(seg, n == 0)
+        pos, i = 0, 0
+        while i < len(groups):
+            start, end, name = groups[i]
+            out.append(seg[pos:start])
+            nxt = groups[i + 1] if i + 1 < len(groups) else None
+            tags = (_team_tag(name), _team_tag(nxt[2])) if nxt and seg[end:nxt[0]] == '-' else ('', '')
+            if all(tags):                                     # Como-Juventus -> #ComoJuve
+                out.append(f'#{tags[0]}{tags[1]}')
+                pos, i = nxt[1], i + 2
+                continue
+            out.append(_x_name(name))
+            pos, i = end, i + 1
+        out.append(seg[pos:])
+    return ''.join(out)
+
+
+def _x_source(source):
+    bits = []
+    for part, sep in source['parts']:
+        key = _source_key(part)
+        bits.append((SOURCES[key][2] if key else part) + (f' {sep}' if sep else ''))
+    line = '📲 ' + ' '.join(bits)
+    return f'{line} {source["flag"]}' if source['flag'] else line
+
+
+def x_version(text):
+    """Testo per X: hashtag al posto del grassetto, fonte 📲 @profilo, niente firma."""
+    body, source = parse(text)
+    out = '\n'.join(_x_line(line, n == 0) for n, line in enumerate(body.split('\n')))
+    return f'{out}\n\n{_x_source(source)}' if source else out
+
+
+def render(text):
+    """Come dichiarazioni.render: le due versioni pronte, con i caratteri contati come X."""
+    import caption
+    x = x_version(text)
+    return {'tg_label': '', 'x_label': '', 'raw': {'tg': text, 'x': text, 'mode': 'news'},
+            'tg': telegram_version(text), 'x': x,
+            'tg_len': dich.x_length(caption.plain(telegram_version(text, sign=False))),
+            'x_len': dich.x_length(x), 'limit': None, 'over': False}

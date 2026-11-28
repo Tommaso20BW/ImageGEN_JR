@@ -1573,7 +1573,7 @@ class Service:
             ids = dichiarazioni.send(self.telegram, envelope['post'])
             self.generated_message_ids.extend(ids)     # via a fine sessione, come gli altri testi da copiare
             return {'sent': len(ids)}
-        return dichiarazioni.convert(envelope.get('text'))
+        return dichiarazioni.convert(envelope.get('text'), envelope.get('mode'))
 
     def _remember_ig_name(self, data):
         """Citazione IG inviata con un nome diverso dall'username: la prossima volta arriva già."""

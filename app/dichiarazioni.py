@@ -76,7 +76,8 @@ def graphemes(text):
 
 
 def _is_emoji(g):
-    return any(ord(c) >= 0x1F000 or 0x2600 <= ord(c) <= 0x27BF for c in g)
+    return any(ord(c) >= 0x1F000 or 0x2100 <= ord(c) <= 0x2BFF or ord(c) in (0x203C, 0x2049, 0x3030, 0x303D)
+               for c in g)                              # anche ℹ️ ⁉️ ‼️ ⬆️
 
 
 def x_length(text):
@@ -304,13 +305,16 @@ def render(parts):
             'limit': limit, 'over': bool(limit and x_len > limit)}
 
 
-def convert(text):
+def convert(text, mode=None):
     """{'post': {...}}: Telegram dal blocco completo, X dal blocco con il limite (o dallo stesso)."""
     text = str(text or '')
     if len(text.strip()) < 5:
         raise ValueError('Incolla il testo da sistemare.')
     if len(text) > MAX_TEXT:
         raise ValueError(f'Testo troppo lungo (massimo {MAX_TEXT} caratteri).')
+    if mode == 'news':                         # News: notizie.py
+        import notizie
+        return {'post': notizie.render(_clean(text))}
     parts = blocks(text)
     if not parts:
         raise ValueError('Incolla il testo da sistemare.')
@@ -324,6 +328,11 @@ def send(telegram, post):
     tg_block, x_block = _clean(tg_block), _clean(x_block or tg_block)
     if not tg_block:
         raise ValueError('Nessun testo da mandare.')
+    if isinstance(raw, dict) and raw.get('mode') == 'news':
+        import notizie
+        first = int(telegram.copy_text(notizie.telegram_version(tg_block)))
+        second = int(telegram.copy_text(html.escape(notizie.x_version(x_block), quote=False), reply_to=first))
+        return [first, second]
     first = int(telegram.copy_text(telegram_version(tg_block)))
     second = int(telegram.copy_text(html.escape(x_version(x_block), quote=False), reply_to=first))
     return [first, second]
