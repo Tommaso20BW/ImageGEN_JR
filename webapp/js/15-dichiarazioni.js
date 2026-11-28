@@ -9,7 +9,7 @@ const dich = {post:null, busy:false, key:''};
 
 function dichReset() {
   Object.assign(dich, {post:null, busy:false, key:''});
-  if ($('dichText')) { $('dichText').value = ''; $('dichHint').textContent = ''; }
+  if ($('dichText')) { $('dichText').value = ''; $('dichHint').textContent = ''; dichCount(); }
 }
 
 function dichPost(payload, timeout) {
@@ -25,19 +25,22 @@ function dichPost(payload, timeout) {
 
 const dichNews = () => kind === 'dich' && phase === 'news';
 
-// Testi delle due pagine: News (testo semplice + fonte) o Dichiarazioni (blocchi COMPLETO / 240).
+// Testi delle due pagine: News (testo semplice + fonte) o Dichiarazioni (uno o due blocchi).
 function dichTexts() {
   const news = dichNews();
-  $('dichTextLead').textContent = news
-    ? 'Testo semplice, fonte nell’ultima riga (es. Fabrizio Romano): grassetti e fonte per Telegram, hashtag e @fonte per X.'
-    : 'Testo già scritto, anche in blocchi (COMPLETO, 240): diventa il post per Telegram e quello per X.';
+  $('dichTextLead').textContent = news ? 'Notizia' : 'Dichiarazione';
   $('dichText').placeholder = news
     ? '🆙🇩🇪 Il Newcastle vuole Kenan Yildiz.\n\nFabrizio Romano'
     : '🗣️ Luciano Spalletti a Sky Sport dopo #JuveOmonia: “…”.';
-  $('dichOutLead').textContent = news
-    ? 'Stessa notizia per Telegram e per X. Arrivano nel bot, X in risposta.'
-    : 'Con COMPLETO e 240: il completo su Telegram, il 240 su X. Arrivano nel bot, X in risposta.';
+  const tips = news
+    ? [['Aa','Testo semplice: grassetti e hashtag li mette lui'], ['📲','Fonte nell’ultima riga, es. Fabrizio Romano']]
+    : [['Aa','Testo già scritto, con le virgolette'], ['2×','Due versioni: la lunga su Telegram, la corta su X']];
+  $('dichTips').innerHTML = tips.map(([i, t]) => `<div class="dt-tip"><span class="dt-ti">${i}</span><span></span></div>`).join('');
+  $('dichTips').querySelectorAll('.dt-tip span:last-child').forEach((el, i) => { el.textContent = tips[i][1]; });
+  dichCount();
 }
+
+function dichCount() { $('dichCount').textContent = `${[...$('dichText').value.trim()].length} caratteri`; }
 
 // "Prepara i testi": versioni Telegram e X (una volta per testo). false = resta sulla pagina.
 async function dichConvert() {
@@ -63,23 +66,46 @@ async function dichConvert() {
   }
 }
 
-// Telegram e X uno sotto l'altro, con il blocco da cui vengono e i caratteri contati come X.
+// I due post come nelle app: messaggio del canale Telegram e post su X.
+// logo Telegram intero (cerchio azzurro, aereo bianco) e logo X: disegnati a 24, nessun cerchio aggiunto
+const DICH_TG = '<circle cx="12" cy="12" r="11" fill="#fff"/><path fill="#2AABEE" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>';
 function dichRender() {
   const box = $('dichList');
   box.innerHTML = '';
   const p = dich.post;
   if (!p) return;
-  const card = document.createElement('div');
-  card.className = 'dich-card';
-  // il limite (240) vale solo per X
-  const count = (n, limit) => `<span class="dich-n${limit && n > limit ? ' over' : ''}">${limit ? `${n}/${limit}` : n}</span>`;
-  const from = label => label ? ` · ${label}` : '';
-  card.innerHTML = `<div class="dich-lab">Telegram${from(p.tg_label)} ${count(p.tg_len, 0)}</div><div class="dich-txt dich-tg"></div>` +
-    `<div class="dich-lab">X${from(p.x_label)} ${count(p.x_len, p.limit)}</div><div class="dich-txt dich-x"></div>`;
-  card.querySelector('.dich-tg').innerHTML = p.tg;            // HTML di Telegram fatto dal servizio (testo già con l'escape)
-  card.querySelector('.dich-x').textContent = p.x;
-  box.appendChild(card);
+  const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const xHtml = esc(p.x).replace(/(^|[\s(“"])([#@][\p{L}\p{N}_]+)/gu, '$1<span class="dx-link">$2</span>');
+  const over = p.limit && p.x_len > p.limit;
+  const head = (cls, icon, name, label, n) => `<div class="dp-head"><svg class="dp-logo ${cls}" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>` +
+    `<span class="dp-name">${name}${label ? ` · ${esc(label)}` : ''}</span><span class="dp-n${n.over ? ' over' : ''}">${n.text}</span></div>`;
+  box.innerHTML =
+    `<section class="dp">${head('tg', DICH_TG, 'Telegram', p.tg_label, {text:`${p.tg_len} caratteri`})}` +
+      `<div class="dtg-bub"><div class="dtg-ch">Juventus Reborn</div><div class="dtg-txt"></div>` +
+      `<div class="dtg-meta">👁 1 · ora</div></div></section>` +
+    `<section class="dp">${head('x', ICONS.xq, 'X', p.x_label, {text: !p.x ? 'non va' : p.limit ? `${p.x_len}/${p.limit}` : `${p.x_len} caratteri`, over})}` +
+      (p.x ? `<div class="dx"><div class="dx-who"><b>Juventus Reborn</b> <span>@Juventus_Reborn</span></div>` +
+      `<div class="dx-txt">${xHtml}</div></div></section>`
+           : `<div class="dx dx-none">Solo il completo: su X non va. Per X aggiungi anche il 240.</div></section>`);
+  $('dichOutLead').textContent = p.x ? 'Così escono i post. Arrivano nel bot: prima Telegram, poi X in risposta.' : 'Così esce il post. Arriva nel bot solo per Telegram.';
+  box.querySelector('.dtg-txt').innerHTML = p.tg;             // HTML di Telegram fatto dal servizio (testo già con l'escape)
+  // testi lunghi (il completo): chiusi, con "Mostra altro" per vederli interi
+  box.querySelectorAll('.dtg-txt,.dx-txt').forEach(el => {
+    if (el.scrollHeight <= DICH_FOLD + 40) return;
+    el.classList.add('fold');
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'dp-more';
+    more.textContent = 'Mostra altro';
+    more.addEventListener('click', () => {
+      const open = el.classList.toggle('fold') === false;
+      more.textContent = open ? 'Mostra meno' : 'Mostra altro';
+      haptic('select');
+    });
+    el.after(more);
+  });
 }
+const DICH_FOLD = 210;                                         // px visibili prima di "Mostra altro" (circa 10 righe)
 
 // "Invia al bot": Telegram e poi X in risposta.
 async function dichSend() {
@@ -89,7 +115,8 @@ async function dichSend() {
   try {
     await dichPost({post:{raw:dich.post.raw}}, 30000);
     haptic('success');
-    showToastSafe('Nel bot: Telegram e, in risposta, X.');
+    showToastSafe(dich.post.x ? 'Nel bot: Telegram e, in risposta, X.' : 'Nel bot: Telegram.');
+    closeMiniAppSoon(700);                                      // come le grafiche: fatto, si chiude
   } catch (error) {
     showError(error.message || 'Invio non riuscito.');
   } finally {
@@ -97,3 +124,13 @@ async function dichSend() {
     $('nextButton').disabled = sessionExpired();
   }
 }
+
+// "Incolla" dagli appunti (se il telefono non lo permette, si apre la tastiera sul campo).
+$('dichText').addEventListener('input', dichCount);
+$('dichPaste').addEventListener('click', async () => {
+  try {
+    const text = (await navigator.clipboard.readText()).trim();
+    if (text) { $('dichText').value = text; dichCount(); haptic('select'); return; }
+  } catch (_) {}
+  $('dichText').focus();
+});

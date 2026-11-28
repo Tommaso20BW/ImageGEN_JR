@@ -638,15 +638,19 @@
           <section class="screen" data-screen="dichtext">
             <div class="eyebrow">Dichiarazioni</div>
             <h1>Incolla il testo</h1>
-            <p class="lead" id="dichTextLead">Testo già scritto, anche in blocchi (COMPLETO, 240): diventa il post per Telegram e quello per X.</p>
-            <textarea id="dichText" class="field-input" style="min-height:260px" spellcheck="true" placeholder="🗣️ Luciano Spalletti a Sky Sport dopo #JuveOmonia: “…”."></textarea>
+            <div class="dt-box">
+              <div class="dt-head"><span id="dichTextLead" class="dt-lab">Testo</span><button type="button" id="dichPaste" class="dt-paste">Incolla</button></div>
+              <textarea id="dichText" class="dt-area" spellcheck="true"></textarea>
+              <div class="dt-foot"><span id="dichCount">0</span></div>
+            </div>
+            <div id="dichTips" class="dt-tips"></div>
             <p id="dichHint" class="note"></p>
           </section>
 
           <section class="screen" data-screen="dichout">
             <div class="eyebrow">Dichiarazioni</div>
             <h1>Controlla i testi</h1>
-            <p class="lead" id="dichOutLead">Con COMPLETO e 240: il completo su Telegram, il 240 su X. Arrivano nel bot, X in risposta.</p>
+            <p class="lead" id="dichOutLead"></p>
             <div id="dichList" class="dich-list"></div>
           </section>
 

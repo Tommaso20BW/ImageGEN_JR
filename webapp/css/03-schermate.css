@@ -159,15 +159,40 @@ button.parsed-row{width:100%;text-align:left;color:inherit;font:inherit;font-wei
 .col-th .col-cell .guides{display:none}
 
 /* Dichiarazioni: una scheda, Telegram sopra e X sotto. */
-.dich-list{display:flex;flex-direction:column;gap:12px;margin:14px 0}
-.dich-card{background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:4px 14px 12px}
-.dich-card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.dich-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-.dich-tema{font-weight:700;font-size:15px;color:var(--text)}
-.dich-ck{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);flex:none}
-.dich-card.sel .dich-ck{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 4px var(--surface)}
-.dich-lab{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:8px}
-.dich-n{text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
-.dich-n.over{color:var(--danger)}
-.dich-txt{font-size:15px;line-height:1.4;color:var(--text);white-space:pre-wrap;word-break:break-word;margin-top:3px}
-.dich-tg tg-emoji{display:inline}
+/* News / Dichiarazioni: campo del testo */
+.dt-box{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-soft);margin-top:14px;overflow:hidden}
+.dt-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.dt-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 0}
+.dt-lab{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.dt-paste{border:0;border-radius:999px;background:var(--surface2);color:var(--text);font:inherit;font-size:14px;font-weight:600;padding:6px 14px}
+.dt-area{display:block;width:100%;min-height:230px;border:0;outline:0;resize:none;background:transparent;color:var(--text);font:inherit;font-size:17px;line-height:1.45;padding:10px 14px}
+.dt-area::placeholder{color:var(--muted);opacity:.7}
+.dt-foot{display:flex;justify-content:flex-end;padding:0 14px 10px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dt-tips{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.dt-tip{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.dt-ti{width:28px;height:28px;border-radius:8px;background:var(--surface2);color:var(--text);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+/* News / Dichiarazioni: i due post come nelle app */
+.dich-list{display:flex;flex-direction:column;gap:18px;margin:14px 0}
+.dp-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.dp-logo{width:20px;height:20px;flex:none}
+.dp-logo.x{color:var(--text);width:17px;height:17px;margin:0 1.5px}
+.dp-name{font-size:14px;font-weight:700;color:var(--text);flex:1}
+.dp-n{font-size:12px;font-weight:600;color:var(--muted);background:var(--surface2);border-radius:999px;padding:3px 9px;font-variant-numeric:tabular-nums}
+.dp-n.over{color:var(--danger);background:var(--danger-soft)}
+.dtg-bub{background:#fff;border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:10px 14px 8px;box-shadow:var(--shadow-soft)}
+.dtg-ch{font-size:14px;font-weight:700;color:#3390EC;margin-bottom:2px}
+.dtg-txt{font-size:15px;line-height:1.38;color:#000;white-space:pre-wrap;word-break:break-word}
+.dtg-txt tg-emoji{display:inline}
+.dtg-meta{text-align:right;font-size:11px;color:#8E8E93;margin-top:2px}
+.dx{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.dx-who{font-size:15px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dx-who span{color:var(--muted)}
+.dx-txt{font-size:15px;line-height:1.4;color:var(--text);white-space:pre-wrap;word-break:break-word;margin-top:2px}
+.dx-link{color:#1D9BF0}
+.dtg-txt.fold,.dx-txt.fold{max-height:210px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.dp-more{display:block;border:0;background:none;padding:6px 0 0;font:inherit;font-size:15px;font-weight:600;color:#3390EC}
+.dx .dp-more{color:#1D9BF0}
+.dx-none{font-size:14px;color:var(--muted);text-align:center;border-style:dashed}
+html[data-theme="dark"] .dtg-bub{background:var(--surface)}
+html[data-theme="dark"] .dtg-txt{color:#fff}
+html[data-theme="dark"] .dtg-ch{color:#6AB2F2}
