@@ -164,7 +164,6 @@ button.parsed-row{width:100%;text-align:left;color:inherit;font:inherit;font-wei
 .dt-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
 .dt-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 0}
 .dt-lab{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
-.dt-paste{border:0;border-radius:999px;background:var(--surface2);color:var(--text);font:inherit;font-size:14px;font-weight:600;padding:6px 14px}
 .dt-area{display:block;width:100%;min-height:230px;border:0;outline:0;resize:none;background:transparent;color:var(--text);font:inherit;font-size:17px;line-height:1.45;padding:10px 14px}
 .dt-area::placeholder{color:var(--muted);opacity:.7}
 .dt-foot{display:flex;justify-content:flex-end;padding:0 14px 10px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}

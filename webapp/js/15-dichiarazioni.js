@@ -151,12 +151,4 @@ async function dichSend() {
   }
 }
 
-// "Incolla" dagli appunti (se il telefono non lo permette, si apre la tastiera sul campo).
 $('dichText').addEventListener('input', dichCount);
-$('dichPaste').addEventListener('click', async () => {
-  try {
-    const text = (await navigator.clipboard.readText()).trim();
-    if (text) { $('dichText').value = text; dichCount(); haptic('select'); return; }
-  } catch (_) {}
-  $('dichText').focus();
-});
