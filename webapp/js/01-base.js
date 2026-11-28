@@ -126,6 +126,7 @@ const REQUESTS = [
   {id:'igq',    kind:'igq',   icon:'igq', title:'Citazione Instagram', desc:'Post, storia o commento scelto'},
   {id:'xq',     kind:'xq',    icon:'xq', title:'Citazione X',  desc:'Post X: testo, account e foto (o sfondo)'},
   {id:'thq',    kind:'thq',   icon:'thq', title:'Citazione Threads', desc:'Post Threads: testo, account e foto (o sfondo)'},
+  {id:'news',   kind:'dich',  phase:'news', icon:'g-news', title:'News', desc:'Testo semplice: grassetti e fonte per Telegram, hashtag e @fonte per X'},
   {id:'dich',   kind:'dich',  icon:'dich', title:'Dichiarazioni', desc:'Testo già scritto: post per Telegram (grassetto) e X (hashtag)'},
   {id:'sent',   kind:'sent',  icon:'sent', title:'Ultimi invii', desc:'Rimanda o modifica le grafiche già inviate'},
   {id:'ita',    kind:'ita',   icon:'ita', title:'Italia',       desc:'Grafiche della Nazionale'}
@@ -137,13 +138,13 @@ const HOME_GROUPS = [
   {icon:'g-play', title:'In partita',            ids:['goal','saved','sub','stats']},
   {icon:'motm', title:'Giocatori',               ids:['awards','af','rin','bday']},
   {icon:'jr', title:'Post e storie',             ids:['jr','igbn']},
-  {icon:'g-news', title:'Notizie',               ids:['dich']},
+  {icon:'g-news', title:'Notizie',               ids:['news','dich']},
   {icon:'igq', title:'Citazioni',                ids:['igq','xq','thq']},
   {icon:'cal', title:'Calendario e classifiche', ids:['cal','table']},
   {icon:'ita', title:'Nazionale',                ids:['ita','conv']},
   {icon:'free', title:'Altro',                   ids:['free']}          // Ultimi invii: in Impostazioni
 ];
-const currentRequest = () => REQUESTS.find(r => r.kind === kind && (kind !== 'match' || r.phase === phase));
+const currentRequest = () => REQUESTS.find(r => r.kind === kind && ((kind !== 'match' && kind !== 'dich') || (r.phase || '') === phase));   // Dichiarazioni e News: stesso flusso, phase 'news';
 const COMPETITIONS_UEFA = [
   ['uefa.champions','Champions League'],['uefa.europa','Europa League'],
   ['uefa.europa.conf','Conference League']

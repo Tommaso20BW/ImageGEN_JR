@@ -23,6 +23,22 @@ function dichPost(payload, timeout) {
   });
 }
 
+const dichNews = () => kind === 'dich' && phase === 'news';
+
+// Testi delle due pagine: News (testo semplice + fonte) o Dichiarazioni (blocchi COMPLETO / 240).
+function dichTexts() {
+  const news = dichNews();
+  $('dichTextLead').textContent = news
+    ? 'Testo semplice, fonte nell’ultima riga (es. Fabrizio Romano): grassetti e fonte per Telegram, hashtag e @fonte per X.'
+    : 'Testo già scritto, anche in blocchi (COMPLETO, 240): diventa il post per Telegram e quello per X.';
+  $('dichText').placeholder = news
+    ? '🆙🇩🇪 Il Newcastle vuole Kenan Yildiz.\n\nFabrizio Romano'
+    : '🗣️ Luciano Spalletti a Sky Sport dopo #JuveOmonia: “…”.';
+  $('dichOutLead').textContent = news
+    ? 'Stessa notizia per Telegram e per X. Arrivano nel bot, X in risposta.'
+    : 'Con COMPLETO e 240: il completo su Telegram, il 240 su X. Arrivano nel bot, X in risposta.';
+}
+
 // "Prepara i testi": versioni Telegram e X (una volta per testo). false = resta sulla pagina.
 async function dichConvert() {
   const text = $('dichText').value.trim();
@@ -33,7 +49,7 @@ async function dichConvert() {
   dich.busy = true;
   $('nextButton').disabled = true;
   try {
-    const body = await dichPost({text}, 20000);
+    const body = await dichPost(dichNews() ? {text, mode:'news'} : {text}, 20000);
     if (!body.post) throw new Error('Nessun testo trovato.');
     Object.assign(dich, {post:body.post, key:text});
     haptic('success');

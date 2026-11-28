@@ -664,6 +664,7 @@ function renderFlow() {
   if (screenName === 'iqmode' || screenName === 'iqurl' || screenName === 'iqpick' || screenName === 'iqshot' || screenName === 'iqtext') iqTexts();
   // Matchday / Starting XI: la foto è quella del giocatore scelto, qui solo spostare e zoomare.
   if (screenName === 'photo') { $('photoPick').hidden = kind === 'md' || kind === 'xi'; if (isQuoteKind(kind)) iqSyncPhoto(); updatePhotoOverlay(); requestAnimationFrame(layoutPhoto); }
+  if (screenName === 'dichtext' || screenName === 'dichout') dichTexts();
   if (screenName === 'dichout') dichRender();
   if (screenName === 'mdplayer') { mdpRender(); mdpLoad(); }
   if (screenName === 'bdplayer') { bdRender(); bdLoad(); bdLoadBirths(); }
