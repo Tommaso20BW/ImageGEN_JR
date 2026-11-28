@@ -1158,7 +1158,8 @@ class Service:
             w, h = Image.open(io.BytesIO(mono)).size
             return {'preview': team_settings.preview_uri(mono, 480), 'aspect': w / h, 'frame': frame}
         if action == 'caption_preview':   # Anteprima: testi Telegram e X che partiranno con la grafica
-            return caption.preview_texts(self._parse_request(envelope.get('payload') or {})['data'])
+            texts = caption.preview_texts(self._parse_request(envelope.get('payload') or {})['data'])
+            return {**texts, 'emoji': self._emoji_thumbs(texts.get('tg'))}
         if action in ('captions_list', 'caption_save'):   # Impostazioni › Messaggi: modelli dei testi
             return self.captions(envelope)
         if action in ('tv_list', 'tv_save'):             # Impostazioni › Matchday: canale TV
@@ -1575,7 +1576,17 @@ class Service:
             ids = dichiarazioni.send(self.telegram, envelope['post'])
             self.generated_message_ids.extend(ids)     # via a fine sessione, come gli altri testi da copiare
             return {'sent': len(ids)}
-        return dichiarazioni.convert(envelope.get('text'), envelope.get('mode'))
+        out = dichiarazioni.convert(envelope.get('text'), envelope.get('mode'))
+        out['post']['emoji'] = self._emoji_thumbs(out['post'].get('tg'))
+        return out
+
+    def _emoji_thumbs(self, html):
+        """Miniature delle emoji personalizzate del testo Telegram, per l'anteprima (emoji_preview.py)."""
+        import emoji_preview
+        try:
+            return emoji_preview.thumbs(html, self.telegram)
+        except Exception:
+            return {}
 
     def _remember_ig_name(self, data):
         """Citazione IG inviata con un nome diverso dall'username: la prossima volta arriva già."""
