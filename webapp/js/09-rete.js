@@ -564,8 +564,8 @@ function shareRender() {
       : err ? 'Riprova' : SHARE_LABEL[key];
   }
 }
-function shareAfter() {
-  if (shareKeys().every(key => share.state[key] === 'done')) closeMiniAppSoon(1200);
+function shareAfter() {      // tornato alla Home o indietro intanto: resta aperta
+  if (shareOn() && shareKeys().every(key => share.state[key] === 'done')) closeMiniAppSoon(1200);
 }
 
 // Anteprima aperta: grafica finale del post (3:4, con i risultati per l'album) e della storia.

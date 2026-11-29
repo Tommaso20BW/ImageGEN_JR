@@ -216,7 +216,8 @@ function readyGhostUrl() {
   if (!directBase || !session) return '';
   let name = '', variant = '';
   if (kind === 'jr' && jrb.style === 'title') { name = 'jrtitle'; variant = jrColor || 'black'; }
-  else if (iqIsComment()) return '';      // la sagoma del commento la fa subito il servizio
+  // kind prima: in partita si arriva qui all'avvio, prima che 12-citazione.js sia caricato
+  else if (kind === 'igq' && iqIsComment()) return '';      // la sagoma del commento la fa subito il servizio
   else if (isQuoteKind(kind)) { name = 'quote'; variant = kind === 'xq' ? 'x' : kind === 'thq' ? 'threads' : iq.story ? 'igstory' : 'ig'; }
   else if (kind === 'bday') { name = 'compleanno'; variant = bdOld() ? 'old' : 'now'; }
   else if (kind === 'motm') { name = 'motm'; variant = 'std'; }
