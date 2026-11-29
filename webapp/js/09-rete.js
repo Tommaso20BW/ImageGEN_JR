@@ -597,6 +597,46 @@ async function saveStoryToGallery(body=null) {
   }
 }
 
+/* Condividi (prova): il menu Condividi del telefono con la foto, per X (con il testo di X) e per la
+   storia di Instagram. iPhone apre il menu solo subito dopo il tocco: le foto si preparano prima,
+   appena c'è l'anteprima, e al tocco si chiama share() senza aspettare nulla. */
+const pvShareFiles = {};
+async function pvShareReady() {
+  $('pvShare').hidden = LIVE;
+  Object.keys(pvShareFiles).forEach(k => delete pvShareFiles[k]);
+  const main = previewObjectUrl;
+  const urls = {'34':previewObjectUrl, res:previewResultsUrl, story:previewStoryUrl};
+  const names = {'34':'post', res:'risultati', story:'storia'};
+  for (const [k, url] of Object.entries(urls)) {
+    if (!url) continue;
+    try {
+      const blob = await (await fetch(url)).blob();
+      if (previewObjectUrl !== main) return;                          // nel frattempo un'altra anteprima
+      const ext = blob.type === 'image/jpeg' ? 'jpg' : 'png';
+      pvShareFiles[k] = new File([blob], `${names[k]}.${ext}`, {type:blob.type || 'image/png'});
+    } catch (_) {}
+  }
+}
+function pvShareGo(which) {
+  setPreviewError('');
+  const f = pvShareFiles;
+  const files = which === 'story' ? [f.story || f['34']] : [f['34'], f.res];
+  const data = {files:files.filter(Boolean)};
+  if (!data.files.length) { setPreviewError('Foto non ancora pronta: riprova tra un attimo.'); return; }
+  if (!navigator.share) { setPreviewError('Qui dentro Telegram il menu Condividi non c’è.'); return; }
+  const xBox = $('previewTexts').querySelector('.dx-txt');
+  if (which === 'x' && xBox && xBox.textContent.trim()) data.text = xBox.textContent.trim();
+  if (navigator.canShare && !navigator.canShare(data)) {
+    delete data.text;
+    if (!navigator.canShare(data)) { setPreviewError('Il menu Condividi non accetta questa foto.'); return; }
+  }
+  navigator.share(data).then(() => haptic('success')).catch(e => {
+    if (e && e.name === 'AbortError') return;                        // chiuso da te
+    setPreviewError(`Condividi non riuscito (${(e && e.name) || 'errore'}${e && e.message ? ': ' + e.message : ''}).`);
+  });
+}
+document.querySelectorAll('#pvShare [data-share]').forEach(b => b.addEventListener('click', () => pvShareGo(b.dataset.share)));
+
 /* Tutte e due le versioni, insieme: il post 3:4 parte per Telegram mentre la storia si prepara;
    poi Telegram salva la storia nella galleria e la Mini App si chiude. */
 async function sendThenSave(raw, storyRaw) {

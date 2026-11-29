@@ -494,6 +494,7 @@ function openPreview(url, storyUrl=null, resultsUrl=null) {
   setPreviewError('');
   previewMode = true;
   if (typeof previewTextsLoad === 'function') previewTextsLoad();   // testi Telegram e X sotto l'immagine
+  if (typeof pvShareReady === 'function') pvShareReady();           // Condividi: foto pronte prima del tocco
   haptic('success');
   renderFlow();
 }

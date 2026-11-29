@@ -158,4 +158,8 @@ body.last-step:not(.preview-mode) .bar{display:block}
 body.last-step #backButton{display:none}
 body.last-step .bar-inner{grid-template-columns:minmax(0,1fr)}
 .pv-texts{width:100%;justify-self:stretch;margin:4px 0 0}
+/* Condividi (prova): menu Condividi del telefono, per X e per la storia di Instagram */
+.pv-share{display:flex;gap:10px;width:100%;max-width:540px}
+.pv-share[hidden]{display:none}
+.pv-share .btn{flex:1;min-width:0;padding:0 12px}
 .pv-texts[hidden]{display:none}
