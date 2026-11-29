@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#F4F3F0">
+  <title>Condividi</title>
+  <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
+  <!-- Tasto Condividi sotto la grafica su Bot JR (LiveScore_JR, phase_photo.py): grafica e testo per X
+       arrivano dal bot in partita (?api=…&slot=…&session=…), un tocco apre il menu Condividi del telefono. -->
+  <style>
+    :root{--bg:#F4F3F0;--card:#FFFFFF;--text:#111113;--muted:#6B6B70;--line:rgba(17,17,19,.08);
+          --accent:#111113;--accent-ink:#FFFFFF;--bad:#C62828}
+    :root[data-theme="dark"]{--bg:#161618;--card:#1F1F22;--text:#F3F2EF;--muted:#9A9AA0;--line:rgba(243,242,239,.10);
+          --accent:#F3F2EF;--accent-ink:#111113;--bad:#FF6B6B}
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;height:100%;background:var(--bg);color:var(--text)}
+    body{font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+         display:flex;flex-direction:column;min-height:100%;
+         padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+    .title{font-size:11px;font-weight:850;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+           text-align:center;margin:2px 0 12px}
+    .pic{flex:1 1 auto;min-height:0;display:grid;place-items:center}
+    .pic img{display:block;max-width:100%;max-height:calc(100vh - 290px);border-radius:14px;
+             box-shadow:0 6px 24px rgba(0,0,0,.14);background:var(--card)}
+    .ph{width:min(100%,360px);aspect-ratio:3/4;border-radius:14px;background:var(--card);border:1px solid var(--line);
+        display:grid;place-items:center;color:var(--muted);font-size:14px;text-align:center;padding:20px}
+    .spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);
+          animation:r .8s linear infinite;margin:0 auto 10px}
+    @keyframes r{to{transform:rotate(360deg)}}
+    .txt{margin:14px 0 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;
+         white-space:pre-wrap;word-break:break-word;font-size:14px;max-height:132px;overflow:auto}
+    .txt:empty{display:none}
+    .msg{min-height:20px;margin:10px 2px 0;font-size:13px;text-align:center;color:var(--muted)}
+    .msg.bad{color:var(--bad)}
+    .go{margin-top:10px;width:100%;height:56px;border:0;border-radius:16px;background:var(--accent);color:var(--accent-ink);
+        font:inherit;font-size:17px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:10px;
+        transition:transform .1s}
+    .go:active:not(:disabled){transform:scale(.98)}
+    .go:disabled{opacity:.35}
+    .go svg{width:21px;height:21px}
+    .copy{margin:8px auto 0;display:block;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;
+          font-weight:600;padding:8px 14px}
+    .copy[hidden]{display:none}
+  </style>
+</head>
+<body>
+  <div id="title" class="title">Condividi</div>
+  <div class="pic" id="pic"><div class="ph"><div><div class="spin"></div>Preparo la grafica…</div></div></div>
+  <div id="txt" class="txt"></div>
+  <div id="msg" class="msg"></div>
+  <button id="go" class="go" type="button" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+    <span id="goLab">Condividi</span>
+  </button>
+  <button id="copy" class="copy" type="button" hidden>Copia solo il testo</button>
+
+<script>
+(function () {
+  'use strict';
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search);
+  var api = (q.get('api') || '').replace(/\/+$/, ''), slot = q.get('slot') || '', session = q.get('session') || '';
+  var file = null, text = '';
+
+  // Tema come Telegram (o come il telefono fuori da Telegram).
+  var inTg = !!(tg && tg.initData);
+  var dark = inTg ? tg.colorScheme === 'dark'
+    : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  if (inTg) {
+    try { tg.ready(); tg.expand(); } catch (e) {}
+    try { tg.setHeaderColor(dark ? '#161618' : '#F4F3F0'); tg.setBackgroundColor(dark ? '#161618' : '#F4F3F0'); } catch (e) {}
+  }
+
+  function say(message, bad) { var m = $('msg'); m.textContent = message || ''; m.classList.toggle('bad', !!bad); }
+  function gone(message) {
+    $('pic').innerHTML = '<div class="ph"></div>';
+    $('pic').firstChild.textContent = message;
+    $('go').disabled = true;
+  }
+
+  function get(path, kind, tries) {
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = ctrl && setTimeout(function () { ctrl.abort(); }, 25000);
+    var url = api + path + '?' + new URLSearchParams({slot: slot, session: session});
+    return fetch(url, {cache: 'no-store', signal: ctrl ? ctrl.signal : undefined}).then(function (r) {
+      clearTimeout(timer);
+      if (r.status === 403 || r.status === 404) { var e = new Error('gone'); e.gone = true; throw e; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return kind === 'json' ? r.json() : r.blob();
+    }).catch(function (e) {
+      clearTimeout(timer);
+      if (e.gone || tries <= 1) throw e;
+      return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return get(path, kind, tries - 1); });
+    });
+  }
+
+  if (!/^https:\/\/|^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(api) || !slot || !session) {
+    gone('Link non valido: riaprilo dal tasto Condividi sotto la grafica.');
+    return;
+  }
+
+  Promise.all([get('/share', 'json', 3), get('/share.png', 'blob', 3)]).then(function (res) {
+    var info = res[0] || {}, blob = res[1];
+    text = String(info.text || '');
+    if (info.title) $('title').textContent = info.title;
+    file = new File([blob], 'JR-' + slot + '.png', {type: 'image/png'});
+    var img = new Image();
+    img.alt = 'Grafica';
+    img.src = URL.createObjectURL(blob);
+    $('pic').innerHTML = '';
+    $('pic').appendChild(img);
+    $('txt').textContent = text;
+    $('copy').hidden = !text;
+    $('go').disabled = false;
+    if (!navigator.share) say('Qui il menu Condividi non c’è: aggiorna Telegram.', true);
+  }).catch(function (e) {
+    gone(e && e.gone ? 'Grafica non più disponibile: la partita è finita o la copia è stata tolta.'
+      : 'Il bot non risponde. Riprova tra poco.');
+  });
+
+  function copyText() {
+    if (!text) return Promise.resolve(false);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+    }
+    return Promise.resolve(false);
+  }
+
+  $('copy').addEventListener('click', function () {
+    copyText().then(function (ok) { say(ok ? 'Testo copiato.' : 'Testo non copiato: tienilo premuto e copialo.', !ok); });
+  });
+
+  // Il menu Condividi parte subito, dentro il tocco (iPhone lo vuole cosi').
+  $('go').addEventListener('click', function () {
+    if (!file) return;
+    say('');
+    if (!navigator.share) { say('Qui il menu Condividi non c’è: aggiorna Telegram.', true); return; }
+    var data = {files: [file]};
+    if (text) data.text = text;
+    var noText = false;
+    if (navigator.canShare && !navigator.canShare(data)) {
+      delete data.text;
+      noText = !!text;
+      if (!navigator.canShare(data)) { say('Il menu Condividi non accetta questa grafica.', true); return; }
+      copyText();                                   // senza testo nel menu: almeno negli appunti
+    }
+    navigator.share(data).then(function () {
+      $('goLab').textContent = 'Fatto';
+      say(noText ? 'Testo copiato: incollalo nel post.' : '');
+      if (tg && tg.close) setTimeout(function () { try { tg.close(); } catch (e) {} }, 900);
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') return;     // menu chiuso: si puo' riprovare
+      say('Condividi non riuscito (' + ((e && e.name) || 'errore') + ').', true);
+    });
+  });
+})();
+</script>
+</body>
+</html>
