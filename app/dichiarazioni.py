@@ -1,7 +1,7 @@
 """Dichiarazioni: testo già scritto (conferenza, intervista) -> versione Telegram e versione X.
 
 Si incolla il testo così come va pubblicato, anche diviso in blocchi con un'etichetta da sola sulla
-riga (COMPLETO, 240...): il completo va su Telegram, il 240 su X; con un blocco solo, il 240 va su tutti e due e il completo solo su Telegram.
+riga (COMPLETO, 280...): il completo va su Telegram, il 280 su X; con un blocco solo, il 280 va su tutti e due e il completo solo su Telegram.
   Telegram: emoji del canale, chi parla in grassetto, temi in grassetto, parlato e testata in corsivo
             (<b>PARTITA</b> – <i>“…”.</i>),
             firma 👉 @Juventus_Reborn in fondo, come i post del canale;
@@ -9,7 +9,7 @@ riga (COMPLETO, 240...): il completo va su Telegram, il 240 su X; con un blocco 
             🇮🇹🗣️ Luciano #Spalletti a @SkySport post #JuveOmonia: “…”.
 Chi parla sempre con nome e cognome (rosa del motore grafico + staff). Prima di una partita
 "pre #Hashtag", dopo "post #Hashtag" (mai prima/dopo); senza hashtag della partita resta com'è.
-Dentro le virgolette non si tocca niente. Un'etichetta numerica (240) è il limite di caratteri,
+Dentro le virgolette non si tocca niente. Un'etichetta numerica (280) è il limite di caratteri,
 contato come X (emoji = 2).
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ STAFF = ['Luciano Spalletti', 'Giovanni Carnevali', 'Frederic Massara', 'Giorgio
          'Damien Comolli', 'John Elkann']
 
 _UP = 'A-ZÀ-ÖØ-Þ'
-_LABEL = re.compile(rf'^[{_UP}0-9][{_UP}0-9 ]{{0,24}}$')                     # COMPLETO, 240 (da sola sulla riga)
+_LABEL = re.compile(rf'^[{_UP}0-9][{_UP}0-9 ]{{0,24}}$')                     # COMPLETO, 280 (da sola sulla riga)
 _THEME = re.compile(rf'^([{_UP}0-9][{_UP}0-9’\'.,&/ ]{{0,60}}?)\s+[–—-]\s+(.*)$')  # PARTITA – “…”
 _NAME_WORD = rf"[{_UP}][\w’'.\-]*"
 _SPEAKER = re.compile(rf"{_NAME_WORD}(?:\s+(?:(?:de|da|di|del|dos|van|der|von)\s+)*{_NAME_WORD})*")
@@ -118,7 +118,7 @@ def _clean(text):
 
 
 def blocks(text):
-    """[(etichetta, testo)]: le righe COMPLETO / 240 da sole dividono i blocchi ('' se non ce ne sono)."""
+    """[(etichetta, testo)]: le righe COMPLETO / 280 da sole dividono i blocchi ('' se non ce ne sono)."""
     out, label, lines = [], '', []
     for line in _clean(text).split('\n'):
         if _LABEL.match(line) and not _THEME.match(line):
@@ -141,7 +141,7 @@ def _is_head(line):
 
 
 def _split_versions(block):
-    """Senza COMPLETO / 240: una nuova riga d'apertura dopo una riga vuota è un'altra versione.
+    """Senza COMPLETO / 280: una nuova riga d'apertura dopo una riga vuota è un'altra versione.
     La più lunga è il completo (Telegram), la più corta la breve (X)."""
     lines, starts = block.split('\n'), [0]
     for n in range(1, len(lines)):
@@ -300,19 +300,19 @@ def x_version(block):
     return '\n'.join(lines)
 
 
-SHORT_LIMIT = 240                                           # un testo senza etichetta fino a qui è un 240
+SHORT_LIMIT = 280                                           # limite di X: un testo senza etichetta fino a qui è un 280
 
 
 def pick(parts):
-    """(blocco per Telegram, blocco per X o None): con COMPLETO e 240 il completo va su Telegram e il 240 su X.
-    Un blocco solo: il 240 (o un testo corto senza etichetta) va su tutti e due, il completo solo su Telegram."""
+    """(blocco per Telegram, blocco per X o None): con COMPLETO e 280 il completo va su Telegram e il 280 su X.
+    Un blocco solo: il 280 (o un testo corto senza etichetta) va su tutti e due, il completo solo su Telegram."""
     if not parts:
         return None, None
     short = lambda p: p[0].isdigit() or p[0] == 'BREVE'      # noqa: E731
     tg = next((p for p in parts if not short(p)), parts[0])
     x = next((p for p in parts if short(p)), None)
     if x is None and not tg[0] and x_length(x_version(tg[1])) <= SHORT_LIMIT:
-        x = tg                                              # senza etichetta e corto: è già un 240
+        x = tg                                              # senza etichetta e corto: è già un 280
     return tg, x
 
 
@@ -322,7 +322,7 @@ def render(parts):
     (tg_label, tg_block), x_part = pick(parts)
     x_label, x_block = x_part or ('', '')
     tg, x = telegram_version(tg_block), (x_version(x_block) if x_part else '')
-    limit = int(x_label) if x_label.isdigit() else None
+    limit = int(x_label) if x_label.isdigit() else (SHORT_LIMIT if x else None)
     x_len = x_length(x)
     return {'tg_label': tg_label, 'x_label': x_label, 'raw': {'tg': tg_block, 'x': x_block}, 'tg': tg, 'x': x,
             'tg_len': x_length(caption.plain(telegram_version(tg_block, sign=False))), 'x_len': x_len,

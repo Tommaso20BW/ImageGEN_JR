@@ -1,8 +1,8 @@
 /* Mini App ImageGen JR. File caricati in ordine da index.html: l'ordine conta. */
 /* ---------- DICHIARAZIONI (solo testo) ----------
-   Testo già scritto (conferenza, intervista), anche in due blocchi COMPLETO / 240 -> il servizio
+   Testo già scritto (conferenza, intervista), anche in due blocchi COMPLETO / 280 -> il servizio
    (app/dichiarazioni.py) fa la versione Telegram dal completo (emoji del canale, nomi e temi in
-   grassetto, parlato in corsivo, firma) e quella per X dal 240 (hashtag, @SkySport); con un blocco
+   grassetto, parlato in corsivo, firma) e quella per X dal 280 (hashtag, @SkySport); con un blocco
    solo, lo stesso testo per tutti e due. Si vedono le due versioni; in basso "Invia" manda nel bot
    quella Telegram e "Post" apre X con la sua (09-rete.js). Stato in `dich`. */
 const dich = {post:null, busy:false, key:''};
@@ -75,7 +75,7 @@ function dichRender() {
   box.innerHTML = '';
   const p = dich.post;
   if (!p) return;
-  postCards(box, p, 'Solo il completo: su X non va. Per X aggiungi anche il 240.');
+  postCards(box, p, 'Solo il completo: su X non va. Per X aggiungi anche il 280.');
   $('dichOutLead').textContent = p.x ? 'Così escono i post. “Invia” lo manda nel bot per Telegram, “Post” apre X con il testo.' : 'Così esce il post. “Invia” lo manda nel bot per Telegram.';
 }
 

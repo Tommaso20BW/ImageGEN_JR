@@ -36,7 +36,7 @@ class NotizieTest(unittest.TestCase):
     def test_convert_mode_news(self):
         p = d.convert(TEXT, 'news')['post']
         self.assertEqual(p['raw']['mode'], 'news')
-        self.assertIsNone(p['limit'])
+        self.assertEqual((p['limit'], p['over']), (280, False))
 
 
 class SendNewsTest(unittest.TestCase):

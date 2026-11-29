@@ -14,7 +14,7 @@ PARTITA – “Cambiaso ha rimesso a posto le cose con un grande gol”.
 
 EKHATOR – “Ha disputato una buona partita. Merita i complimenti”.
 
-240
+280
 
 🇮🇹🗣️ Spalletti a Sky Sport dopo #JuveOmonia: “Cambiaso ha rimesso a posto le cose. Ekhator merita i complimenti”.'''
 
@@ -22,47 +22,47 @@ EKHATOR – “Ha disputato una buona partita. Merita i complimenti”.
 class BlocchiTest(unittest.TestCase):
     def test_labels_split_blocks(self):
         parts = d.blocks(TEXT)
-        self.assertEqual([label for label, _ in parts], ['COMPLETO', '240'])
+        self.assertEqual([label for label, _ in parts], ['COMPLETO', '280'])
         self.assertTrue(parts[0][1].startswith('🗣️ Luciano Spalletti'))
         self.assertEqual(d.blocks('🗣️ Gatti: “Bene”.'), [('', '🗣️ Gatti: “Bene”.')])
 
-    def test_complete_on_telegram_240_on_x(self):
+    def test_complete_on_telegram_280_on_x(self):
         p = d.convert(TEXT)['post']
-        self.assertEqual((p['tg_label'], p['x_label'], p['limit']), ('COMPLETO', '240', 240))
+        self.assertEqual((p['tg_label'], p['x_label'], p['limit']), ('COMPLETO', '280', 280))
         tg = p['tg']
         self.assertIn('5370765563226236970', tg)                       # 🗣 del canale
         self.assertIn('</tg-emoji> <b>Luciano Spalletti</b> a <i>Sky Sport</i> post #JuveOmonia:\n', tg)   # ":" aggiunti
         # parlato in corsivo col punto, nomi nelle virgolette normali
         self.assertIn('<b>PARTITA</b> – <i>“Cambiaso ha rimesso a posto le cose con un grande gol”.</i>\n', tg)
-        self.assertNotIn('Ekhator merita', tg)                          # il 240 non va su Telegram
+        self.assertNotIn('Ekhator merita', tg)                          # il 280 non va su Telegram
         self.assertTrue(tg.endswith('@Juventus_Reborn'))
         self.assertEqual(p['x'], '🇮🇹🗣️ Luciano #Spalletti a @SkySport post #JuveOmonia: '
                                  '“Cambiaso ha rimesso a posto le cose. Ekhator merita i complimenti”.')
         self.assertEqual((p['x_len'], p['over']), (d.x_length(p['x']), False))
 
     def test_single_block_on_both(self):
-        p = d.convert(TEXT.split('240\n\n')[1])['post']
+        p = d.convert(TEXT.split('280\n\n')[1])['post']
         self.assertIn('<b>Luciano Spalletti</b> a <i>Sky Sport</i> post #JuveOmonia: <i>“Cambiaso', p['tg'])
         self.assertIn('complimenti”.</i>\n\n', p['tg'])
         self.assertTrue(p['x'].startswith('🇮🇹🗣️ Luciano #Spalletti a @SkySport'))
-        self.assertIsNone(p['limit'])
-        only_full = d.convert(TEXT.split('\n\n240')[0])['post']        # solo COMPLETO: solo Telegram
+        self.assertEqual(p['limit'], 280)                              # senza etichetta: il limite di X
+        only_full = d.convert(TEXT.split('\n\n280')[0])['post']        # solo COMPLETO: solo Telegram
         self.assertIn('<b>PARTITA</b>', only_full['tg'])
         self.assertEqual((only_full['x'], only_full['raw']['x']), ('', ''))
-        long_bare = d.convert(TEXT.split('\n\n240')[0].replace('COMPLETO\n\n', '') + ' ' + 'parola ' * 40)['post']
+        long_bare = d.convert(TEXT.split('\n\n280')[0].replace('COMPLETO\n\n', '') + ' ' + 'parola ' * 40)['post']
         self.assertEqual(long_bare['x'], '')                           # senza etichetta ma lungo: è un completo
 
     def test_two_versions_without_labels(self):
-        bare = TEXT.replace('COMPLETO\n\n', '').replace('240\n\n', '')
+        bare = TEXT.replace('COMPLETO\n\n', '').replace('280\n\n', '')
         for text in (bare, '\n\n'.join(bare.rsplit('\n\n', 1)[::-1])):
             p = d.convert(text)['post']
             self.assertIn('<b>PARTITA</b>', p['tg'])
             self.assertNotIn('Ekhator merita', p['tg'])
             self.assertTrue(p['x'].startswith('🇮🇹🗣️ Luciano #Spalletti'))
-        self.assertEqual(len(d.blocks(TEXT.split('\n\n240')[0].replace('COMPLETO\n\n', ''))), 1)
+        self.assertEqual(len(d.blocks(TEXT.split('\n\n280')[0].replace('COMPLETO\n\n', ''))), 1)
 
     def test_over_limit_and_outlets_only_outside_quotes(self):
-        p = d.convert('240\n\n⚪🗣️ Kenan Yildiz a DAZN: “Guardo Sky Sport. ' + 'parola ' * 40 + '”.')['post']
+        p = d.convert('280\n\n⚪🗣️ Kenan Yildiz a DAZN: “Guardo Sky Sport. ' + 'parola ' * 40 + '”.')['post']
         self.assertTrue(p['over'])
         self.assertTrue(p['x'].startswith('⚪🗣️ Kenan #Yildiz a @DAZN_IT: “Guardo Sky Sport.'))
 
@@ -91,14 +91,14 @@ class SendTest(unittest.TestCase):
         tg.copy_text.side_effect = [11]
         raw = d.convert(TEXT)['post']['raw']
         self.assertEqual(d.send(tg, {'raw': raw}), [11])
-        (first,) = tg.copy_text.call_args_list                          # il 240 per X non va nel bot
+        (first,) = tg.copy_text.call_args_list                          # il 280 per X non va nel bot
         self.assertIn('<b>PARTITA</b>', first.args[0])                 # Telegram: il completo
         self.assertNotIn('reply_to', first.kwargs)
 
     def test_only_full_goes_only_to_telegram(self):
         tg = mock.Mock()
         tg.copy_text.side_effect = [31]
-        raw = d.convert(TEXT.split('\n\n240')[0])['post']['raw']
+        raw = d.convert(TEXT.split('\n\n280')[0])['post']['raw']
         self.assertEqual(d.send(tg, {'raw': raw}), [31])
         self.assertEqual(tg.copy_text.call_count, 1)
 

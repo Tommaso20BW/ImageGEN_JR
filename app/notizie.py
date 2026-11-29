@@ -371,4 +371,5 @@ def render(text):
     return {'tg_label': '', 'x_label': '', 'raw': {'tg': text, 'x': text, 'mode': 'news'},
             'tg': telegram_version(text), 'x': x,
             'tg_len': dich.x_length(caption.plain(telegram_version(text, sign=False))),
-            'x_len': dich.x_length(x), 'limit': None, 'over': False}
+            'x_len': dich.x_length(x), 'limit': dich.SHORT_LIMIT,
+            'over': dich.x_length(x) > dich.SHORT_LIMIT}
