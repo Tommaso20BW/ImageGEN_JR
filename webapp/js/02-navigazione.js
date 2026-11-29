@@ -15,13 +15,6 @@ const LIVE = urlParams.get('mode') === 'live';
 const LIVE_SLOT = urlParams.get('slot') || 'half';
 const LIVE_PHASE = urlParams.get('phase') || 'half';
 const SEND_LABEL = LIVE ? 'Conferma' : 'Invia';
-// storia IG: nel telefono, non sul canale. Grafiche doppie: il 3:4 si invia, la storia si salva.
-const sendLabel = () => {
-  if (kind === 'igbn') return 'Salva in galleria';
-  if (previewStoryUrl && (!previewPick.size || previewPick.has('story')))     // nessuna scelta = tutte e due
-    return !previewPick.size || previewPick.has('34') ? 'Invia e salva' : 'Salva in galleria';
-  return SEND_LABEL;
-};
 let liveTitle = '';
 // Scadenza reale della sessione (ms epoch), passata da service.py. Senza, il timer resta nascosto.
 // Si aggiorna: all'apertura si legge quella vera dal servizio (può essere stata allungata).
@@ -457,11 +450,10 @@ function setPreviewError(message='') {
   $('previewError').style.display = message ? 'block' : 'none';
 }
 
-// Grafiche in due versioni (3:4 e storia IG): storyUrl = anteprima della storia. Nessuna è scelta
-// all'inizio: si tocca quella da inviare (anche tutte e due).
+// Grafiche in due versioni (3:4 e storia IG): storyUrl = anteprima della storia, una accanto all'altra.
+// Il 3:4 va su Telegram e su X, la storia su Instagram (tasti in basso, 09-rete.js).
 let previewStoryUrl = null;
 let previewResultsUrl = null;    // album: seconda foto del post (risultati), accanto alla classifica
-const previewPick = new Set();
 
 function openPreview(url, storyUrl=null, resultsUrl=null) {
   if (previewResultsUrl && previewResultsUrl !== resultsUrl) {
@@ -483,42 +475,35 @@ function openPreview(url, storyUrl=null, resultsUrl=null) {
   }
   previewObjectUrl = url;
   previewStoryUrl = storyUrl;
-  previewPick.clear();
   $('previewImage').hidden = !!storyUrl;
   $('previewDual').hidden = !storyUrl;
   if (storyUrl) {
     $('previewImage34').src = url;
     $('previewImageStory').src = storyUrl;
   } else if (url) $('previewImage').src = url;
-  renderPreviewPick();
+  renderPreviewText();
   setPreviewError('');
   previewMode = true;
   if (typeof previewTextsLoad === 'function') previewTextsLoad();   // testi Telegram e X sotto l'immagine
-  if (typeof pvShareReady === 'function') pvShareReady();           // Condividi: foto pronte prima del tocco
+  if (typeof shareReady === 'function') shareReady();               // X e Storia: grafica finale pronta prima del tocco
   haptic('success');
   renderFlow();
 }
 
-function renderPreviewPick() {
-  document.querySelectorAll('#previewDual .pv').forEach(b => {
-    const on = previewPick.has(b.dataset.fmt);
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
-  $('previewDual').classList.toggle('picked', previewPick.size > 0);
-  if (previewMode) $('nextButton').textContent = sendLabel();
-  $('previewLead').textContent = previewStoryUrl
-    ? 'Se non tocchi nulla partono tutte e due: il post su Telegram, la storia nella galleria. Tocca una versione per usare solo quella.'
-    : 'Se è tutto ok, premi “Invia”. Altrimenti torna indietro e modifica i dati.';
-  $('previewNote').textContent = previewStoryUrl && previewResultsUrl
-    ? `A sinistra il post: album di 2 foto, prima ${tableComp === 'CI' ? 'il tabellone' : 'la classifica'} e poi i risultati (con il testo, su Telegram). A destra la storia IG ${tableComp === 'CI' ? 'del tabellone' : 'della classifica'} (nella galleria).`
-    : previewStoryUrl
-    ? 'A sinistra il post 3:4 (con il testo, su Telegram), a destra la storia IG (senza testo, nella galleria).'
-    : 'Questa è l’anteprima reale della grafica che verrà inviata su Telegram.';
+function renderPreviewText() {
+  const ci = tableComp === 'CI';
+  $('previewLead').textContent = LIVE ? 'Se è tutto ok, premi “Conferma”. Altrimenti torna indietro e modifica i dati.'
+    : kind === 'igbn' ? 'Se è tutto ok, premi “Storia”: si apre Condividi, scegli Instagram.'
+    : 'Se è tutto ok, scegli dove mandarla. Altrimenti torna indietro e modifica i dati.';
+  $('previewNote').textContent = kind === 'igbn' ? 'Questa è la storia vera: sul canale non arriva.'
+    : previewStoryUrl && previewResultsUrl
+    ? `A sinistra il post: album di 2 foto, prima ${ci ? 'il tabellone' : 'la classifica'} e poi i risultati. A destra la storia IG ${ci ? 'del tabellone' : 'della classifica'}.`
+    : previewStoryUrl ? 'A sinistra il post 3:4, a destra la storia IG.'
+    : 'Questa è l’anteprima reale della grafica.';
 }
 
 // Album: cursore tra classifica e risultati.
-let pvCut = 50, pvAnim = 0, pvSkipClick = false, pvHinted = false;
+let pvCut = 50, pvAnim = 0, pvHinted = false;
 function setPvCut(value) {
   pvCut = Math.max(0, Math.min(100, value));
   const pair = $('pv34').querySelector('.pv-pair');
@@ -546,7 +531,6 @@ function bindPvSlider() {
     if (press && press.drag) {
       pair.classList.remove('drag');
       if (dragged) {
-        pvSkipClick = true;           // il trascinamento non conta come tocco sulla casella
         if (pvCut < 10) setPvCut(0); else if (pvCut > 90) setPvCut(100);
         haptic('select');
       }
@@ -556,7 +540,6 @@ function bindPvSlider() {
   card.addEventListener('pointerdown', e => {
     if (!card.classList.contains('split')) return;
     cancelAnimationFrame(pvAnim);
-    pvSkipClick = false;
     press = {id:e.pointerId, x:e.clientX, y:e.clientY, drag:false};
   });
   card.addEventListener('pointermove', e => {
@@ -580,14 +563,6 @@ function bindPvSlider() {
     cancelAnimationFrame(pvAnim);
     setPvCut(pvCut + (e.key === 'ArrowLeft' ? -10 : 10));
   });
-}
-
-function togglePreviewPick(fmt) {
-  if (fmt === '34' && pvSkipClick) { pvSkipClick = false; return; }
-  if (previewPick.has(fmt)) previewPick.delete(fmt); else previewPick.add(fmt);
-  haptic('select');
-  setPreviewError('');
-  renderPreviewPick();
 }
 
 function closePreview() {
@@ -723,8 +698,9 @@ function renderFlow() {
   $('backButton').textContent = (!previewMode && flowIndex === 0 && !LIVE) ? '‹ Home' : '‹ Indietro';
   // Calendario compilato da solo: "Modifica" in alto apre l'elenco partite.
   $('previewEdit').hidden = !(previewMode && (kind === 'cal' || kind === 'pxi'));
-  $('nextButton').textContent = previewMode ? sendLabel() : kind === 'sent' ? 'Rimanda' : kind === 'dich' ? (screenName === 'dichout' ? 'Invia al bot' : 'Prepara i testi') : (isLastStep() ? 'Anteprima' : 'Avanti ›');
-  if (previewMode) galleryPreviewText();
+  $('nextButton').textContent = previewMode ? SEND_LABEL : kind === 'sent' ? 'Rimanda' : kind === 'dich' ? (screenName === 'dichout' ? 'Invia al bot' : 'Prepara i testi') : (isLastStep() ? 'Anteprima' : 'Avanti ›');
+  if (previewMode) renderPreviewText();
+  if (typeof shareRender === 'function') shareRender();     // tasti Telegram / X / Storia (anteprima, News e Dichiarazioni)
 
   clearError();
   updateScreenValues();

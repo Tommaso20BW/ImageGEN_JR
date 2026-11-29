@@ -3,8 +3,8 @@
    Testo già scritto (conferenza, intervista), anche in due blocchi COMPLETO / 240 -> il servizio
    (app/dichiarazioni.py) fa la versione Telegram dal completo (emoji del canale, nomi e temi in
    grassetto, parlato in corsivo, firma) e quella per X dal 240 (hashtag, @SkySport); con un blocco
-   solo, lo stesso testo per tutti e due. Si vedono le due versioni e "Invia al bot" le manda:
-   prima Telegram, poi X in risposta. Stato in `dich`. */
+   solo, lo stesso testo per tutti e due. Si vedono le due versioni; in basso "Invia" manda nel bot
+   quella Telegram e "Post" apre X con la sua (09-rete.js). Stato in `dich`. */
 const dich = {post:null, busy:false, key:''};
 
 function dichReset() {
@@ -55,6 +55,7 @@ async function dichConvert() {
     const body = await dichPost(dichNews() ? {text, mode:'news'} : {text}, 20000);
     if (!body.post) throw new Error('Nessun testo trovato.');
     Object.assign(dich, {post:body.post, key:text});
+    share.state = {};                                           // testo nuovo: i tasti ripartono
     haptic('success');
     return true;
   } catch (error) {
@@ -75,7 +76,7 @@ function dichRender() {
   const p = dich.post;
   if (!p) return;
   postCards(box, p, 'Solo il completo: su X non va. Per X aggiungi anche il 240.');
-  $('dichOutLead').textContent = p.x ? 'Così escono i post. Arrivano nel bot: prima Telegram, poi X in risposta.' : 'Così esce il post. Arriva nel bot solo per Telegram.';
+  $('dichOutLead').textContent = p.x ? 'Così escono i post. “Invia” lo manda nel bot per Telegram, “Post” apre X con il testo.' : 'Così esce il post. “Invia” lo manda nel bot per Telegram.';
 }
 
 // Riquadri Telegram e X in `box`. p: {tg (HTML Telegram), x, emoji ({id: miniatura})?, tg_len?, x_len?, tg_label?, x_label?, limit?}.
@@ -133,11 +134,15 @@ async function previewTextsLoad() {
   const raw = previewPayloadText;
   if (!box || !raw || previewTextsKey === raw) return;
   previewTextsKey = raw;
+  previewX = null;
   box.innerHTML = '';
   box.hidden = true;
   try {
     const t = await setPost({action:'caption_preview', payload:JSON.parse(raw)});
-    if (previewTextsKey !== raw || (!t.tg && !t.x)) return;
+    if (previewTextsKey !== raw) return;
+    previewX = t.x || '';
+    shareRender();
+    if (!t.tg && !t.x) return;
     box.hidden = false;
     const tgLen = t.tg ? (() => { const d = document.createElement('div'); d.innerHTML = t.tg; return [...d.textContent.trim()].length; })() : null;
     postCards(box, {tg:t.tg, x:t.x, tg_len:tgLen, emoji:t.emoji});
@@ -145,21 +150,24 @@ async function previewTextsLoad() {
 }
 const DICH_FOLD = 210;                                         // px visibili prima di "Mostra altro" (circa 10 righe)
 
-// "Invia al bot": Telegram e poi X in risposta.
+// "Invia": nel bot solo la versione Telegram (una volta sola); X lo apre il tasto "Post".
 async function dichSend() {
-  if (!dich.post || dich.busy) return;
+  if (!dich.post || dich.busy || share.state.tg) return;
   dich.busy = true;
-  $('nextButton').disabled = true;
+  share.state.tg = 'busy';
+  shareRender();
   try {
     await dichPost({post:{raw:dich.post.raw}}, 30000);
+    share.state.tg = 'done';
     haptic('success');
-    showToastSafe(dich.post.x ? 'Nel bot: Telegram e, in risposta, X.' : 'Nel bot: Telegram.');
-    closeMiniAppSoon(700);                                      // come le grafiche: fatto, si chiude
+    showToastSafe('Nel bot: Telegram.');
+    shareAfter();                                               // fatti tutti i tasti: si chiude
   } catch (error) {
+    share.state.tg = '';
     showError(error.message || 'Invio non riuscito.');
   } finally {
     dich.busy = false;
-    $('nextButton').disabled = sessionExpired();
+    shareRender();
   }
 }
 

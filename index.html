@@ -936,20 +936,16 @@
               <h1>Controlla la grafica</h1>
               <button id="previewEdit" class="head-ico" type="button" aria-label="Modifica" title="Modifica" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
             </div>
-            <p id="previewLead" class="lead">Se è tutto ok, premi “Invia”. Altrimenti torna indietro e modifica i dati.</p>
+            <p id="previewLead" class="lead">Se è tutto ok, scegli dove mandarla. Altrimenti torna indietro e modifica i dati.</p>
             <div id="previewError" class="error"></div>
             <div class="preview-wrap">
               <img id="previewImage" class="preview-image" alt="Anteprima grafica">
               <div id="previewDual" class="pv-dual" hidden>
-                <button id="pv34" type="button" class="pv" data-fmt="34" aria-pressed="false"><span class="pv-pair"><img id="previewImage34" alt="Versione 3:4"><img id="previewImageRes" alt="Risultati" hidden><span class="pv-cap l">Classifica</span><span class="pv-cap r">Risultati</span><span class="pv-grip" aria-hidden="true"><svg viewBox="0 0 24 12" width="20" height="10"><path d="M7 1 2 6l5 5M17 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span id="pv34Lab" class="pv-lab">Post 3:4</span></button>
-                <button type="button" class="pv" data-fmt="story" aria-pressed="false"><img id="previewImageStory" alt="Versione storia IG"><span class="pv-lab">Storia IG</span></button>
-              </div>
-              <div id="pvShare" class="pv-share" hidden>
-                <button type="button" class="btn ghost" data-share="x">Condividi su 𝕏</button>
-                <button type="button" class="btn ghost" data-share="story">Storia IG</button>
+                <button id="pv34" type="button" class="pv" data-fmt="34"><span class="pv-pair"><img id="previewImage34" alt="Versione 3:4"><img id="previewImageRes" alt="Risultati" hidden><span class="pv-cap l">Classifica</span><span class="pv-cap r">Risultati</span><span class="pv-grip" aria-hidden="true"><svg viewBox="0 0 24 12" width="20" height="10"><path d="M7 1 2 6l5 5M17 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span id="pv34Lab" class="pv-lab">Post 3:4</span></button>
+                <div class="pv" data-fmt="story"><img id="previewImageStory" alt="Versione storia IG"><span class="pv-lab">Storia IG</span></div>
               </div>
               <div id="previewTexts" class="dich-list pv-texts" hidden></div>
-              <div id="previewNote" class="note">Questa è l’anteprima reale della grafica che verrà inviata su Telegram.</div>
+              <div id="previewNote" class="note">Questa è l’anteprima reale della grafica.</div>
             </div>
           </section>
         </div>
@@ -973,6 +969,12 @@
         <div class="bar-inner">
           <button id="backButton" class="btn ghost" type="button">‹ Indietro</button>
           <button id="nextButton" class="btn primary" type="button">Avanti ›</button>
+        </div>
+        <!-- Anteprima (e News/Dichiarazioni): Telegram nel bot, X e storia IG dal menu Condividi -->
+        <div id="shareBar" class="share-bar" hidden>
+          <button id="shTg" class="sh-btn sh-tg" type="button" data-share="tg" hidden><span class="sh-ico"><svg viewBox="5 6 13.2 13.2" aria-hidden="true"><path fill="currentColor" d="M16.906 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></span><span class="sh-spin" aria-hidden="true"></span><svg class="sh-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sh-lab">Invia</span></button>
+          <button id="shX" class="sh-btn sh-x" type="button" data-share="x" hidden><span class="sh-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.75 3h3.07l-6.7 7.66L22 21h-6.17l-4.83-6.32L5.47 21H2.4l7.17-8.2L2 3h6.33l4.37 5.77L17.75 3zm-1.08 16.17h1.7L7.4 4.73H5.58l11.09 14.44z"/></svg></span><span class="sh-spin" aria-hidden="true"></span><svg class="sh-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sh-lab">Post</span></button>
+          <button id="shIg" class="sh-btn sh-ig" type="button" data-share="ig" hidden><span class="sh-ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="18" height="18" rx="5.2"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.4" cy="6.6" r="1.15" fill="currentColor" stroke="none"/></svg></span><span class="sh-spin" aria-hidden="true"></span><svg class="sh-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sh-lab">Storia</span></button>
         </div>
       </footer>
     </section>

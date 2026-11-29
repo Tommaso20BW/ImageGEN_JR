@@ -503,46 +503,13 @@ async function previewGraphic(keepBusy=false) {   // keepBusy: continua il caric
     hideBusy();
     $('nextButton').disabled = sessionExpired();
     $('backButton').disabled = backLocked();
-    $('nextButton').textContent = previewMode ? sendLabel() : (isLastStep() ? 'Anteprima' : 'Avanti ›');
+    $('nextButton').textContent = previewMode ? SEND_LABEL : (isLastStep() ? 'Anteprima' : 'Avanti ›');
   }
 }
 
-/* Storia IG: invece del canale, nella galleria del telefono. Il servizio prepara il file e
-   Telegram lo scarica (chiede lui conferma: senza quel tocco non si può salvare). */
-// Se Telegram non risponde entro 60 s si va avanti lo stesso (la Mini App deve chiudersi).
-function telegramDownload(url, name) {
-  return new Promise(resolve => {
-    const timer = setTimeout(() => resolve(false), 60000);
-    try { tg.downloadFile({url, file_name:name}, ok => { clearTimeout(timer); resolve(!!ok); }); }
-    catch (_) { clearTimeout(timer); resolve(null); }
-  });
-}
-// Il servizio prepara la storia e risponde con l'indirizzo del file da scaricare.
-async function prepareStoryFile(body) {
-  const response = await netFetch(`${directBase}/savefile`, {
-    method:'POST', headers:{'Content-Type':'application/json','X-ImageGEN-Session':session},
-    body:body || previewPayloadText || JSON.stringify(buildPayload())
-  }, 150000, 2, true);
-  let answer = {};
-  try { answer = await response.json(); } catch (_) {}
-  if (!response.ok || !answer.ok) throw new Error(answer.error || `Salvataggio non riuscito (${response.status}).`);
-  return directBase + answer.path;
-}
-// true = salvata, false = annullato da te
-async function downloadStory(url, prefix='storia') {
-  const name = `${prefix}-${new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')}.png`;
-  if (tg && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast('8.0')) {
-    const saved = await telegramDownload(url, name);
-    if (saved === null) throw new Error('Telegram non riesce a scaricare: aggiornalo e riprova.');
-    return saved;
-  }
-  const a = document.createElement('a');           // fuori da Telegram (o Telegram vecchio): scarica il browser
-  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  return true;
-}
-/* Fatto: la Mini App si chiude da sola. Mentre Telegram mostra la finestra del salvataggio
-   (o scarica ancora) la chiusura puo' andare a vuoto: si riprova qualche volta e di nuovo
-   quando la Mini App torna in primo piano. */
+/* Fatto: la Mini App si chiude da sola. Se Telegram è in secondo piano (X o Instagram aperti dal
+   menu Condividi) la chiusura può andare a vuoto: si riprova qualche volta e di nuovo quando la
+   Mini App torna in primo piano. */
 let closingMiniApp = false;
 function closeMiniAppNow() {
   try { if (tg && typeof tg.disableClosingConfirmation === 'function') tg.disableClosingConfirmation(); } catch (_) {}
@@ -557,155 +524,184 @@ function closeMiniAppSoon(first=900) {
     if (document.visibilityState === 'visible') setTimeout(closeMiniAppNow, 150);
   });
 }
-/* Foto del post appena inviato (1, o 2 per l'album): anche nella galleria, una alla volta,
-   prima la 1 e poi la 2 (Telegram chiede conferma per ognuna). Il post è già partito:
-   se qualcosa va storto si dice, ma l'invio resta fatto. */
-async function savePostPhotos(files) {
-  const list = Array.isArray(files) ? files : [];
+
+/* ---------- Tasti Telegram / X / Storia (anteprima, News e Dichiarazioni) ----------
+   Al posto di "Invia". Telegram manda la grafica nel bot, con il solo testo Telegram. X e Storia aprono
+   il menu Condividi del telefono con la grafica finale (X anche con il suo testo); nella galleria non si
+   salva più niente. iPhone apre quel menu solo subito dopo il tocco: la grafica finale (PNG intero,
+   scontorno fine) si chiede al servizio appena si apre l'anteprima e si scarica mentre la guardi;
+   intanto il tasto gira. Storia solo dove c'è la versione per le storie IG, X solo dove c'è il testo
+   per X. News e Dichiarazioni: Telegram nel bot, X si apre direttamente con il testo.
+   Fatti tutti i tasti, la Mini App si chiude. */
+const share = {gen:0, jobs:{}, files:{}, err:{}, state:{}};   // state: '' | 'busy' | 'done'
+// Testo per X dell'anteprima (lo legge previewTextsLoad): '' = su X non va, niente tasto; null = non ancora letto.
+let previewX = null;
+const SHARE_BTN = {tg:'shTg', x:'shX', ig:'shIg'};
+const SHARE_LABEL = {tg:'Invia', x:'Post', ig:'Storia'};
+const shareOn = () => !LIVE && (previewMode || (kind === 'dich' && flow[flowIndex] === 'dichout' && !!dich.post));
+function shareKeys() {
+  if (!previewMode) return ['tg', ...(dich.post && dich.post.x ? ['x'] : [])];    // News e Dichiarazioni
+  if (kind === 'igbn') return ['ig'];
+  return ['tg', ...(previewX !== '' ? ['x'] : []), ...(previewStoryUrl ? ['ig'] : [])];
+}
+const shareNeed = key => key === 'ig' ? 'story' : 'post';       // file che serve al tasto
+function shareRender() {
+  const on = shareOn();
+  document.body.classList.toggle('share-mode', on);
+  $('shareBar').hidden = !on;
+  if (!on) return;
+  const keys = shareKeys(), text = !previewMode;
+  for (const [key, id] of Object.entries(SHARE_BTN)) {
+    const b = $(id), done = share.state[key] === 'done', busy = share.state[key] === 'busy';
+    const need = shareNeed(key), file = key === 'tg' || text || !!share.files[need];
+    const err = !file && !!share.err[need];
+    b.hidden = !keys.includes(key);
+    b.classList.toggle('sh-busy', busy);
+    b.classList.toggle('sh-wait', !busy && !done && !file && !err);     // grafica finale in preparazione
+    b.classList.toggle('sh-done', done);
+    b.disabled = busy || (!file && !err) || (key === 'tg' && done) || sessionExpired();
+    b.querySelector('.sh-lab').textContent = busy ? 'Invio…' : key === 'tg' && done ? 'Inviato'
+      : err ? 'Riprova' : SHARE_LABEL[key];
+  }
+}
+function shareAfter() {
+  if (shareKeys().every(key => share.state[key] === 'done')) closeMiniAppSoon(1200);
+}
+
+// Anteprima aperta: grafica finale del post (3:4, con i risultati per l'album) e della storia.
+function shareReady() {
+  const gen = ++share.gen;
+  Object.assign(share, {jobs:{}, files:{}, err:{}, state:{}});
+  if (!LIVE && directBase && previewPayloadText) {
+    const raw = previewPayloadText;
+    share.jobs = kind === 'igbn' ? {story:raw}
+      : {post:raw, ...(previewStoryUrl ? {story:JSON.stringify(storyPayload(JSON.parse(raw)))} : {})};
+    Object.keys(share.jobs).forEach(need => shareFetch(need, gen));
+  }
+  shareRender();
+}
+async function shareFetch(need, gen=share.gen) {
+  share.err[need] = '';
+  shareRender();
   try {
-    for (let i = 0; i < list.length; i++) {
-      await downloadStory(directBase + list[i], list.length > 1 ? `post-${i + 1}` : 'post');
+    const response = await netFetch(`${directBase}/sharefile`, {
+      method:'POST', headers:{'Content-Type':'application/json','X-ImageGEN-Session':session}, body:share.jobs[need]
+    }, 150000, 2, true);
+    let answer = {};
+    try { answer = await response.json(); } catch (_) {}
+    if (!response.ok || !answer.ok || !Array.isArray(answer.paths)) throw new Error(answer.error || `Grafica finale non pronta (${response.status}).`);
+    const names = need === 'story' ? ['storia'] : ['post', 'risultati'];
+    const files = [];
+    for (let i = 0; i < answer.paths.length; i++) {
+      const got = await netFetch(directBase + answer.paths[i], {}, 90000, 3);
+      if (!got.ok) throw new Error(`Grafica finale non scaricata (${got.status}).`);
+      files.push(new File([await got.blob()], `JR-${names[i] || i + 1}.png`, {type:'image/png'}));
     }
-    return true;
+    if (gen !== share.gen) return;                                 // nel frattempo un'altra anteprima
+    share.files[need] = files;
   } catch (error) {
-    setPreviewError(`Post inviato, ma non salvato in galleria: ${(error && error.message) || 'riprova.'}`);
-    return false;
+    if (gen !== share.gen) return;
+    share.err[need] = sessionExpired() ? EXPIRED_MESSAGE
+      : error && error.name === 'AbortError' ? 'ImageGEN non risponde.' : (error && error.message) || 'Grafica finale non pronta.';
   }
-}
-function storyError(error) {
-  setPreviewError(sessionExpired() ? EXPIRED_MESSAGE
-    : (error && error.name === 'AbortError' ? 'ImageGEN non risponde. Riprova tra qualche secondo.' : (error.message || 'Salvataggio non riuscito.')));
+  shareRender();
 }
 
-async function saveStoryToGallery(body=null) {
-  $('nextButton').disabled = true;
-  $('backButton').disabled = true;
-  $('nextButton').textContent = 'Preparo…';
-  try {
-    const url = await prepareStoryFile(body);
-    if (!await downloadStory(url)) { $('nextButton').textContent = sendLabel(); return false; }   // annullato da te
-    haptic('success');
-    $('nextButton').textContent = 'Salvata ✓';
-    closeMiniAppSoon();
-    return true;
-  } catch (error) {
-    $('nextButton').textContent = sendLabel();
-    storyError(error);
-  } finally {
-    $('nextButton').disabled = sessionExpired();
-    $('backButton').disabled = false;
-  }
-}
-
-/* Condividi (prova): il menu Condividi del telefono con la foto, per X (con il testo di X) e per la
-   storia di Instagram. iPhone apre il menu solo subito dopo il tocco: le foto si preparano prima,
-   appena c'è l'anteprima, e al tocco si chiama share() senza aspettare nulla. */
-const pvShareFiles = {};
-async function pvShareReady() {
-  $('pvShare').hidden = LIVE;
-  Object.keys(pvShareFiles).forEach(k => delete pvShareFiles[k]);
-  const main = previewObjectUrl;
-  const urls = {'34':previewObjectUrl, res:previewResultsUrl, story:previewStoryUrl};
-  const names = {'34':'post', res:'risultati', story:'storia'};
-  for (const [k, url] of Object.entries(urls)) {
-    if (!url) continue;
-    try {
-      const blob = await (await fetch(url)).blob();
-      if (previewObjectUrl !== main) return;                          // nel frattempo un'altra anteprima
-      const ext = blob.type === 'image/jpeg' ? 'jpg' : 'png';
-      pvShareFiles[k] = new File([blob], `${names[k]}.${ext}`, {type:blob.type || 'image/png'});
-    } catch (_) {}
-  }
-}
-function pvShareGo(which) {
+// X e Storia: il menu Condividi, subito (siamo ancora dentro il tocco).
+function shareOpen(key) {
   setPreviewError('');
-  const f = pvShareFiles;
-  const files = which === 'story' ? [f.story || f['34']] : [f['34'], f.res];
-  const data = {files:files.filter(Boolean)};
-  if (!data.files.length) { setPreviewError('Foto non ancora pronta: riprova tra un attimo.'); return; }
-  if (!navigator.share) { setPreviewError('Qui dentro Telegram il menu Condividi non c’è.'); return; }
-  const xBox = $('previewTexts').querySelector('.dx-txt');
-  if (which === 'x' && xBox && xBox.textContent.trim()) data.text = xBox.textContent.trim();
+  const need = shareNeed(key), files = share.files[need];
+  if (!files) {                                                    // non riuscita: si riprova
+    if (share.err[need]) { setPreviewError(`${share.err[need]} Riprovo a prepararla.`); shareFetch(need); }
+    return;
+  }
+  if (!navigator.share) { setPreviewError('Qui il menu Condividi non c’è: aggiorna Telegram.'); return; }
+  const data = {files};
+  if (key === 'x' && previewX) data.text = previewX;
   if (navigator.canShare && !navigator.canShare(data)) {
     delete data.text;
-    if (!navigator.canShare(data)) { setPreviewError('Il menu Condividi non accetta questa foto.'); return; }
+    if (!navigator.canShare(data)) { setPreviewError('Il menu Condividi non accetta questa grafica.'); return; }
   }
-  navigator.share(data).then(() => haptic('success')).catch(e => {
-    if (e && e.name === 'AbortError') return;                        // chiuso da te
+  const gen = share.gen;
+  navigator.share(data).then(() => {
+    if (gen !== share.gen) return;
+    share.state[key] = 'done';
+    haptic('success');
+    shareRender();
+    shareAfter();
+  }).catch(e => {
+    if (e && e.name === 'AbortError') return;                      // menu chiuso da te
     setPreviewError(`Condividi non riuscito (${(e && e.name) || 'errore'}${e && e.message ? ': ' + e.message : ''}).`);
   });
 }
-document.querySelectorAll('#pvShare [data-share]').forEach(b => b.addEventListener('click', () => pvShareGo(b.dataset.share)));
 
-/* Tutte e due le versioni, insieme: il post 3:4 parte per Telegram mentre la storia si prepara;
-   poi Telegram salva la storia nella galleria e la Mini App si chiude. */
-async function sendThenSave(raw, storyRaw) {
-  $('nextButton').disabled = true;
-  $('backButton').disabled = true;
-  $('nextButton').textContent = 'Invio e preparo…';
-  const send = (async () => {
+// News e Dichiarazioni: X si apre direttamente con il testo (senza foto niente menu Condividi).
+function shareXText() {
+  const url = `https://x.com/intent/post?text=${encodeURIComponent(dich.post.x)}`;
+  try { if (tg && typeof tg.openLink === 'function') tg.openLink(url); else window.open(url, '_blank', 'noopener'); }
+  catch (_) { window.open(url, '_blank', 'noopener'); }
+  share.state.x = 'done';
+  haptic('success');
+  shareRender();
+  shareAfter();
+}
+
+// Telegram: la grafica nel bot (il 3:4: la storia non va sul canale), una volta sola.
+async function shareTelegram() {
+  if (share.state.tg) return;
+  setPreviewError('');
+  if (!directBase) { setPreviewError('Sessione vecchia. Riavvia ImageGen dal workflow.'); return; }
+  const gen = share.gen;
+  share.state.tg = 'busy';
+  $('backButton').disabled = $('navBack').disabled = true;
+  shareRender();
+  try {
+    // Il servizio può aspettare la grafica finale in corso e Telegram (fino a 60 s).
+    // Ripetere è sicuro: lo stesso invio non parte due volte.
     const response = await netFetch(`${directBase}/submit`, {
-      method:'POST', headers:{'Content-Type':'application/json','X-ImageGEN-Session':session}, body:raw
+      method:'POST', headers:{'Content-Type':'application/json','X-ImageGEN-Session':session},
+      body:previewPayloadText || JSON.stringify(buildPayload())
     }, 150000, 2, true);
     let answer = {};
     try { answer = await response.json(); } catch (_) {}
     if (!response.ok || answer.ok === false) throw new Error(answer.error || `Invio non riuscito (${response.status}).`);
     if (typeof rememberSent === 'function') rememberSent(answer.message_id);
-    previewPick.add('story');          // il post è partito: se rifai, si salva solo la storia
-    previewPick.delete('34');
-    return answer.files;
-  })();
-  const file = prepareStoryFile(storyRaw);
-  try {
-    const [sent, url] = await Promise.allSettled([send, file]);
-    renderPreviewPick();
-    if (sent.status === 'rejected') {
-      const e = sent.reason;
-      throw new Error(e && e.name === 'AbortError' ? 'ImageGEN non risponde. Controlla la chat del bot: la foto potrebbe essere arrivata.' : (e && e.message) || 'Invio non riuscito.');
-    }
-    $('nextButton').textContent = 'Salvo…';
+    if (gen !== share.gen) return;
+    share.state.tg = 'done';
     haptic('success');
-    try {
-      await savePostPhotos(sent.value);  // prima le foto del post, poi la storia
-      if (url.status === 'rejected') throw url.reason;
-      const saved = await downloadStory(url.value);
-      $('nextButton').textContent = saved ? 'Inviato e salvato ✓' : 'Inviato ✓';
-      closeMiniAppSoon();
-    } catch (error) {                    // il post è partito: lo si dice e la Mini App si chiude lo stesso
-      $('nextButton').textContent = 'Inviato ✓';
-      setPreviewError(`Post inviato, ma storia non salvata: ${(error && error.message) || 'riprova.'}`);
-      closeMiniAppSoon(2500);
-    }
+    shareAfter();
   } catch (error) {
-    $('nextButton').textContent = sendLabel();
-    storyError(error);
+    if (gen !== share.gen) return;
+    share.state.tg = '';
+    haptic('error');
+    setPreviewError(sessionExpired() ? EXPIRED_MESSAGE
+      : error && error.name === 'AbortError' ? 'ImageGEN non risponde. Controlla la chat del bot: la foto potrebbe essere arrivata.'
+      : (error && error.message) || 'Invio non riuscito.');
   } finally {
-    $('nextButton').disabled = sessionExpired();
-    $('backButton').disabled = false;
+    $('backButton').disabled = $('navBack').disabled = backLocked();
+    shareRender();
   }
 }
 
+document.querySelectorAll('#shareBar [data-share]').forEach(b => b.addEventListener('click', () => {
+  const key = b.dataset.share;
+  if (key === 'tg') { haptic('light'); if (previewMode) shareTelegram(); else dichSend(); return; }
+  if (key === 'x' && !previewMode) { shareXText(); return; }
+  shareOpen(key);
+}));
+
+// "Conferma" della foto in partita (LIVE). Fuori dalla partita il tasto è Telegram nella barra in basso.
 async function submitPreviewGraphic() {
+  if (!LIVE) { if (shareKeys().includes('tg')) shareTelegram(); return; }
   setPreviewError('');
-  if (kind === 'igbn' && directBase) return saveStoryToGallery();
   try {
     if (!directBase) throw new Error('Sessione vecchia. Riavvia ImageGen dal workflow.');
 
-    let raw = previewPayloadText || JSON.stringify(buildPayload());
-    if (previewStoryUrl) {          // due versioni: il 3:4 va su Telegram, la storia nella galleria del telefono
-      const both = !previewPick.size;   // nessuna scelta = tutte e due
-      const payload = JSON.parse(raw);
-      const storyRaw = JSON.stringify(storyPayload(payload));
-      if (!both && !previewPick.has('34')) return saveStoryToGallery(storyRaw);
-      raw = JSON.stringify({...payload, data:{...payload.data, formats:['34']}});
-      if (both || previewPick.has('story')) return sendThenSave(raw, storyRaw);
-    }
-
+    const raw = previewPayloadText || JSON.stringify(buildPayload());
     $('nextButton').disabled = true;
     $('backButton').disabled = true;
     $('nextButton').textContent = 'Invio…';
-    if (LIVE) showBusy('Confermo la foto…','Il bot la userà per la grafica.','submit');
-    else showBusy('Invio su Telegram…','La foto arriva nella chat del bot.','submit');
+    showBusy('Confermo la foto…','Il bot la userà per la grafica.','submit');
 
     // Il servizio può aspettare l'anteprima in corso (fino a 75 s) e Telegram (fino a 60 s).
     // Ripetere è sicuro: lo stesso invio non parte due volte.
@@ -719,28 +715,17 @@ async function submitPreviewGraphic() {
       throw new Error(answer.error || `Invio non riuscito (${response.status}).`);
     }
 
-    if (!LIVE && typeof rememberSent === 'function') rememberSent(answer.message_id);
     await finishBusy();
-    if (!LIVE && Array.isArray(answer.files) && answer.files.length) {
-      $('busySub').textContent = 'Salvo in galleria…';
-      if (!await savePostPhotos(answer.files)) {     // inviato, ma la galleria no: lo dice e si chiude lo stesso
-        hideBusy();
-        $('nextButton').textContent = 'Inviato ✓';
-        haptic('success');
-        closeMiniAppSoon(2500);
-        return;
-      }
-    }
-    $('nextButton').textContent = LIVE ? 'Confermata ✓' : 'Inviato ✓';
-    $('busyTitle').textContent = LIVE ? 'Confermata ✓' : 'Inviata ✓';
-    $('busySub').textContent = LIVE ? 'Il bot la userà per la grafica al fischio.' : 'Trovi la foto nella chat del bot e nella galleria.';
+    $('nextButton').textContent = 'Confermata ✓';
+    $('busyTitle').textContent = 'Confermata ✓';
+    $('busySub').textContent = 'Il bot la userà per la grafica al fischio.';
     haptic('success');
     closeMiniAppSoon(700);
   } catch (error) {
     hideBusy();
     $('nextButton').disabled = sessionExpired();
     $('backButton').disabled = false;
-    $('nextButton').textContent = sendLabel();
+    $('nextButton').textContent = SEND_LABEL;
     const message = sessionExpired()
       ? EXPIRED_MESSAGE
       : (error && error.name === 'AbortError'

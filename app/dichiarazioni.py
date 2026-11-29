@@ -346,19 +346,12 @@ def convert(text, mode=None):
 
 
 def send(telegram, post):
-    """Bot JR: versione Telegram (pronta per il canale) e, in risposta, la versione per X. -> id."""
+    """Bot JR: solo la versione Telegram (pronta per il canale). Quella per X la apre la Mini App in X. -> [id]."""
     raw = (post or {}).get('raw')
-    tg_block, x_block = (raw.get('tg'), raw.get('x')) if isinstance(raw, dict) else (raw, raw)
-    tg_block, x_block = _clean(tg_block), _clean(x_block if isinstance(raw, dict) else tg_block)
+    tg_block = _clean(raw.get('tg') if isinstance(raw, dict) else raw)
     if not tg_block:
         raise ValueError('Nessun testo da mandare.')
     if isinstance(raw, dict) and raw.get('mode') == 'news':
         import notizie
-        first = int(telegram.copy_text(notizie.telegram_version(tg_block)))
-        second = int(telegram.copy_text(html.escape(notizie.x_version(x_block), quote=False), reply_to=first))
-        return [first, second]
-    first = int(telegram.copy_text(telegram_version(tg_block)))
-    if not x_block:                                         # solo il completo: niente X
-        return [first]
-    second = int(telegram.copy_text(html.escape(x_version(x_block), quote=False), reply_to=first))
-    return [first, second]
+        return [int(telegram.copy_text(notizie.telegram_version(tg_block)))]
+    return [int(telegram.copy_text(telegram_version(tg_block)))]

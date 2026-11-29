@@ -40,15 +40,13 @@ class NotizieTest(unittest.TestCase):
 
 
 class SendNewsTest(unittest.TestCase):
-    def test_telegram_then_x_as_reply(self):
+    def test_only_telegram(self):
         tg = mock.Mock()
-        tg.copy_text.side_effect = [21, 22]
+        tg.copy_text.side_effect = [21]
         raw = d.convert(TEXT, 'news')['post']['raw']
-        self.assertEqual(d.send(tg, {'raw': raw}), [21, 22])
-        first, second = tg.copy_text.call_args_list
+        self.assertEqual(d.send(tg, {'raw': raw}), [21])
+        (first,) = tg.copy_text.call_args_list                          # la versione X non va nel bot
         self.assertIn('<b>Newcastle</b>', first.args[0])
-        self.assertIn('#ComoJuve', second.args[0])
-        self.assertEqual(second.kwargs['reply_to'], 21)
 
 
 

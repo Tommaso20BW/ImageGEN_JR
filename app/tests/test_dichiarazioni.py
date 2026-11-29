@@ -86,16 +86,14 @@ class BlocchiTest(unittest.TestCase):
 
 
 class SendTest(unittest.TestCase):
-    def test_telegram_then_x_as_reply(self):
+    def test_only_telegram(self):
         tg = mock.Mock()
-        tg.copy_text.side_effect = [11, 12]
+        tg.copy_text.side_effect = [11]
         raw = d.convert(TEXT)['post']['raw']
-        self.assertEqual(d.send(tg, {'raw': raw}), [11, 12])
-        first, second = tg.copy_text.call_args_list
+        self.assertEqual(d.send(tg, {'raw': raw}), [11])
+        (first,) = tg.copy_text.call_args_list                          # il 240 per X non va nel bot
         self.assertIn('<b>PARTITA</b>', first.args[0])                 # Telegram: il completo
-        self.assertIn('Luciano #Spalletti a @SkySport post', second.args[0])
-        self.assertIn('Ekhator merita', second.args[0])                 # X: il 240
-        self.assertEqual(second.kwargs['reply_to'], 11)
+        self.assertNotIn('reply_to', first.kwargs)
 
     def test_only_full_goes_only_to_telegram(self):
         tg = mock.Mock()

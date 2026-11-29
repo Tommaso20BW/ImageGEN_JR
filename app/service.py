@@ -37,7 +37,7 @@ MAX_PHOTOS = 24               # il collage ne usa fino a 9, più quelle dell'alt
 # Campi che spostano o cambiano solo le foto: non cambiano la sagoma dell'editor.
 PHOTO_FIELDS = ('frame', 'photo_id', 'person_id', 'person_frame', 'trail', 'photo')
 GHOST_CACHE_SIZE = 12
-SAVED_FILES = 6               # grafiche pronte da salvare nel telefono (storie e foto dei post)
+SAVED_FILES = 8               # grafiche finali pronte per il menu Condividi del telefono (X, storia IG)
 SAVED_FILE_SECONDS = 15 * 60
 
 
@@ -140,17 +140,17 @@ class _DirectHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         parts = urlsplit(self.path)
         if parts.path.startswith('/storyfile/'):
-            # Storia IG da salvare nel telefono: la scarica Telegram, che non manda la sessione;
-            # basta il codice a caso e vale pochi minuti.
+            # Grafica finale per il menu Condividi (X, storia IG): la scarica la Mini App appena si apre
+            # l'anteprima; basta il codice a caso e vale pochi minuti.
             token = parts.path[len('/storyfile/'):].removesuffix('.png')
             png = self.service.saved_file(token)
             if png is None:
-                self._json(404, {'ok': False, 'error': 'File scaduto: rifai Salva in galleria.'})
+                self._json(404, {'ok': False, 'error': 'File scaduto: riapri l’anteprima.'})
                 return
             self.send_response(200)
             self._cors()
             self.send_header('Content-Type', 'image/png')
-            self.send_header('Content-Disposition', 'attachment; filename="storia.png"')
+            self.send_header('Content-Disposition', 'inline; filename="grafica.png"')
             self.send_header('Content-Length', str(len(png)))
             self.end_headers()
             self.wfile.write(png)
@@ -389,7 +389,7 @@ class _DirectHandler(BaseHTTPRequestHandler):
             self._upload()
             return
         if path not in ('/preview', '/submit', '/close', '/ghost', '/layout', '/extend', '/settings', '/resend',
-                        '/usesent', '/phrases', '/igpost', '/colors', '/templates', '/playerphoto', '/posethumbs', '/bdayphotos', '/bdaybirths', '/bdoldcut', '/erase', '/tgposts', '/tgphoto', '/translate', '/savefile', '/dichiarazioni'):
+                        '/usesent', '/phrases', '/igpost', '/colors', '/templates', '/playerphoto', '/posethumbs', '/bdayphotos', '/bdaybirths', '/bdoldcut', '/erase', '/tgposts', '/tgphoto', '/translate', '/sharefile', '/dichiarazioni'):
             self._json(404, {'ok': False, 'error': 'Endpoint non valido.'})
             return
 
@@ -490,8 +490,8 @@ class _DirectHandler(BaseHTTPRequestHandler):
                 self._png(self.service.ghost(envelope), 'image/webp')
                 return
 
-            if path == '/savefile':
-                self._json(200, {'ok': True, **self.service.save_file(envelope)})
+            if path == '/sharefile':
+                self._json(200, {'ok': True, **self.service.share_files(envelope)})
                 return
 
             if path == '/preview':
@@ -501,8 +501,7 @@ class _DirectHandler(BaseHTTPRequestHandler):
                 return
 
             message_id = self.service.submit(envelope)
-            self._json(200, {'ok': True, 'message_id': message_id,
-                             'files': self.service.post_files_for(message_id)})
+            self._json(200, {'ok': True, 'message_id': message_id})
 
         except BusyError as exc:
             self._json(409, {'ok': False, 'error': str(exc)})
@@ -564,8 +563,7 @@ class Service:
         self.erase_jobs_lock = threading.Lock()
         self.preview_jpeg_cache = {}
         self.ghost_cache = {}
-        self.saved_files = {}             # codice -> (png, quando): grafiche da salvare nel telefono
-        self.post_files = {}              # messaggio inviato -> indirizzi delle sue foto per la galleria
+        self.saved_files = {}             # codice -> (png, quando): grafiche finali per il menu Condividi
         self.recent_sends = {}
         self.renderer.photos = self.photos
         # Ultimi invii (dal più recente): rimandabili dalla Mini App senza rifare la grafica.
@@ -1004,26 +1002,31 @@ class Service:
             self._set_stage('idle')
             lock.release()
 
-    def save_file(self, envelope):
-        """Storia IG (anche la versione 9:16 delle grafiche doppie) al posto dell'invio sul canale: la grafica
-        intera resta qui sotto un codice a caso e la Mini App la fa scaricare a Telegram nella galleria del telefono."""
+    def share_files(self, envelope):
+        """Grafica finale (PNG intero, scontorno fine) per il menu Condividi del telefono: X e storia IG.
+        La Mini App la chiede appena si apre l'anteprima e la scarica prima del tocco (iPhone apre il menu
+        solo subito dopo il tocco). Classifica con i risultati: anche la seconda foto dell'album.
+        Il render finito resta anche per l'invio su Telegram, che non lo rifà."""
         lock = self._lock_for(envelope)
         if not lock.acquire(timeout=LOCK_WAIT_SECONDS):
             raise BusyError('Sto già elaborando una richiesta. Attendi qualche secondo.')
         try:
             request_state = self._parse_request(envelope)
             data = request_state['data']
-            if data.get('kind') != 'igbn' and not is_story_version(data):
-                raise ValueError('Si salvano nel telefono solo le storie Instagram.')
-            png, _ = self._render_and_cache(request_state, final=True)
+            pngs = [self._render_and_cache(request_state, final=True)[0]]
+            if data.get('with_results') and not data.get('story'):
+                try:
+                    pngs.append(self._results_png(data))
+                except Exception as exc:  # noqa: BLE001 - niente risultati: si condivide la sola classifica
+                    log.warn('CONDIVIDI', f"{log.graphic_name(data)}: risultati non pronti ({exc}), solo la prima foto")
         finally:
             self._set_stage('idle')
             lock.release()
-        log.info('GALLERIA', f"{log.graphic_name(request_state['data'])}: pronta da salvare nel telefono")
-        return {'path': self._keep_file(png)}
+        log.info('CONDIVIDI', f"{log.graphic_name(data)}: grafica finale pronta per il menu Condividi")
+        return {'paths': [self._keep_file(png) for png in pngs]}
 
     def _keep_file(self, png):
-        """Tiene la grafica sotto un codice a caso per pochi minuti: Telegram la scarica nella galleria."""
+        """Tiene la grafica sotto un codice a caso per pochi minuti: la Mini App la scarica per il menu Condividi."""
         token = secrets.token_urlsafe(16)
         now = time.time()
         with self.preview_cache_lock:
@@ -1032,12 +1035,6 @@ class Service:
             while len(self.saved_files) > SAVED_FILES:
                 self.saved_files.pop(next(iter(self.saved_files)))
         return f'/storyfile/{token}.png'
-
-    def post_files_for(self, message_id):
-        """Foto del post appena inviato (1, o 2 per l'album), da salvare anche nella galleria."""
-        with self.preview_cache_lock:
-            paths = getattr(self, 'post_files', {}).get(message_id, [])
-            return [p for p in paths if p.split('/')[-1][:-4] in self.saved_files]
 
     def saved_file(self, token):
         with self.preview_cache_lock:
@@ -1355,19 +1352,8 @@ class Service:
                                               log.graphic_name(data), text)
             self.generated_message_ids.append(int(message_id))
             self.recent_sends[fingerprint] = (int(message_id), time.time())
-            if not data.get('story'):       # le foto del post finiscono anche nella galleria del telefono
-                paths = [self._keep_file(one) for one in ([png, extra] if extra else [png])]
-                with self.preview_cache_lock:
-                    if not hasattr(self, 'post_files'):
-                        self.post_files = {}
-                    self.post_files[int(message_id)] = paths
-                    while len(self.post_files) > SAVED_FILES:
-                        self.post_files.pop(next(iter(self.post_files)))
             self._remember_send(message_id, data, png, text)
             self._remember_ig_name(data)
-            if text:   # testo da copiare per X, in risposta alla foto
-                threading.Thread(target=self._send_copy_texts, args=(data, text, int(message_id)),
-                                 daemon=True).start()
             if data['kind'] == 'xi':
                 threading.Thread(target=self._remember_shirts, args=(data['lineup'],), daemon=True).start()
             if data['kind'] == 'sub':   # numeri scritti per il cambio: valgono anche le prossime volte
@@ -1438,16 +1424,6 @@ class Service:
                 log.warn('INVIO', f'{name}: Telegram non ha confermato '
                                   f'({type(exc).__name__}, {time.time() - started:.1f} s, {log.kb(len(png))})')
                 raise
-
-    def _send_copy_texts(self, data, text, photo_id):
-        """Dopo la foto (la sua didascalia è il testo IG/Telegram): in risposta, il testo per X come testo normale."""
-        x_body = caption.copy_messages(data, text)[1]
-        if not x_body:
-            return
-        try:
-            self.generated_message_ids.append(int(self.telegram.copy_text(x_body, reply_to=photo_id)))
-        except Exception as exc:  # noqa: BLE001 - la foto è già partita: il testo non è indispensabile
-            log.warn('INVIO', f'{log.graphic_name(data)}: testi da copiare non inviati ({type(exc).__name__}: {exc})')
 
     def _remember_send(self, message_id, data, png, text=None):
         """Aggiunge l'invio a "Ultimi invii", con una miniatura per la Mini App, e lo salva nel

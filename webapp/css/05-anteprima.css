@@ -7,23 +7,17 @@
   box-shadow:var(--preview-shadow);
 }
 .note{color:var(--muted);font-size:12.5px;text-align:center}
-/* Due versioni (3:4 e storia IG): stessa altezza, si tocca quella da inviare (anche tutte e due);
-   appena se ne sceglie una, quella non scelta diventa grigia. */
+/* Due versioni (3:4 e storia IG): stessa altezza, una accanto all'altra. */
 .pv-dual{display:flex;gap:12px;justify-content:center;align-items:flex-start;width:100%}
 .pv-dual[hidden]{display:none}
 .pv{position:relative;display:grid;gap:8px;justify-items:center;padding:0;border:0;background:none;color:var(--text);
-  font:inherit;cursor:pointer;transition:filter .25s ease,opacity .25s ease,transform .18s var(--spring)}
+  font:inherit}
 .pv img{display:block;height:min(56vh,calc((100vw - 56px) / 1.3125),540px);width:auto;border-radius:12px;
   border:1px solid var(--line);background:var(--surface);box-shadow:var(--preview-shadow);
   outline:3px solid transparent;outline-offset:3px;transition:outline-color .2s ease}
 .pv-lab{font-size:13px;font-weight:700}
-.pv.on img{outline-color:var(--accent)}
-.pv.on::after{content:'\2713';position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;
-  background:var(--accent);color:#fff;font-size:15px;font-weight:800;display:grid;place-items:center}
-.pv-dual.picked .pv:not(.on){filter:grayscale(1);opacity:.45}
-.pv:active{transform:scale(.98)}
 /* Album (classifica + risultati): metà e metà nel riquadro 3:4. Trascinando in un punto qualsiasi
-   si sposta il taglio e si scopre tutta una foto o tutta l'altra; un tocco seleziona la casella.
+   si sposta il taglio e si scopre tutta una foto o tutta l'altra.
    Il cursore sta nella fascia in basso, così non copre mai squadre e risultati. */
 .pv img[hidden]{display:none}
 .pv-pair{display:block;line-height:0}
@@ -47,7 +41,6 @@
 .pv.split .pv-cap.l{right:calc(max(100% - var(--cut),23px) + 24px)}
 .pv.split .pv-cap.r{left:calc(max(var(--cut),23px) + 24px)}
 .pv.split .pv-pair.no-l .pv-cap.l,.pv.split .pv-pair.no-r .pv-cap.r{opacity:0}
-.pv.split.on .pv-pair{outline-color:var(--accent)}
 
 /* Bottom bar */
 .bar{
@@ -158,8 +151,31 @@ body.last-step:not(.preview-mode) .bar{display:block}
 body.last-step #backButton{display:none}
 body.last-step .bar-inner{grid-template-columns:minmax(0,1fr)}
 .pv-texts{width:100%;justify-self:stretch;margin:4px 0 0}
-/* Condividi (prova): menu Condividi del telefono, per X e per la storia di Instagram */
-.pv-share{display:flex;gap:10px;width:100%;max-width:540px}
-.pv-share[hidden]{display:none}
-.pv-share .btn{flex:1;min-width:0;padding:0 12px}
+/* Anteprima (e News/Dichiarazioni): al posto di "Invia" i tasti delle app, larghi uguali e dei loro colori.
+   Telegram manda nel bot; X e Storia aprono il menu Condividi con la grafica finale (rotella finché si prepara). */
+body.share-mode .bar{display:block}
+body.share-mode .bar-inner,.share-bar[hidden],.sh-btn[hidden]{display:none}
+.share-bar{width:100%;max-width:600px;margin:0 auto;display:flex;gap:10px}
+.sh-btn{flex:1 1 0;min-width:0;min-height:52px;padding:0 10px;border:0;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;gap:8px;color:#fff;
+  font:inherit;font-size:15.5px;font-weight:800;letter-spacing:-.01em;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:transform .18s var(--spring),opacity .2s ease,filter .2s ease}
+.sh-btn:active:not(:disabled){transform:scale(.97);filter:brightness(.92)}
+.sh-btn:disabled{cursor:default}
+.sh-tg{background:#2AABEE}
+.sh-x{background:#000}
+html[data-theme="dark"] .sh-x{background:#fff;color:#000}
+.sh-ig{background:linear-gradient(45deg,#F9CE34 0%,#EE2A7B 50%,#6228D7 100%)}
+.sh-ico,.sh-ok{flex:none;width:21px;height:21px;display:block}
+.sh-ico svg{width:100%;height:100%;display:block}
+.sh-lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh-spin{display:none;flex:none;width:18px;height:18px;border-radius:50%;
+  border:2.4px solid currentColor;border-right-color:transparent;animation:sh-spin .75s linear infinite}
+@keyframes sh-spin{to{transform:rotate(360deg)}}
+.sh-ok{display:none}
+.sh-btn.sh-wait{opacity:.62}
+.sh-btn.sh-wait .sh-ico,.sh-btn.sh-busy .sh-ico,.sh-btn.sh-done .sh-ico{display:none}
+.sh-btn.sh-wait .sh-spin,.sh-btn.sh-busy .sh-spin{display:block}
+.sh-btn.sh-done .sh-ok{display:block}
+@media(min-width:900px){.share-bar{max-width:640px}}
 .pv-texts[hidden]{display:none}

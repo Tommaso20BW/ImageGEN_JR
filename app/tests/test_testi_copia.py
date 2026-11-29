@@ -136,16 +136,13 @@ class CopyTextsTest(unittest.TestCase):
     def test_no_caption_no_message(self):
         self.assertEqual(caption.copy_messages({'kind': 'jr'}, ''), ('', ''))
 
-    def test_only_x_box_as_reply_to_photo(self):
+    def test_no_x_reply_in_bot(self):
+        """Bot JR: solo la foto con il testo Telegram; il testo per X va con il menu Condividi della Mini App."""
+        from pathlib import Path
         import service
-        sent = []
-        fake = mock.Mock(generated_message_ids=[])
-        fake.telegram.copy_text.side_effect = lambda body, reply_to=None: sent.append((body, reply_to)) or 12
-        with mock.patch('caption.x_text', return_value='FINE PARTITA 🏁'):
-            service.Service._send_copy_texts(fake, {'kind': 'full'}, '<b>FINE PARTITA</b>', 40)
-            service.Service._send_copy_texts(fake, {'kind': 'goal'}, '<b>GOAL</b>', 41)   # su X no
-        self.assertEqual(sent, [('FINE PARTITA 🏁', 40)])     # la foto ha già il testo Telegram
-        self.assertEqual(fake.generated_message_ids, [12])
+        src = Path(service.__file__).read_text(encoding='utf-8')
+        self.assertNotIn('_send_copy_texts', src)
+        self.assertNotIn('copy_text(', src)
 
     def test_telegram_sends_html_silently_and_replies(self):
         import json
