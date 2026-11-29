@@ -622,18 +622,38 @@ function shareOpen(key) {
     delete data.text;
     if (!navigator.canShare(data)) { setPreviewError('Il menu Condividi non accetta questa grafica.'); return; }
   }
-  const gen = share.gen;
-  navigator.share(data).then(() => {
-    if (gen !== share.gen) return;
-    share.state[key] = 'done';
-    haptic('success');
-    shareRender();
-    shareAfter();
-  }).catch(e => {
-    if (e && e.name === 'AbortError') return;                      // menu chiuso da te
+  const away = shareAway = {key, gen:share.gen, left:false};
+  navigator.share(data).then(() => shareDone(away)).catch(e => {
+    if (shareAway !== away) return;                                // già contato al ritorno
+    if (e && e.name === 'AbortError') {                            // annullato... o sei andato in Instagram
+      if (away.left) shareDone(away); else shareAway = null;
+      return;
+    }
+    shareAway = null;
     setPreviewError(`Condividi non riuscito (${(e && e.name) || 'errore'}${e && e.message ? ': ' + e.message : ''}).`);
   });
 }
+
+// iPhone: con "Storie" di Instagram si apre l'app IG e il menu Condividi risponde "annullato" anche se
+// la storia è partita, o non risponde finché non torni. Se intanto Telegram è finito in secondo piano
+// hai scelto un'app: al ritorno il tasto conta come fatto. Menu chiuso senza uscire: resta da fare.
+let shareAway = null;                                              // {key, gen, left}: menu Condividi aperto
+function shareDone(away) {
+  if (shareAway !== away) return;
+  shareAway = null;
+  if (away.gen !== share.gen) return;                              // nel frattempo un'altra anteprima
+  share.state[away.key] = 'done';
+  haptic('success');
+  shareRender();
+  shareAfter();
+}
+function shareLeft() { if (shareAway) shareAway.left = true; }
+function shareBack() {
+  const away = shareAway;
+  if (away && away.left) setTimeout(() => shareDone(away), 700);    // prima lasciamo rispondere il menu
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) shareLeft(); else shareBack(); });
+try { if (tg && tg.onEvent) { tg.onEvent('deactivated', shareLeft); tg.onEvent('activated', shareBack); } } catch (_) {}
 
 // News e Dichiarazioni: X si apre direttamente con il testo (senza foto niente menu Condividi).
 function shareXText() {
