@@ -533,7 +533,7 @@ function closeMiniAppSoon(first=900) {
    intanto il tasto gira. Storia solo dove c'è la versione per le storie IG, X solo dove c'è il testo
    per X. News e Dichiarazioni: Telegram nel bot, X si apre direttamente con il testo.
    Fatti tutti i tasti, la Mini App si chiude. */
-const share = {gen:0, jobs:{}, files:{}, err:{}, state:{}};   // state: '' | 'busy' | 'done'
+const share = {gen:0, jobs:{}, files:{}, urls:{}, err:{}, state:{}};   // state: '' | 'busy' | 'done'
 // Testo per X dell'anteprima (lo legge previewTextsLoad): '' = su X non va, niente tasto; null = non ancora letto.
 let previewX = null;
 // Descrizione del post IG (solo POTM): '' = niente tasto "Post IG".
@@ -574,7 +574,7 @@ function shareAfter() {      // tornato alla Home o indietro intanto: resta aper
 // Anteprima aperta: grafica finale del post (3:4, con i risultati per l'album) e della storia.
 function shareReady() {
   const gen = ++share.gen;
-  Object.assign(share, {jobs:{}, files:{}, err:{}, state:{}});
+  Object.assign(share, {jobs:{}, files:{}, urls:{}, err:{}, state:{}});
   if (!LIVE && directBase && previewPayloadText) {
     const raw = previewPayloadText;
     share.jobs = kind === 'igbn' ? {story:raw}
@@ -602,6 +602,7 @@ async function shareFetch(need, gen=share.gen) {
     }
     if (gen !== share.gen) return;                                 // nel frattempo un'altra anteprima
     share.files[need] = files;
+    share.urls[need] = answer.paths.map(p => directBase + p);
   } catch (error) {
     if (gen !== share.gen) return;
     share.err[need] = sessionExpired() ? EXPIRED_MESSAGE
@@ -618,16 +619,10 @@ function shareOpen(key) {
     if (share.err[need]) { setPreviewError(`${share.err[need]} Riprovo a prepararla.`); shareFetch(need); }
     return;
   }
+  if (key === 'igp') { shareGallery(); return; }
   if (!navigator.share) { setPreviewError('Qui il menu Condividi non c’è: aggiorna Telegram.'); return; }
   const data = {files};
   if (key === 'x' && previewX) data.text = previewX;
-  if (key === 'igp' && previewIg) {
-    // Instagram non prende il testo dal menu Condividi: la descrizione va negli appunti, poi la incolli.
-    try {
-      navigator.clipboard.writeText(previewIg).catch(() =>
-        setPreviewError('Descrizione non copiata: copiala dal testo Instagram sotto la grafica.'));
-    } catch (_) { setPreviewError('Descrizione non copiata: copiala dal testo Instagram sotto la grafica.'); }
-  }
   if (navigator.canShare && !navigator.canShare(data)) {
     delete data.text;
     if (!navigator.canShare(data)) { setPreviewError('Il menu Condividi non accetta questa grafica.'); return; }
@@ -642,6 +637,36 @@ function shareOpen(key) {
     shareAway = null;
     setPreviewError(`Condividi non riuscito (${(e && e.name) || 'errore'}${e && e.message ? ': ' + e.message : ''}).`);
   });
+}
+
+// Post IG: il menu Condividi di Instagram arriva solo al 4:5 e taglia la grafica 3:4. Quindi descrizione
+// negli appunti e grafica nella galleria (la salva Telegram, che chiede conferma): poi il post da Instagram.
+function telegramDownload(url, name) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(false), 60000);
+    try { tg.downloadFile({url, file_name:name}, ok => { clearTimeout(timer); resolve(!!ok); }); }
+    catch (_) { clearTimeout(timer); resolve(null); }
+  });
+}
+async function shareGallery() {
+  let copied = true;
+  try { await navigator.clipboard.writeText(previewIg); } catch (_) { copied = false; }
+  const url = (share.urls.post || [])[0];
+  if (!url || !tg || typeof tg.isVersionAtLeast !== 'function' || !tg.isVersionAtLeast('8.0')) {
+    setPreviewError('Telegram non riesce a salvare la foto: aggiornalo e riprova.');
+    return;
+  }
+  const gen = share.gen;
+  const name = `post-${new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')}.png`;
+  const saved = await telegramDownload(url, name);
+  if (gen !== share.gen) return;
+  if (saved === null) { setPreviewError('Telegram non riesce a salvare la foto: aggiornalo e riprova.'); return; }
+  if (!saved) { if (!copied) setPreviewError('Descrizione non copiata: copiala dal testo Instagram sotto la grafica.'); return; }
+  setPreviewError(copied ? '' : 'Foto salvata, ma descrizione non copiata: copiala dal testo Instagram sotto la grafica.');
+  share.state.igp = 'done';
+  haptic('success');
+  shareRender();
+  if (copied) shareAfter();
 }
 
 // iPhone: con "Storie" di Instagram si apre l'app IG e il menu Condividi risponde "annullato" anche se

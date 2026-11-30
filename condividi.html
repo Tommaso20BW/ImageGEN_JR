@@ -171,26 +171,28 @@
     try { localStorage.setItem(draftKey, $('igSum').value); } catch (e) {}
     igState();
   });
-  // Instagram non prende il testo dal menu Condividi: la descrizione va negli appunti, poi la incolli.
+  // Il menu Condividi di Instagram arriva solo al 4:5 e taglia la grafica 3:4: descrizione negli appunti e
+  // grafica nella galleria (la salva Telegram, che chiede conferma), poi il post si fa da Instagram.
   $('igGo').addEventListener('click', function () {
     if (!file || !ig || !$('igSum').value.trim()) return;
     say('');
-    if (!navigator.share) { say('Qui il menu Condividi non c’è: aggiorna Telegram.', true); return; }
-    var data = {files: [file]};
-    if (navigator.canShare && !navigator.canShare(data)) { say('Il menu Condividi non accetta questa grafica.', true); return; }
     var copied = copyText(igCaption());
-    navigator.share(data).then(function () {
-      $('igLab').textContent = 'Fatto';
-      copied.then(function (ok) {
-        say(ok ? 'Descrizione copiata: incollala nel post.' : 'Descrizione non copiata: tienila premuta e copiala.', !ok);
+    if (!tg || typeof tg.isVersionAtLeast !== 'function' || !tg.isVersionAtLeast('8.0')) {
+      say('Telegram non riesce a salvare la foto: aggiornalo e riprova.', true);
+      return;
+    }
+    var url = api + '/share.png?' + new URLSearchParams({slot: slot, session: session});
+    var name = 'JR-' + slot + '-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '') + '.png';
+    try {
+      tg.downloadFile({url: url, file_name: name}, function (ok) {
+        copied.then(function (c) {
+          if (!ok) { if (!c) say('Descrizione non copiata: tienila premuta e copiala.', true); return; }
+          $('igLab').textContent = 'Fatto';
+          say(c ? 'Foto in galleria e descrizione copiata: pubblica da Instagram e incollala.'
+            : 'Foto in galleria, ma descrizione non copiata: tienila premuta e copiala.', !c);
+        });
       });
-    }).catch(function (e) {
-      if (e && e.name === 'AbortError') {
-        copied.then(function (ok) { if (ok) say('Descrizione copiata: incollala nel post.'); });
-        return;                                     // menu chiuso (o sei andato su IG): si puo' riprovare
-      }
-      say('Condividi non riuscito (' + ((e && e.name) || 'errore') + ').', true);
-    });
+    } catch (e) { say('Telegram non riesce a salvare la foto: aggiornalo e riprova.', true); }
   });
 
   $('copy').addEventListener('click', function () {
