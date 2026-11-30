@@ -539,7 +539,7 @@ let previewX = null;
 // Descrizione del post IG (solo POTM): '' = niente tasto "Post IG".
 let previewIg = '';
 const SHARE_BTN = {tg:'shTg', x:'shX', igp:'shIgp', ig:'shIg'};
-const SHARE_LABEL = {tg:'Invia', x:'Post', igp:'Post IG', ig:'Storia'};
+const SHARE_LABEL = {tg:'Invia', x:'Post', igp:'Post', ig:'Storia'};
 const shareOn = () => !LIVE && (previewMode || (kind === 'dich' && flow[flowIndex] === 'dichout' && !!dich.post));
 function shareKeys() {
   if (!previewMode) return ['tg', ...(dich.post && dich.post.x ? ['x'] : [])];    // News e Dichiarazioni
