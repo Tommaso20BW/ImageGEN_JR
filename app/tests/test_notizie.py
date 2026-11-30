@@ -28,6 +28,11 @@ class NotizieTest(unittest.TestCase):
         self.assertNotIn('#Ornstein', p['x'])
         self.assertIn('<i>Ornstein</i>', p['tg'])
 
+    def test_moretto_youtube_photo_and_flag_after_tone_on_x(self):
+        p = n.render('👀🇮🇹 Scamacca piace alla Juventus.\n\n📲 Matteo Moretto - YouTube')
+        self.assertIn('emoji-id="5785259727248170398"', p['tg'])
+        self.assertTrue(p['x'].startswith('👀🇮🇹 '), p['x'])
+
     def test_no_source(self):
         p = n.render('🆙 Kenan Yildiz rinnova.')
         self.assertNotIn('📲', p['x'])

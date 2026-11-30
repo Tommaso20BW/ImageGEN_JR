@@ -34,7 +34,7 @@ SOURCES = {
     'Giovanni Albanese': ('5785204949235279563', '📲', '@GiovaAlbanese'),
     'Romeo Agresti': ('5784902446098685755', '📲', '@romeoagresti'),
     'Marco Baridon': ('', '📲', '@BaridonMarco'),
-    'Matteo Moretto': ('', '📲', '@MatteMoretto'),
+    'Matteo Moretto': ('5785259727248170398', '📲', '@MatteMoretto'),
     'Footy Headlines': ('', '📲', '@Footy_Headlines'),
     'FootyHeadlines': ('', '📲', '@Footy_Headlines'),
     'Calcio e Finanza': ('', '📲', '@CalcioFinanza'),
