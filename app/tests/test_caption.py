@@ -35,7 +35,19 @@ class CaptionTest(unittest.TestCase):
         t = caption.preview_texts(full)
         self.assertTrue(t['tg'].startswith('<b>FINE PARTITA'))
         self.assertTrue(t['x'] and '&amp;' not in t['x'] and '<b>' not in t['x'])   # X in chiaro
-        self.assertEqual(caption.preview_texts({**full, 'story': True}), {'tg': '', 'x': ''})
+        self.assertEqual(caption.preview_texts({**full, 'story': True}), {'tg': '', 'x': '', 'ig': ''})
+        self.assertEqual(t['ig'], '')                                  # post IG solo per il POTM
+
+    def test_potm_instagram_post(self):
+        potm = {'kind': 'potm', 'name': 'GUGLIELMO', 'surname': 'VICARIO', 'month': 'Ottobre'}
+        with mock.patch.object(caption, '_potm_span', return_value='nel mese di ottobre 2026'):
+            ig = caption.preview_texts(potm)['ig']
+        self.assertEqual(ig, '📊👀 Il verdetto del sondaggio su Telegram è netto: Guglielmo Vicario è stato eletto '
+                             'miglior giocatore della Juventus nel mese di ottobre 2026.\n\n'
+                             '👉 @juventus_reborn | Tutto sulla Juventus: news, calciomercato, formazioni e '
+                             'passione bianconera 🤍🖤\n\n#juve #juventus #vicario')
+        self.assertEqual(caption.ig_tag('Kolo Muani'), '#kolomuani')
+        self.assertEqual(caption.ig_tag('Alajbegović'), '#alajbegovic')
 
     def test_full_time_with_penalties(self):
         text = caption.build({'kind': 'full', 'competition': 'ita.coppa_italia', 'side': 'home', 'opponent': FIO,

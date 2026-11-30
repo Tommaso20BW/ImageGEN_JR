@@ -95,6 +95,9 @@ function postCards(box, p, noX='') {
   if (p.x) html += `<section class="dp">${head('x', ICONS.xq, 'X', p.x_label, {text: p.limit ? `${xLen}/${p.limit}` : `${xLen} caratteri`, over})}` +
       `<div class="dx"><div class="dx-who"><b>Juventus Reborn</b> <span>@Juventus_Reborn</span></div><div class="dx-txt">${xHtml}</div></div></section>`;
   else if (noX) html += `<section class="dp">${head('x', ICONS.xq, 'X', p.x_label, {text:'non va'})}<div class="dx dx-none">${esc(noX)}</div></section>`;
+  // Post IG (POTM): la descrizione che il tasto "Post IG" copia negli appunti
+  if (p.ig) html += `<section class="dp">${head('ig', '<rect x="3" y="3" width="18" height="18" rx="5.2" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="17.4" cy="6.6" r="1.15" fill="currentColor"/>', 'Instagram', 'post', {text:''})}` +
+      `<div class="dx"><div class="dx-who"><b>juventus_reborn</b></div><div class="dx-txt">${esc(p.ig)}</div></div></section>`;
   box.innerHTML = html;
   const tg = box.querySelector('.dtg-txt');
   if (tg) {
@@ -135,17 +138,19 @@ async function previewTextsLoad() {
   if (!box || !raw || previewTextsKey === raw) return;
   previewTextsKey = raw;
   previewX = null;
+  previewIg = '';
   box.innerHTML = '';
   box.hidden = true;
   try {
     const t = await setPost({action:'caption_preview', payload:JSON.parse(raw)});
     if (previewTextsKey !== raw) return;
     previewX = t.x || '';
+    previewIg = t.ig || '';
     shareRender();
-    if (!t.tg && !t.x) return;
+    if (!t.tg && !t.x && !t.ig) return;
     box.hidden = false;
     const tgLen = t.tg ? (() => { const d = document.createElement('div'); d.innerHTML = t.tg; return [...d.textContent.trim()].length; })() : null;
-    postCards(box, {tg:t.tg, x:t.x, tg_len:tgLen, emoji:t.emoji});
+    postCards(box, {tg:t.tg, x:t.x, ig:t.ig, tg_len:tgLen, emoji:t.emoji});
   } catch (_) { if (previewTextsKey === raw) previewTextsKey = ''; }    // testi non indispensabili: resta la sola immagine
 }
 const DICH_FOLD = 210;                                         // px visibili prima di "Mostra altro" (circa 10 righe)

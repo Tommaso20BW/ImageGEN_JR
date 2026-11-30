@@ -165,7 +165,12 @@ body.share-mode .bar-inner,.share-bar[hidden],.sh-btn[hidden]{display:none}
 .sh-tg{background:#2AABEE}
 .sh-x{background:#000}
 html[data-theme="dark"] .sh-x{background:#fff;color:#000}
-.sh-ig{background:linear-gradient(45deg,#F9CE34 0%,#EE2A7B 50%,#6228D7 100%)}
+.sh-ig,.sh-igp{background:linear-gradient(45deg,#F9CE34 0%,#EE2A7B 50%,#6228D7 100%)}
+/* Quattro tasti (POTM: Invia, Post, Post IG, Storia): icona sopra e scritta sotto, così le scritte ci stanno */
+.share-bar.four{gap:8px}
+.share-bar.four .sh-btn{flex-direction:column;gap:3px;padding:6px 4px;min-height:56px;font-size:13px}
+.share-bar.four .sh-ico,.share-bar.four .sh-ok{width:19px;height:19px}
+.share-bar.four .sh-spin{width:16px;height:16px}
 .sh-ico,.sh-ok{flex:none;width:21px;height:21px;display:block}
 .sh-ico svg{width:100%;height:100%;display:block}
 .sh-lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

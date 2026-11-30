@@ -754,9 +754,38 @@ def copy_messages(data, telegram_text):
     return telegram_text.strip(), (html.escape(x, quote=False) if x else '')
 
 
+# Post Instagram (tasto "Post IG" dell'anteprima): il testo Telegram senza la sua firma, poi la firma
+# di Instagram e gli hashtag, come i post di @juventus_reborn. Per ora solo il POTM.
+IG_SIGN = ('👉 @juventus_reborn | Tutto sulla Juventus: news, calciomercato, formazioni '
+           'e passione bianconera 🤍🖤')
+IG_POST_KINDS = {'potm'}
+
+
+def ig_tag(name):
+    """Nome -> hashtag di Instagram: tutto minuscolo, senza spazi né accenti ("Kolo Muani" -> #kolomuani)."""
+    import re
+    import unicodedata
+    word = unicodedata.normalize('NFKD', str(name or '')).encode('ascii', 'ignore').decode().lower()
+    word = re.sub(r'[^0-9a-z]', '', word)
+    return f'#{word}' if word else ''
+
+
+def ig_text(data, telegram_text):
+    """Descrizione del post IG ('' se la grafica non ha il tasto Post IG)."""
+    if data.get('kind') not in IG_POST_KINDS or not telegram_text:
+        return ''
+    body = plain(telegram_text)
+    if body.endswith(SIGN_PLAIN):
+        body = body[:-len(SIGN_PLAIN)].rstrip()
+    surname = _person_name(data.get('surname')) or _who(data).split(' ')[-1]
+    tags = [t for t in ('#juve', '#juventus', ig_tag(surname)) if t]
+    return '\n\n'.join([body, IG_SIGN, ' '.join(dict.fromkeys(tags))])
+
+
 def preview_texts(data):
-    """Per l'anteprima della Mini App: {'tg': didascalia HTML della foto, 'x': testo per X in chiaro}.
-    Stessi testi dell'invio ('' dove non c'è: storia IG, grafiche senza testo, X solo dove serve)."""
+    """Per l'anteprima della Mini App: {'tg': didascalia HTML della foto, 'x': testo per X in chiaro,
+    'ig': descrizione del post IG}. Stessi testi dell'invio ('' dove non c'è: storia IG, grafiche senza
+    testo, X solo dove serve, IG solo per il POTM)."""
     text = None if data.get('story') else safe_build(data)
     tg, x = copy_messages(data, text)
-    return {'tg': tg, 'x': html.unescape(x)}
+    return {'tg': tg, 'x': html.unescape(x), 'ig': ig_text(data, text)}

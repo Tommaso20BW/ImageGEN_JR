@@ -536,13 +536,15 @@ function closeMiniAppSoon(first=900) {
 const share = {gen:0, jobs:{}, files:{}, err:{}, state:{}};   // state: '' | 'busy' | 'done'
 // Testo per X dell'anteprima (lo legge previewTextsLoad): '' = su X non va, niente tasto; null = non ancora letto.
 let previewX = null;
-const SHARE_BTN = {tg:'shTg', x:'shX', ig:'shIg'};
-const SHARE_LABEL = {tg:'Invia', x:'Post', ig:'Storia'};
+// Descrizione del post IG (solo POTM): '' = niente tasto "Post IG".
+let previewIg = '';
+const SHARE_BTN = {tg:'shTg', x:'shX', igp:'shIgp', ig:'shIg'};
+const SHARE_LABEL = {tg:'Invia', x:'Post', igp:'Post IG', ig:'Storia'};
 const shareOn = () => !LIVE && (previewMode || (kind === 'dich' && flow[flowIndex] === 'dichout' && !!dich.post));
 function shareKeys() {
   if (!previewMode) return ['tg', ...(dich.post && dich.post.x ? ['x'] : [])];    // News e Dichiarazioni
   if (kind === 'igbn') return ['ig'];
-  return ['tg', ...(previewX !== '' ? ['x'] : []), ...(previewStoryUrl ? ['ig'] : [])];
+  return ['tg', ...(previewX !== '' ? ['x'] : []), ...(previewIg ? ['igp'] : []), ...(previewStoryUrl ? ['ig'] : [])];
 }
 const shareNeed = key => key === 'ig' ? 'story' : 'post';       // file che serve al tasto
 function shareRender() {
@@ -551,6 +553,7 @@ function shareRender() {
   $('shareBar').hidden = !on;
   if (!on) return;
   const keys = shareKeys(), text = !previewMode;
+  $('shareBar').classList.toggle('four', keys.length > 3);
   for (const [key, id] of Object.entries(SHARE_BTN)) {
     const b = $(id), done = share.state[key] === 'done', busy = share.state[key] === 'busy';
     const need = shareNeed(key), file = key === 'tg' || text || !!share.files[need];
@@ -618,6 +621,13 @@ function shareOpen(key) {
   if (!navigator.share) { setPreviewError('Qui il menu Condividi non c’è: aggiorna Telegram.'); return; }
   const data = {files};
   if (key === 'x' && previewX) data.text = previewX;
+  if (key === 'igp' && previewIg) {
+    // Instagram non prende il testo dal menu Condividi: la descrizione va negli appunti, poi la incolli.
+    try {
+      navigator.clipboard.writeText(previewIg).catch(() =>
+        setPreviewError('Descrizione non copiata: copiala dal testo Instagram sotto la grafica.'));
+    } catch (_) { setPreviewError('Descrizione non copiata: copiala dal testo Instagram sotto la grafica.'); }
+  }
   if (navigator.canShare && !navigator.canShare(data)) {
     delete data.text;
     if (!navigator.canShare(data)) { setPreviewError('Il menu Condividi non accetta questa grafica.'); return; }

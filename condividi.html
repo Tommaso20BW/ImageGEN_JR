@@ -42,6 +42,17 @@
     .copy{margin:8px auto 0;display:block;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;
           font-weight:600;padding:8px 14px}
     .copy[hidden]{display:none}
+    /* Tasto "📸 Post IG" sotto il FULL TIME (?ig=1): solo grafica e riassunto; titolo, firma e hashtag
+       li mette la pagina. Senza ?ig=1 la pagina e' quella di X di sempre. */
+    .go[hidden]{display:none}
+    body.ig .pic img{max-height:calc(100vh - 380px);min-height:140px}
+    .ig-box{margin-top:14px}
+    .ig-box[hidden]{display:none}
+    .ig-head{font-size:14px;font-weight:700;margin:0 2px 8px}
+    .ig-sum{width:100%;min-height:96px;max-height:30vh;resize:vertical;border:1px solid var(--line);border-radius:14px;
+            background:var(--card);color:var(--text);font:inherit;font-size:15px;padding:12px 14px;outline:none}
+    .ig-sum:focus{border-color:var(--muted)}
+    .go.igp{background:linear-gradient(45deg,#F9CE34 0%,#EE2A7B 50%,#6228D7 100%);color:#fff}
   </style>
 </head>
 <body>
@@ -54,6 +65,14 @@
     <span id="goLab">Condividi</span>
   </button>
   <button id="copy" class="copy" type="button" hidden>Copia solo il testo</button>
+  <div id="igBox" class="ig-box" hidden>
+    <div id="igHead" class="ig-head"></div>
+    <textarea id="igSum" class="ig-sum" rows="4" placeholder="Scrivi il riassunto della partita…"></textarea>
+    <button id="igGo" class="go igp" type="button" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.2"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.4" cy="6.6" r="1.15" fill="currentColor" stroke="none"/></svg>
+      <span id="igLab">Post IG</span>
+    </button>
+  </div>
 
 <script>
 (function () {
@@ -62,7 +81,9 @@
   var $ = function (id) { return document.getElementById(id); };
   var q = new URLSearchParams(location.search);
   var api = (q.get('api') || '').replace(/\/+$/, ''), slot = q.get('slot') || '', session = q.get('session') || '';
-  var file = null, text = '';
+  var file = null, text = '', ig = null, igMode = q.get('ig') === '1';
+  if (igMode) { document.body.classList.add('ig'); $('go').hidden = true; }
+  var draftKey = 'jr-ig-ft-' + session + '-' + slot;     // riassunto scritto: resta se esci e rientri
 
   // Tema come Telegram (o come il telefono fuori da Telegram).
   var inTg = !!(tg && tg.initData);
@@ -112,22 +133,65 @@
     img.src = URL.createObjectURL(blob);
     $('pic').innerHTML = '';
     $('pic').appendChild(img);
-    $('txt').textContent = text;
-    $('copy').hidden = !text;
-    $('go').disabled = false;
+    if (igMode) {                                   // tasto "📸 Post IG": solo grafica e riassunto
+      if (!info.ig || !info.ig.head) { gone('Post IG solo per il FULL TIME.'); return; }
+      ig = info.ig;
+      $('title').textContent = 'Post Instagram';
+      $('igHead').textContent = ig.head;
+      $('igBox').hidden = false;
+      try { $('igSum').value = localStorage.getItem(draftKey) || ''; } catch (e) {}
+      igState();
+    } else {
+      $('txt').textContent = text;
+      $('copy').hidden = !text;
+      $('go').disabled = false;
+    }
     if (!navigator.share) say('Qui il menu Condividi non c’è: aggiorna Telegram.', true);
   }).catch(function (e) {
     gone(e && e.gone ? 'Grafica non più disponibile: la partita è finita o la copia è stata tolta.'
       : 'Il bot non risponde. Riprova tra poco.');
   });
 
-  function copyText() {
-    if (!text) return Promise.resolve(false);
+  function copyText(value) {
+    value = value === undefined ? text : value;
+    if (!value) return Promise.resolve(false);
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+      return navigator.clipboard.writeText(value).then(function () { return true; }, function () { return false; });
     }
     return Promise.resolve(false);
   }
+
+  // Post IG del FULL TIME: titolo + riassunto + firma + hashtag (come i post di @juventus_reborn).
+  function igCaption() {
+    var sum = $('igSum').value.trim();
+    return [ig.head, sum, ig.sign, ig.tags].filter(Boolean).join('\n\n');
+  }
+  function igState() { $('igGo').disabled = !file || !$('igSum').value.trim(); }
+  $('igSum').addEventListener('input', function () {
+    try { localStorage.setItem(draftKey, $('igSum').value); } catch (e) {}
+    igState();
+  });
+  // Instagram non prende il testo dal menu Condividi: la descrizione va negli appunti, poi la incolli.
+  $('igGo').addEventListener('click', function () {
+    if (!file || !ig || !$('igSum').value.trim()) return;
+    say('');
+    if (!navigator.share) { say('Qui il menu Condividi non c’è: aggiorna Telegram.', true); return; }
+    var data = {files: [file]};
+    if (navigator.canShare && !navigator.canShare(data)) { say('Il menu Condividi non accetta questa grafica.', true); return; }
+    var copied = copyText(igCaption());
+    navigator.share(data).then(function () {
+      $('igLab').textContent = 'Fatto';
+      copied.then(function (ok) {
+        say(ok ? 'Descrizione copiata: incollala nel post.' : 'Descrizione non copiata: tienila premuta e copiala.', !ok);
+      });
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') {
+        copied.then(function (ok) { if (ok) say('Descrizione copiata: incollala nel post.'); });
+        return;                                     // menu chiuso (o sei andato su IG): si puo' riprovare
+      }
+      say('Condividi non riuscito (' + ((e && e.name) || 'errore') + ').', true);
+    });
+  });
 
   $('copy').addEventListener('click', function () {
     copyText().then(function (ok) { say(ok ? 'Testo copiato.' : 'Testo non copiato: tienilo premuto e copialo.', !ok); });

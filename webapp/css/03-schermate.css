@@ -175,6 +175,7 @@ button.parsed-row{width:100%;text-align:left;color:inherit;font:inherit;font-wei
 .dp-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .dp-logo{width:20px;height:20px;flex:none}
 .dp-logo.x{color:var(--text);width:17px;height:17px;margin:0 1.5px}
+.dp-logo.ig{color:#E1306C;width:19px;height:19px;margin:0 .5px}
 .dp-name{font-size:14px;font-weight:700;color:var(--text);flex:1}
 .dp-n{font-size:12px;font-weight:600;color:var(--muted);background:var(--surface2);border-radius:999px;padding:3px 9px;font-variant-numeric:tabular-nums}
 .dp-n.over{color:var(--danger);background:var(--danger-soft)}
