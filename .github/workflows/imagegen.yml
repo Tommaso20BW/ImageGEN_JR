@@ -279,6 +279,27 @@ jobs:
             [ -n "$TUNNEL_URL" ]
           }
 
+          # Cloudflare a volte risponde 429 (troppi tunnel chiesti da questo indirizzo): si riprova
+          # aspettando sempre di più (5, 10, 20, 30, 45 s: 6 prove in circa 2 minuti).
+          open_tunnel() {
+            local try=1 pause why
+            for pause in 5 10 20 30 45 -; do
+              if start_tunnel; then
+                return 0
+              fi
+              cleanup_tunnel
+              why="$(grep -E 'failed| ERR ' "$LOG" | tail -n 1 || true)"
+              if [ "$pause" = - ]; then
+                log WARN TUNNEL "Tunnel non avviato (prova $try/6) · ${why:-nessun indirizzo}"
+                cat "$LOG" || true
+                return 1
+              fi
+              log WARN TUNNEL "Tunnel non avviato (prova $try/6) · riprovo tra ${pause}s · ${why:-nessun indirizzo}"
+              sleep "$pause"
+              try=$((try + 1))
+            done
+          }
+
           export IMAGEGEN_DIRECT_PORT="$PORT"
           # Il riepilogo finale lo scrive Python a sessione chiusa: lo raccoglie lo step dopo.
           export GITHUB_STEP_SUMMARY="${RUNNER_TEMP}/summary.md"
@@ -290,11 +311,11 @@ jobs:
           # Se il run viene annullato qui, lo stop arriva comunque a Python.
           trap 'kill -TERM "$(cat "$PID_FILE" 2>/dev/null)" 2>/dev/null || true' INT TERM
 
+          REFUSED=""
           for ATTEMPT in 1 2 3; do
-            if ! start_tunnel; then
-              log WARN TUNNEL "Tunnel $ATTEMPT/3 non avviato"
-              cat "$LOG" || true
-              continue
+            if ! open_tunnel; then
+              REFUSED=1
+              break
             fi
             export MANUAL_GRAPHICS_DIRECT_URL="$TUNNEL_URL"
             log INFO TUNNEL "Tunnel $ATTEMPT/3 creato · controllo che risponda prima del pulsante"
@@ -325,6 +346,11 @@ jobs:
             log WARN TUNNEL "Tunnel $ATTEMPT/3 non raggiungibile · ne apro uno nuovo"
           done
           cleanup_tunnel
+          if [ -n "$REFUSED" ]; then
+            log ERROR TUNNEL "Cloudflare non dà tunnel (6 prove in circa 2 minuti) · rilancia tra qualche minuto"
+            echo "::error title=Tunnel::Cloudflare non dà tunnel adesso (troppe richieste): rilancia tra qualche minuto."
+            exit 1
+          fi
           log ERROR TUNNEL "Nessun tunnel raggiungibile dopo 3 tentativi"
           echo "::error title=Tunnel::Nessun tunnel raggiungibile dopo 3 tentativi."
           exit 1
