@@ -28,6 +28,10 @@ class NotizieTest(unittest.TestCase):
         self.assertNotIn('#Ornstein', p['x'])
         self.assertIn('<i>Ornstein</i>', p['tg'])
 
+    def test_tone_then_flag_becomes_flag_first_on_x(self):
+        p = n.render('👀🇮🇹 Scamacca piace alla Juventus.\n\n📲 Matteo Moretto - YouTube')
+        self.assertTrue(p['x'].startswith('🇮🇹👀 '), p['x'])
+
     def test_no_source(self):
         p = n.render('🆙 Kenan Yildiz rinnova.')
         self.assertNotIn('📲', p['x'])

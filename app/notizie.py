@@ -6,7 +6,7 @@ Si incolla la notizia (emoji iniziali, testo, in fondo la fonte su una riga):
     📲 Marco Baridon
 Telegram: emoji del pack, nomi (giocatori, club, persone, competizioni) in grassetto, fonte con la sua
           emoji del pack e il nome in corsivo (estera: bandiera dentro il corsivo), firma 👉 @Juventus_Reborn.
-X:        bandiera sempre come seconda emoji; persone "Nome #Cognome" (Gustavo #Varela), squadre e
+X:        bandiera e tono invertiti rispetto a Telegram (🇮🇹👀 -> 👀🇮🇹, 👀🇮🇹 -> 🇮🇹👀); persone "Nome #Cognome" (Gustavo #Varela), squadre e
           competizioni attaccate (#ManUnited, #EuropaLeague), partita della Juve -> #ComoJuve;
           fonte "📲 @profilo" (+ bandiera se estera), niente firma.
 Regole prese da 477 notizie uscite su tutti e due (novembre 2026). Dentro le virgolette non si tocca niente.
@@ -324,8 +324,8 @@ def _x_name(name):
 def _x_line(line, first):
     lead, rest = dich._lead(line) if first else ('', line)
     gs = dich.graphemes(lead)
-    if len(gs) >= 2 and _is_flag(gs[0]) and not _is_flag(gs[1]):
-        gs[0], gs[1] = gs[1], gs[0]                       # su X la bandiera va per seconda
+    if len(gs) >= 2 and _is_flag(gs[0]) != _is_flag(gs[1]):
+        gs[0], gs[1] = gs[1], gs[0]                       # su X bandiera e tono sempre invertiti
     out = [''.join(gs)]
     for n, (seg, quoted) in enumerate(_segments(rest)):
         if quoted:
