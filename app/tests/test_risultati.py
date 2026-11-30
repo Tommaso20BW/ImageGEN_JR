@@ -62,6 +62,18 @@ class DataTests(unittest.TestCase):
         self.assertEqual(todo['stato'], 'da_giocare')
         self.assertTrue(todo['quando'].endswith('22/11 · 18:00'))
 
+    def test_partita_in_corso_senza_orario_dopo_quelle_gia_giocate_nel_giorno(self):
+        base = {'away': 'B', 'link': ''}
+        oggi = date.today().strftime('%d.%m.')
+        finita = risultati_data._partita({**base, 'home': 'Lecce', 'time': oggi + ' 18:30', 'hs': '1', 'as': '0'})
+        live = risultati_data._partita({**base, 'home': 'Cagliari', 'time': oggi, 'hs': '0', 'as': '0', 'live': True})
+        dopo = risultati_data._partita({**base, 'home': 'Roma', 'time': oggi + ' 23:59', 'hs': '-', 'as': '-',
+                                        'scheduled': True})
+        with patch.object(risultati_data, 'datetime') as dt:
+            dt.now.return_value.strftime.return_value = '20:50'
+            ordine = sorted([dopo, live, finita], key=risultati_data._ordine)
+        self.assertEqual([p['home'] for p in ordine], ['Lecce', 'Cagliari', 'Roma'])
+
 
 class GiornataTests(unittest.TestCase):
     """Fase intera per le coppe e andata/ritorno in una riga sola."""

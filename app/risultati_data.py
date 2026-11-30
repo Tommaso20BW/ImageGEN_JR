@@ -9,7 +9,7 @@ import os
 import re
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
 
 import log
 from classifica_data import (COMPETIZIONI, COPPA_ITALIA_RISULTATI_URL, _logo_grande_diretta, _logo_personalizzato,
@@ -138,6 +138,13 @@ def _quando(testo):
         return None, testo.strip()
 
 
+def _ordine(p):
+    """Chiave d'ordine di calendario. Le partite in corso arrivano senza orario: contano come iniziate
+    adesso, così non finiscono prima di quelle giocate prima nello stesso giorno."""
+    ora = p.get('_ora') or (datetime.now().strftime('%H:%M') if p.get('stato') == 'live' else '99:99')
+    return p['_giorno'] or date.max, ora.zfill(5)
+
+
 def _date_label(giorni):
     """Date della giornata: '21–23 Novembre', '30 Novembre – 1 Dicembre', '4 Novembre'."""
     giorni = sorted(set(d for d in giorni if d))
@@ -174,7 +181,7 @@ def _partita(row):
         'home': row['home'], 'away': row['away'],
         'home_logo': row.get('home_logo', ''), 'away_logo': row.get('away_logo', ''),
         '_home_url': home_url, '_away_url': away_url,
-        'stato': stato, '_giorno': giorno,
+        'stato': stato, '_giorno': giorno, '_ora': ora if giorno else '',
         'quando': f'{GIORNI[giorno.weekday()]} {giorno.day}/{giorno.month}' + (f' · {ora}' if ora else '') if giorno else ora,
     }
     if stato in ('finita', 'live'):
@@ -246,7 +253,7 @@ def _accoppia(partite):
             out.append(p)
             continue
         usati.add(j)
-        a, r = sorted((p, partite[j]), key=lambda x: (x['_giorno'] or date.max, x['quando']))
+        a, r = sorted((p, partite[j]), key=_ordine)
         out.append(_tie(a, r))
     return out
 
@@ -312,11 +319,11 @@ def _fetch(comp_key: str) -> dict:
 
     partite = _accoppia([_partita(r) for r in righe if r.get('home') and r.get('away')])
     # In ordine di calendario: prima le partite più vecchie, come si leggono nella giornata.
-    partite.sort(key=lambda p: (p['_giorno'] or date.max, p['quando']))
+    partite.sort(key=_ordine)
     _loghi(partite)
     giorni = [p.pop('_giorno') for p in partite] + [p.pop('_giorno2', None) for p in partite]
     for p in partite:
-        p.pop('_home_url'), p.pop('_away_url')
+        p.pop('_home_url'), p.pop('_away_url'), p.pop('_ora', None)
 
     m = re.search(r'(\d+)', etichetta)
     return {
