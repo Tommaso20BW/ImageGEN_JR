@@ -197,18 +197,24 @@ def _partita(row):
 def _in_corso(righe, riepilogo):
     """Partite in corso della stessa giornata, dal riepilogo del torneo: Diretta.it non le mette né nei
     risultati né nel calendario. Nel riepilogo non hanno la giornata, quindi entrano solo se nessuna delle
-    due squadre gioca già in questa giornata (oppure se sono il ritorno di una partita già presente)."""
+    due squadre gioca già in questa giornata (oppure se sono il ritorno di una partita già presente).
+    Vale anche per le partite appena finite: per qualche minuto nel riepilogo hanno "Finale" al posto
+    della data e non sono ancora nei risultati."""
     coppie = {(_nome(r['home']), _nome(r['away'])) for r in righe}
     squadre = {s for c in coppie for s in c}
     oggi = date.today().strftime('%d.%m.')
     out = []
     for r in riepilogo:
-        if 'round' in r or not r.get('live') or not r.get('home') or not r.get('away'):
+        if 'round' in r or not r.get('home') or not r.get('away'):
+            continue
+        appena_finita = (not r.get('scheduled') and _gol(r.get('hs'))[0] is not None
+                         and not re.search(r'\d{1,2}\.\d{1,2}\.', r.get('time') or ''))
+        if not r.get('live') and not appena_finita:
             continue
         h, a = _nome(r['home']), _nome(r['away'])
         if (h, a) in coppie or not ((a, h) in coppie or (h not in squadre and a not in squadre)):
             continue
-        out.append({**r, 'time': oggi})           # nel riepilogo l'ora è il minuto di gioco
+        out.append({**r, 'time': oggi})           # nel riepilogo l'ora è il minuto di gioco o "Finale"
         coppie.add((h, a))
         squadre |= {h, a}
     return out

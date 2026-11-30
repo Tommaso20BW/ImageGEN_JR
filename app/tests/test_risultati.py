@@ -155,6 +155,17 @@ class GiornataTests(unittest.TestCase):
         live = [p for p in out['partite'] if p['stato'] == 'live']
         self.assertEqual([(p['home'], p['gol_casa'], p['gol_trasferta']) for p in live], [('Juventus', 1, 1)])
 
+    def test_partita_appena_finita_dal_riepilogo(self):
+        """Appena finita: per qualche minuto non è nei risultati e nel riepilogo ha "Finale"."""
+        finite = [{'round': 'Giornata 13'}, *self.altre(9)]
+        riepilogo = [self.riga('Cagliari', 'Milan', '0', '1', time='Finale'),
+                     self.riga('Milan', 'Parma', '-', '-', True, '06.12. 20:45'),
+                     self.riga('Milan', 'Frosinone', '5', '1', time='22.11. 18:00')]
+        out = self.fetch(finite, [], riepilogo)
+        self.assertEqual(len(out['partite']), 10)
+        ultima = out['partite'][-1]
+        self.assertEqual((ultima['home'], ultima['stato'], ultima['gol_trasferta']), ('Cagliari', 'finita', 1))
+
     def test_ritorno_in_corso_si_unisce_all_andata(self):
         andata = (date.today() - timedelta(days=7)).strftime('%d.%m. 21:00')        # la settimana scorsa
         finite = [{'round': 'Ottavi di finale'}, self.riga('Inter', 'Porto', '2', '0', time=andata)]
