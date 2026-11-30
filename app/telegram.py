@@ -22,15 +22,6 @@ class NotSent(TelegramError):
         self.retry_after = retry_after
 
 
-class NotSent(TelegramError):
-    """Telegram non ha ricevuto la foto (troppe richieste o connessione mai aperta):
-    riprovare non crea doppioni. retry_after: secondi da aspettare, se Telegram lo dice."""
-
-    def __init__(self, message, retry_after=0):
-        super().__init__(message)
-        self.retry_after = retry_after
-
-
 def _jpeg(png):
     """PNG -> JPEG qualità 95 senza sottocampionamento del colore. Telegram ricomprime comunque
     ogni foto in JPEG: a parità di risultato il file da caricare pesa meno della metà."""

@@ -272,8 +272,7 @@ class Renderer:
         return out
 
     def _render(self, data, progress=None, ghost=False):
-        """ghost=True (grafiche con foto): versione leggera senza foto per l'editor."""
-        """Render a graphic. `progress(stage)` is called at the real steps of HALF/END/FULL TIME."""
+        """Render a graphic. ghost=True (grafiche con foto): versione leggera senza foto per l'editor. `progress(stage)` is called at the real steps of HALF/END/FULL TIME."""
         from livescore.graphics import goal as g
         from livescore.graphics import portrait as p
 
@@ -292,7 +291,6 @@ class Renderer:
 
         if kind == 'conv':
             from graphics import convocati
-            from livescore.graphics import goal as g
 
             roster = {p.name: p for p in g.load_players()}
             return convocati.render(
