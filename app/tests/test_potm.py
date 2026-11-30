@@ -38,6 +38,30 @@ class RenderTest(unittest.TestCase):
         self.assertLess(a[1], 200)              # esce sopra
         self.assertGreater(a[3], 1500)          # esce sotto
 
+    def test_cut_body_stays_inside_frame_at_the_bottom(self):
+        w, h = 600, 900
+        green = (0, 255, 0, 255)                            # colore che nel resto della grafica non c'è
+        full = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        full.paste(green, (w // 3, h // 8, w * 2 // 3, h * 7 // 8))
+        self.assertTrue(P.whole_body(full))                 # piedi visibili
+        low = full.crop((0, 0, w, h * 6 // 8))
+        self.assertFalse(P.whole_body(low))                 # tagliato in fondo
+        fy0, fy1 = round(P.FRAME[1] * P.H), round(P.FRAME[3] * P.H)
+
+        def greens(png, box):
+            with Image.open(io.BytesIO(png)) as im:
+                px = im.convert('RGB').crop(box).getdata()
+            return sum(1 for r, g, b in px if g > 200 and r < 80 and b < 80)
+
+        for person, whole in ((full, True), (low, False)):
+            png = P.render(surname='Bremer', month='Ottobre', person=person)
+            self.assertGreater(greens(png, (0, 0, P.W, fy0)), 100)          # sopra esce sempre
+            below = greens(png, (0, fy1 + 2, P.W, P.H))
+            if whole:
+                self.assertGreater(below, 100)              # esce sotto
+            else:
+                self.assertEqual(below, 0)                  # resta nel rettangolo
+
     def test_errors(self):
         with self.assertRaises(ValueError):
             P.render(surname='', month='Ottobre', ghost=True)

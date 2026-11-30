@@ -1,6 +1,7 @@
 """PLAYER OF THE MONTH: sfondo grigio chiaro sfumato, foto intera in bianco e nero (un po' sfocata)
 dentro un rettangolo con ombra, giocatore scontornato sopra che esce dal rettangolo (mani dentro
-PLAYER, piedi sotto) con ombra leggera solo dove esce. PLAYER e MONTH grandi in oro, OF e THE neri,
+PLAYER, piedi sotto) con ombra leggera solo dove esce. Corpo tagliato in fondo alla foto (niente
+piedi): sotto resta dentro il rettangolo, senza ombra a terra. PLAYER e MONTH grandi in oro, OF e THE neri,
 linee verticali con le tre stelle, mese a sinistra e nome a destra in verticale, grana su tutto.
 L'utente carica la foto intera: lo scontornato è della stessa misura e sta allineato."""
 import io
@@ -19,6 +20,7 @@ TITLE_BOLD = 0            # quanto ingrossare il tratto dei titoli (in proporzio
 GOLD, INK, LINE_INK = (190, 152, 82), (16, 16, 16), (40, 40, 40)
 FRAME = (.161, .138, .869, .889)           # rettangolo della foto (frazioni di W e H)
 PLAYER_FILL, PLAYER_TOP = 1.13, -.07       # giocatore più alto del rettangolo: esce sopra e sotto
+FEET_MARGIN = .015                         # corpo che arriva a meno di così dal fondo foto = tagliato
 MONTH_MAX = 30                             # "AGOSTO/SETTEMBRE"
 PHOTO_DARK, PHOTO_GRAIN = .72, 16          # foto nel rettangolo: luminosità e grana in più
 # ordine della stagione: più mesi si scrivono in quest'ordine, separati da "/"
@@ -144,7 +146,13 @@ def _photo_layers(photo, cut, frame_box):
     return lay, cl
 
 
-def _out_shadow(cl, frame_m):
+def whole_body(cut):
+    """True se nello scontornato si vedono i piedi: il corpo non tocca il fondo della foto."""
+    box = cut.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
+    return box is not None and box[3] < cut.height * (1 - FEET_MARGIN)
+
+
+def _out_shadow(cl, frame_m, ground=True):
     """Ombra leggera dietro la parte che esce dal rettangolo + ombra a terra sotto i piedi."""
     out_m = ImageOps.invert(frame_m)
     sh = Image.new('RGBA', (W, H), (0, 0, 0, 0))
@@ -152,7 +160,7 @@ def _out_shadow(cl, frame_m):
     sh = sh.filter(ImageFilter.GaussianBlur(10))
     shl = Image.new('RGBA', (W, H), (0, 0, 0, 0)); shl.alpha_composite(sh, (10, 12))
     shl.putalpha(ImageChops.multiply(shl.getchannel('A'), out_m))
-    g = _ground_shadow(np.asarray(cl.getchannel('A')) > 60)
+    g = _ground_shadow(np.asarray(cl.getchannel('A')) > 60) if ground else None
     if g is not None:
         shl.putalpha(ImageChops.lighter(shl.getchannel('A'), g))
     return shl
@@ -219,21 +227,18 @@ def render(*, surname, name='', month='', person=None, photo=None, ghost=False, 
         lay, cl = _photo_layers(_open(photo), cut, (fx0, fy0, fx1, fy1))
         lay.putalpha(ImageChops.multiply(lay.getchannel('A'), frame_m))
         img.alpha_composite(lay)
-        shl = _out_shadow(cl, frame_m)
+        whole = whole_body(cut)
+        if not whole:                     # corpo tagliato: sotto non esce dal rettangolo
+            above = Image.new('L', (W, H), 0)
+            ImageDraw.Draw(above).rectangle((0, 0, W, fy1 - 1), fill=255)
+            cl.putalpha(ImageChops.multiply(cl.getchannel('A'), above))
+        shl = _out_shadow(cl, frame_m, ground=whole)
 
     # PLAYER oro in alto (dietro al giocatore), OF nero
     t1 = _title('PLAYER', round(H * .152), GOLD, W * .006)
     _place(img, t1, W * .116, H * .04)
     # OF in alto allineato all'inizio di PLAYER (come nel riferimento)
     _place(img, _title('OF', SMALL_TITLE_H, INK, 4), W * .116 + t1.width + W * .022, H * .04 + 2)   # 2 px più in basso
-    if cl is not None:
-        img.alpha_composite(shl)
-        img.alpha_composite(cl)
-    # MONTH oro in basso a destra (davanti al giocatore), THE nero
-    t2 = _title('MONTH', round(H * .152), GOLD, W * .006)
-    mx = fx1 + W * .035                   # MONTH esce un po' a destra del rettangolo, come PLAYER a sinistra
-    _place(img, t2, mx, H * .95, 'rb')
-    _place(img, _title('THE', SMALL_TITLE_H, INK, 4), mx - t2.width - W * .022, H * .95 - 2, 'rb')   # 2 px più in alto
 
     # come il riferimento: ogni scritta parte dal bordo del rettangolo (mese a sinistra finisce sul
     # bordo in basso, nome a destra parte dal bordo in alto) e la linea con le stelle continua da lì
@@ -259,6 +264,16 @@ def render(*, surname, name='', month='', person=None, photo=None, ghost=False, 
     tw = side(who, -90)
     _place(img, tw, rx, fy0 + inset, 'mt')
     _side_line(d, rx, fy0 + inset + tw.height + sep, H * .69, H * .69 + 52)
+
+    # giocatore sopra tutto (anche scritte e linee ai lati), sotto solo THE MONTH
+    if cl is not None:
+        img.alpha_composite(shl)
+        img.alpha_composite(cl)
+    # MONTH oro in basso a destra (davanti al giocatore), THE nero
+    t2 = _title('MONTH', round(H * .152), GOLD, W * .006)
+    mx = fx1 + W * .035                   # MONTH esce un po' a destra del rettangolo, come PLAYER a sinistra
+    _place(img, t2, mx, H * .95, 'rb')
+    _place(img, _title('THE', SMALL_TITLE_H, INK, 4), mx - t2.width - W * .022, H * .95 - 2, 'rb')   # 2 px più in alto
 
     # grana su tutto (sfondo e giocatore), poi il logo JR
     a = np.asarray(img.convert('RGB')).astype(np.float32)
