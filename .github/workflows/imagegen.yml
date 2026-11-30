@@ -407,7 +407,7 @@ jobs:
             fi
           done < <(gh api --paginate \
             "repos/${{ github.repository }}/actions/workflows/imagegen.yml/runs?per_page=100" \
-            --jq '.workflow_runs[] | select(.status == "completed") | .id')
+            --jq '[.workflow_runs[] | select(.status == "completed")] | ([.[] | select(.conclusion == "failure" or .conclusion == "timed_out")][:3] | map(.id)) as $tenuti | .[] | select(.id as $i | $tenuti | index($i) | not) | .id')
 
           while read -r RUN_ID; do
             if [ -n "$RUN_ID" ]; then
