@@ -40,6 +40,11 @@ class NotizieTest(unittest.TestCase):
         self.assertTrue(p['x'].startswith('👀🇮🇹 #Scamacca è finito'), p['x'])
         self.assertIn('Clamoroso: Colpo in arrivo', p['x'])
 
+    def test_cognome_fuori_dizionario_a_inizio_frase(self):
+        x = n.x_version('🚨 Clamoroso: Colpo in arrivo. Scamacca piace. Ufficiale: Zhegrova rinnova. Dell’Inter si parla.')
+        self.assertEqual(x, '🚨 Clamoroso: Colpo in arrivo. #Scamacca piace. Ufficiale: #Zhegrova rinnova. '
+                            'Dell’#Inter si parla.')
+
     def test_no_source(self):
         p = n.render('🆙 Kenan Yildiz rinnova.')
         self.assertNotIn('📲', p['x'])

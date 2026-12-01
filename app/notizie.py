@@ -91,6 +91,7 @@ PLAIN = {'instagram', 'continassa', 'home', 'away', 'third', 'under', 'natale', 
 
 X_ALIASES.update({'champions': '#UCL', 'championsleague': '#UCL'})
 WORDS_FILE = Path(__file__).parent / 'data' / 'parole_comuni.txt'   # parole scritte minuscole su canale e X
+DICTIONARY_FILE = Path(__file__).parent / 'data' / 'dizionario_it.txt'   # 50.000 parole italiane più usate
 
 _CONNECT = r'(?:de|van|von|der|dos|ten|ter)'
 _UPPER = re.escape(''.join(c for c in map(chr, range(0x41, 0x250)) if c.isupper()))   # anche Ž, Ć, Ł
@@ -148,6 +149,22 @@ def _common():
         return set(WORDS_FILE.read_text(encoding='utf-8').split()) | STOP
     except OSError:
         return set(STOP)
+
+
+@lru_cache(maxsize=1)
+def _dizionario():
+    """Parole italiane: una parola maiuscola a inizio frase che non c'è è un nome (Scamacca, non Clamoroso).
+    None se il file manca: allora a inizio frase passano solo i nomi noti."""
+    try:
+        lines = DICTIONARY_FILE.read_text(encoding='utf-8').split('\n')
+    except OSError:
+        return None
+    return {w.strip() for w in lines if w.strip() and not w.startswith('#')}
+
+
+def _parola_italiana(word):
+    diz = _dizionario()
+    return diz is None or word.lower() in diz or re.sub(r'[’\'].*$', '', word.lower()) in diz
 
 
 def _known():
@@ -216,7 +233,7 @@ def _groups(segment, line_start):
         start, name = m.start(), m.group(0)
         before = segment[:start].rstrip()
         sentence_start = (not before and line_start) or before.endswith(_FINE_FRASE)
-        elision = re.match(r"^[A-Za-z]{1,3}[’']", name)        # L’Atletico, Dell’Inter -> Atletico, Inter
+        elision = re.match(r"^[A-Za-z]{1,4}[’']", name)        # L’Atletico, Dell’Inter -> Atletico, Inter
         if elision and len(name) > elision.end() and name[elision.end()].isupper():
             start, name, sentence_start = start + elision.end(), name[elision.end():], False
         words = name.split()
@@ -232,8 +249,9 @@ def _groups(segment, line_start):
         if single and name.isupper() and segment[start + len(name):].startswith(':'):
             continue                                     # etichetta: "ARBITRO:"
         if sentence_start and single and dich._key(name) not in known and not _source_key(name) \
-                and not _foreign_looking(name) and dich._key(name) not in _NOMI_TESTO.get():
-            continue                                     # a inizio frase solo nomi noti o stranieri (Adžić)
+                and not _foreign_looking(name) and dich._key(name) not in _NOMI_TESTO.get() \
+                and _parola_italiana(name):
+            continue                                     # a inizio frase: nomi noti, stranieri o fuori dizionario
         if len(re.sub(r'\W', '', name)) < 2 or (single and dich._key(name) in _plain()):
             continue
         out.append((start, start + len(name), name))
