@@ -206,9 +206,25 @@ def _source_key(name):
     return table.get(dich._key(name))
 
 
+def _aliases(names=None):
+    """Nomi corti della stessa fonte (stesso profilo X): Gazzetta -> Gazzetta dello Sport,
+    CM.COM -> Calciomercato.com. {nome corto: nome completo}; nell'elenco della mini app resta solo il completo."""
+    names = sources() if names is None else names
+    groups = {}
+    for k, (_, _, x) in names.items():
+        groups.setdefault(x.lower(), []).append(k)
+    out = {}
+    for same in groups.values():
+        main = max(same, key=lambda k: (len(k), k))
+        out.update({k: main for k in same if k != main})
+    return out
+
+
 def full_source_name(name):
-    """Nome completo della fonte (Di Marzio -> Gianluca Di Marzio); se non è nell'elenco resta com'è."""
-    return _source_key(name) or ' '.join(str(name or '').split())
+    """Nome completo della fonte (Di Marzio -> Gianluca Di Marzio, Gazzetta -> Gazzetta dello Sport);
+    se non è nell'elenco resta com'è."""
+    key = _source_key(name)
+    return _aliases().get(key, key) if key else ' '.join(str(name or '').split())
 
 
 # --- lettura ---------------------------------------------------------------------------------------
@@ -454,8 +470,11 @@ def sources_list(assets=None):
     """Tutte le fonti per la mini app: suggerimenti mentre si scrive e pagina delle Impostazioni."""
     custom = _custom_sources()
     thumbs = _pack_thumbs(assets)
-    out = []
-    for name, (eid, kind, x) in sorted(sources().items(), key=lambda kv: dich._key(kv[0])):
+    out, names = [], sources()
+    aliases = _aliases(names)
+    for name, (eid, kind, x) in sorted(names.items(), key=lambda kv: dich._key(kv[0])):
+        if name in aliases:
+            continue
         row = custom.get(name) if isinstance(custom.get(name), dict) else {}
         out.append({'name': name, 'x': x, 'kind': kind, 'id': eid, 'thumb': thumbs.get(eid, ''),
                     'index': thumbs.get(('i', eid)), 'custom': bool(row), 'base': name in SOURCES})
