@@ -348,6 +348,13 @@ body.live .brand-btn{pointer-events:none}
 .nsrc-row{gap:12px}
 .nsrc-face{border-radius:50%;flex:none;display:inline-grid;place-items:center;background-size:cover;vertical-align:middle}
 .nsrc-k{background:var(--surface2)}
+.log-row{display:flex;gap:10px;padding:9px 14px;font-size:14px;line-height:1.35;border-top:1px solid var(--line,rgba(0,0,0,.06))}
+.log-row:first-child{border-top:0}
+.log-t{flex:none;color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
+.log-b{min-width:0;overflow-wrap:anywhere}
+.log-b b{font-size:11px;font-weight:800;letter-spacing:.03em;color:var(--muted);margin-right:6px}
+.log-warn .log-b{color:#b86e00}
+.log-error .log-b{color:#d0302f}
 .che-mod{font-size:11px;font-weight:700;color:#b8892d;margin-left:4px}
 .sp-body>.sp-list{flex:none}
 .sp-plus{display:grid;place-items:center;padding:6px;color:var(--text)}

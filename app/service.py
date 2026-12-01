@@ -1180,6 +1180,8 @@ class Service:
             if action == 'player_emoji':
                 return player_emoji.detail(str(envelope.get('name') or ''), asset_dir())
             return player_emoji.save(envelope.get('emoji') or {}, asset_dir())
+        if action == 'log':              # Impostazioni › Log: stato ed errori delle ultime sessioni
+            return {'rows': log.recent()}
         if action in ('channel_emoji', 'channel_emoji_save', 'emoji_pack_refresh'):   # Impostazioni › Emoji del canale
             import channel_emoji
             import emoji_preview
@@ -2080,8 +2082,9 @@ class Service:
         finally:
             self._stop_http_server()
             self.cleanup()
-            sent_store.wait()
             log.info('SESSIONE', 'Sessione chiusa')
+            log.save()
+            sent_store.wait()
             log.write_summary(opened, log.now())
 
 

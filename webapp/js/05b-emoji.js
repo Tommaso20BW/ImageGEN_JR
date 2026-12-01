@@ -244,3 +244,57 @@ function cheAct(act, btn) {
     if (e) { haptic('select'); cheSave({id:cheList[chePick].id, index:e.index}); }
   }
 }
+
+/* ---------- Impostazioni › Log ----------
+   Stato ed errori di ImageGEN (sessione aperta, salvataggi, invii, avvisi), anche delle sessioni
+   passate (imagegen/log.json). Nella chat del bot restano solo grafiche e testi. */
+let logRows = null, logOnlyWarn = false;
+
+async function openLog() {
+  haptic('select');
+  setTeam = null; setDraft = null; setStack = ['log'];
+  renderSetPage();
+  try { logRows = (await setPost({action:'log'})).rows || []; }
+  catch (err) { setToast(err.message || 'Non caricato.', true); }
+  if (setStack[setStack.length - 1] === 'log') renderSetPage();
+}
+
+const logDay = t => {
+  const d = new Date(t), today = new Date(), y = new Date(Date.now() - 864e5);
+  if (isNaN(d)) return '';
+  if (d.toDateString() === today.toDateString()) return 'Oggi';
+  if (d.toDateString() === y.toDateString()) return 'Ieri';
+  return d.toLocaleDateString('it-IT', {weekday:'long', day:'numeric', month:'long'});
+};
+
+function logList() {
+  const rows = (logRows || []).filter(r => !logOnlyWarn || r.level !== 'INFO');
+  if (!rows.length) return xtraEmpty(logOnlyWarn ? 'Nessun avviso. Tutto a posto.' : 'Ancora niente nel log.');
+  let html = '', day = null;
+  rows.forEach(r => {
+    const d = logDay(r.t);
+    if (d !== day) {
+      if (day !== null) html += '</div>';
+      day = d;
+      html += `<div class="sp-lbl">${setEsc(d)}</div><div class="sp-list log-list">`;
+    }
+    const time = String(r.t || '').slice(11, 16);
+    html += `<div class="log-row log-${setEsc(String(r.level || '').toLowerCase())}"><span class="log-t">${setEsc(time)}</span>
+      <span class="log-b"><b>${setEsc(r.area || '')}</b>${setEsc(r.text || '')}</span></div>`;
+  });
+  return html + '</div>';
+}
+
+function logRender() {
+  const box = $('setPage');
+  const warns = (logRows || []).filter(r => r.level !== 'INFO').length;
+  box.innerHTML = spNav('Log') + `<div class="sp-body">
+    <p class="sp-note">Cosa è successo in ImageGEN, anche nelle sessioni passate: errori, avvisi, salvataggi, invii.</p>
+    <div class="ig-labels">${[[false, 'Tutto'], [true, `Avvisi ed errori${warns ? ` (${warns})` : ''}`]].map(([v, l]) =>
+      `<button type="button" class="ig-seg${logOnlyWarn === v ? ' selected' : ''}" data-sp="log-f" data-v="${v ? 1 : 0}">${l}</button>`).join('')}</div>
+    <div id="logRows">${logRows ? logList() : xtraEmpty('Carico…')}</div></div>`;
+}
+
+function logAct(act, btn) {
+  if (act === 'log-f') { logOnlyWarn = btn.dataset.v === '1'; haptic('select'); renderSetPage(); }
+}

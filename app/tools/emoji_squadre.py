@@ -15,10 +15,11 @@ Regole:
   l'emoji somiglia più a quella squadra che a ogni altra).
 - Emoji nuova nel tuo pack (JR Pack) che somiglia >= 90% a una squadra: diventa la sua.
 - Le scelte "manual" non cambiano, finché la loro emoji resta nel pack.
-Il riepilogo lo manda il bot di ImageGEN su Telegram (solo se c'è qualcosa di nuovo).
+Il riepilogo va in Impostazioni › Log della mini app (imagegen/log.json), solo se c'è qualcosa di nuovo:
+nella chat del bot finiscono solo grafiche e testi.
 
 Uso: python emoji_squadre.py <cartella asset> <fclogo_manifest.json> [pack in più ...]
-Variabili: TOKEN (bot), CHAT_ID (riepilogo; se manca lo stampa e basta).
+Variabili: TOKEN (bot).
 """
 import io
 import json
@@ -326,6 +327,19 @@ class Bot:
         return self.http.get(self.files + path, timeout=30).content
 
 
+def add_log(assets, lines, level='INFO', area='EMOJI'):
+    """Righe in imagegen/log.json (Impostazioni › Log della mini app), come le scrive app/log.py."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    path = Path(assets) / 'imagegen' / 'log.json'
+    rows = read_json(path, [])
+    rows = rows if isinstance(rows, list) else []
+    t = datetime.now(ZoneInfo('Europe/Rome')).isoformat(timespec='seconds')
+    rows += [{'t': t, 'level': 'WARN' if text.startswith(('❌', '⚠')) else level, 'area': area, 'text': text}
+             for text in lines if text]
+    write_json(path, rows[-400:])
+
+
 def refresh_own_pack(base, bot):
     """Ogni giorno: il JR Pack (facce dei giornalisti, loghi dei giornali...) cambia spesso. Se ci sono
     emoji nuove o tolte rifà solo la sua griglia e la sua voce in packs.json (le squadre restano com'erano).
@@ -333,8 +347,10 @@ def refresh_own_pack(base, bot):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import team_emoji
     result = team_emoji.refresh_pack(Path(base).parent, bot.call('getStickerSet', name=OWN_PACK), bot.download)
-    print(f"{pack_name(OWN_PACK)}: {result['count']} emoji (prima {result['before']})."
-          if result['changed'] else f'{pack_name(OWN_PACK)}: nessuna novità.')
+    text = f"{pack_name(OWN_PACK)} aggiornato: {result['count']} emoji (prima {result['before']})."
+    print(text if result['changed'] else f'{pack_name(OWN_PACK)}: nessuna novità.')
+    if result['changed']:
+        add_log(Path(base).parent, [text])
     return result['changed']
 
 
@@ -433,10 +449,10 @@ def main(assets, manifest_path, extra_packs=(), force=True):
     if overrides_path.is_file() or overrides:
         write_json(overrides_path, {'version': 1, 'teams': overrides})
 
-    text = '\n'.join([f'Emoji squadre: controllo dei pack (stagione {season})' if season else 'Emoji squadre: controllo dei pack', '', *report]) if report else ''
-    print(text or 'Nessuna novità nei pack.')
-    if text and os.environ.get('CHAT_ID'):
-        bot.call('sendMessage', chat_id=os.environ['CHAT_ID'], text=text, disable_web_page_preview='true')
+    head = f'Emoji squadre: controllo dei pack (stagione {season})' if season else 'Emoji squadre: controllo dei pack'
+    print('\n'.join([head, '', *report]) if report else 'Nessuna novità nei pack.')
+    if report:
+        add_log(assets, [head, *report])
 
 
 if __name__ == '__main__':

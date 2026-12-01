@@ -9,6 +9,7 @@
 - imagegen/captions.json  Impostazioni › Messaggi: modelli dei testi cambiati ({tipo: testo}).
 - imagegen/md_tv.json     Impostazioni › Matchday: canale TV cambiato ({competizione: canale}).
 - imagegen/news_sources.json  Impostazioni › Fonti delle News: fonti aggiunte o cambiate.
+- imagegen/log.json       Impostazioni › Log: stato ed errori delle ultime sessioni (log.py).
 
 Il workflow copia la cartella imagegen/ nella cartella asset all'avvio (lettura subito, senza
 rete); ogni modifica si scrive in locale e poi con un commit (team_settings._commit), in un
@@ -31,6 +32,7 @@ TEMPLATE_MAX = 12000             # byte del modello (JSON): livelli, testi e sti
 CAPTIONS = 'captions.json'
 TV = 'md_tv.json'
 SOURCES = 'news_sources.json'   # News: fonti aggiunte o cambiate ({nome: {x, kind, id}})
+LOG = 'log.json'                 # Impostazioni › Log: righe del log (log.py)
 NAMES = 'ig_names.json'          # Citazione IG: nome scritto a mano per ogni account ({username: nome})
 HISTORY_KEEP = 20
 PHRASES_KEEP = 40
@@ -193,6 +195,14 @@ def save_sources(rows):
     _save(SOURCES, dict(sorted(rows.items())), 'ImageGen: fonti delle News')
 
 
+def load_log():
+    return _read(LOG, [])
+
+
+def save_log(rows):
+    _save(LOG, rows, log.LOG_SAVE_MESSAGE)
+
+
 def save_names(names):
     _save(NAMES, dict(sorted(names.items())), 'ImageGen: nomi degli account Instagram')
 
@@ -229,7 +239,9 @@ def _flush():
             ok, why = team_settings._commit({f'{DIRNAME}/{name}': raw}, message, os.environ)
         except Exception as exc:  # noqa: BLE001 - resta la copia locale per questa sessione
             ok, why = False, f'{type(exc).__name__}: {exc}'
-        if not ok:
+        if not ok and message == log.LOG_SAVE_MESSAGE:
+            print(f'[{log.now()}] WARN   SALVATAGGIO | log non salvato nel repository ({why})', flush=True)
+        elif not ok:
             log.warn('SALVATAGGIO', f'{message}: non salvato nel repository ({why})')
 
 

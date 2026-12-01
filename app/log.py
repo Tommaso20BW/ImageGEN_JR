@@ -5,6 +5,10 @@
 Una riga per evento: ora italiana, livello, area (colonne fisse) e un messaggio in
 italiano. Alla fine della sessione un riepilogo (grafiche inviate, avvisi) va nel
 "Summary" del run su GitHub.
+
+Gli stessi eventi vanno anche in Impostazioni › Log della mini app (recent()): restano tra una
+sessione e l'altra in imagegen/log.json (repo degli asset). Un avviso o un errore si salva subito,
+il resto alla chiusura della sessione. Nella chat del bot finiscono solo grafiche e testi.
 """
 import os
 import re
@@ -27,6 +31,10 @@ KIND_NAMES = {
 _lock = threading.Lock()
 _sent = []        # (ora, grafica, dettagli) inviate in questa sessione
 _warnings = 0
+KEEP = 400                      # righe tenute in imagegen/log.json
+LOG_SAVE_MESSAGE = 'ImageGen: log'
+_recent = None                  # righe del log (le più vecchie prima), caricate alla prima riga
+_saving = threading.local()     # salvataggio del log in corso: un suo avviso non lo fa ripartire
 
 
 def now():
@@ -61,6 +69,51 @@ def line(level, area, message):
     text = redact(str(message)).replace('\n', ' · ')
     with _lock:
         print(f'[{now()}] {level:<6} {area.upper():<10} | {text}', flush=True)
+        _remember({'t': datetime.now(ITALY_TZ).isoformat(timespec='seconds'), 'level': level,
+                   'area': area.upper(), 'text': text})
+    if level in ('WARN', 'ERROR') and not getattr(_saving, 'on', False):
+        save()
+
+
+def _remember(row):
+    global _recent
+    if _recent is None:
+        _recent = _load()
+    _recent.append(row)
+    del _recent[:-KEEP]
+
+
+def _load():
+    try:
+        import sent_store
+        rows = sent_store.load_log()
+    except Exception:  # noqa: BLE001 - senza asset (test, avvio): si parte vuoti
+        rows = []
+    return [r for r in rows if isinstance(r, dict) and r.get('text')][-KEEP:]
+
+
+def recent():
+    """Righe del log per la mini app, dalla più recente."""
+    with _lock:
+        if _recent is None:
+            return list(reversed(_load()))
+        return list(reversed(_recent))
+
+
+def save():
+    """imagegen/log.json nel repo degli asset (in coda con gli altri salvataggi)."""
+    with _lock:
+        rows = list(_recent or [])
+    if not rows:
+        return
+    _saving.on = True
+    try:
+        import sent_store
+        sent_store.save_log(rows)
+    except Exception:  # noqa: BLE001
+        pass
+    finally:
+        _saving.on = False
 
 
 def info(area, message):
