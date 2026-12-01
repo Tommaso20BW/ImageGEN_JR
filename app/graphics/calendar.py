@@ -45,7 +45,7 @@ SIDE_ICONS = {
     'away': ('2.1 4.13 17.06 17.06', 'M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19'
              'l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z', 'rotate(45 12 12)'),
 }
-SIDE_EDGE = 24
+SIDE_EDGE = 28
 SIDE_H = .62
 ROUND_FONT = 'Oranienbaum-Regular.ttf'      # in imagegen/calendario, con la licenza OFL accanto
 ROUND_SIZE, ROUND_TRACK, ROUND_MAX_W = 26, .06, 150
