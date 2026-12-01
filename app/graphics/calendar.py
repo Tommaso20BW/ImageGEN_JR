@@ -35,18 +35,19 @@ COMPETITIONS = set(MARKS) | {'club.friendly'}
 # (MARK_CENTER = distanza dal bordo destro e dal fondo della carta)
 MARK_SIZE, MARK_MAX = 42, 48
 MARK_CENTER = (55, 57)
-# Un elemento per angolo, tutti attaccati allo stesso rettangolo interno (i margini del numero):
+# Un elemento per angolo, tutti alla stessa distanza CORNER (unità carta) dai due bordi vicini,
+# misurata sul disegno (cifre, lettere, simboli), così stanno sugli spigoli dello stesso rettangolo:
 #   alto sinistra il giorno, alto destra casa o aereo, basso sinistra il turno corto
 #   (14ª, 1/8, FINALE...) in Oranienbaum, basso destra la competizione.
 # Casa e aereo (inclinato verso l'alto a destra): icone Material (licenza Apache 2.0), alte
-# SIDE_H del numero, nell'angolo: stessa distanza (SIDE_EDGE) dal bordo di sopra e da quello destro.
+# SIDE_H del numero.
 SIDE_ICONS = {
     'home': ('2 3 20 17', 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z', ''),
     'away': ('2.1 4.13 17.06 17.06', 'M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19'
              'l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z', 'rotate(45 12 12)'),
 }
-SIDE_EDGE = 28
-SIDE_H = .62
+CORNER = 32
+SIDE_H = .44
 ROUND_FONT = 'Oranienbaum-Regular.ttf'      # in imagegen/calendario, con la licenza OFL accanto
 ROUND_SIZE, ROUND_TRACK, ROUND_MAX_W = 26, .06, 150
 ROUND_MAX_LEN = 8
@@ -336,17 +337,17 @@ def _card(masks, match, x, y, W, rot, z):
     s = 220 * u
     lx, ly = W / 2 - s / 2, H / 2 + 4 * u - s / 2
     inner += _ab(lx, ly, _shape(masks, logo, s, s, _gold(*page_xy(lx, ly))), PRESS)
-    # alto sinistra: numero del giorno; il suo disegno fa da margine per gli altri tre angoli
+    # alto sinistra: numero del giorno, con le cifre a CORNER dal bordo sinistro e da quello di sopra
     day, size = str(match['day']), 72 * u
-    inner += _ab(32 * u, 30 * u, _gold_text(day, size, *page_xy(32 * u, 30 * u + _text_box_top(size))))
     top, bottom = _glyphs(day, size)
-    left = _ink_x(day, size)[0]
-    side, foot = 32 * u + left, H - 30 * u - top
-    # alto destra: casa o aereo, lontano uguale dal bordo di sopra e da quello destro
+    dx, dy = CORNER * u - _ink_x(day, size)[0], CORNER * u - top
+    inner += _ab(dx, dy, _gold_text(day, size, *page_xy(dx, dy + _text_box_top(size))))
+    side, foot = CORNER * u, H - CORNER * u
+    # alto destra: casa o aereo
     uri, ratio = _side_icon(match['side'])
     h = (bottom - top) * SIDE_H
     w = h * ratio
-    sx, sy = W - SIDE_EDGE * u - w, SIDE_EDGE * u
+    sx, sy = W - CORNER * u - w, CORNER * u
     inner += _ab(sx, sy, _shape(masks, uri, w, h, _gold(*page_xy(sx, sy))), PRESS)
     # basso sinistra: turno, con il fondo delle lettere sul margine di sotto
     label = match.get('round') or ''
