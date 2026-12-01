@@ -28,6 +28,11 @@ MARKS = {'ita.1': 'serie-a-scudetto.png', 'ita.coppa_italia': 'coppa-italia-mark
          'uefa.europa': 'uel-mark.png', 'uefa.europa.conf': 'uecl-mark.png',
          'uefa.super_cup': 'usc-mark.png', 'fifa.cwc': 'cwc-mark.png'}
 COMPETITIONS = set(MARKS) | {'club.friendly'}
+# Simboli grandi uguali a occhio: ritagliati sul disegno, stessa area (lato medio MARK_SIZE,
+# in unità carta), nessun lato oltre MARK_MAX, tutti centrati nello stesso punto
+# (MARK_CENTER = distanza dal bordo destro e dal fondo della carta)
+MARK_SIZE, MARK_MAX = 42, 48
+MARK_CENTER = (55, 57)
 
 # Titolo
 TITLE_TOP = 62              # dall'alto alle lettere
@@ -202,7 +207,8 @@ class _Masks:
         return self.ids[key][0]
 
     def css(self):
-        return ''.join(f'.{c}{{-webkit-mask-image:url({data_uri(p)})}}' for c, p in self.ids.values())
+        return ''.join(f'.{c}{{-webkit-mask-image:url({p if str(p).startswith("data:") else data_uri(p)})}}'
+                       for c, p in self.ids.values())
 
 
 def _ab(x, y, inner, extra=''):
@@ -225,10 +231,25 @@ def _ring(x, y, w, h, pad, radius, op=1):
 
 
 @lru_cache(maxsize=16)
-def _ratio(file):
+def _mark(file):
+    """Simbolo della competizione ritagliato sul disegno (senza margini vuoti): (immagine, larghezza/altezza)."""
+    import base64
+
     from PIL import Image
-    w, h = Image.open(asset_dir() / 'canva' / 'classifica' / file).size
-    return w / h
+    im = Image.open(asset_dir() / 'canva' / 'classifica' / file).convert('RGBA')
+    box = im.getchannel('A').point(lambda a: 255 if a > 8 else 0).getbbox()
+    if box:
+        im = im.crop(box)
+    buf = io.BytesIO()
+    im.save(buf, 'PNG', optimize=True)
+    return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode(), im.width / im.height
+
+
+def mark_size(ratio):
+    """Larghezza e altezza del simbolo (unità carta): stessa area per tutti, nessun lato oltre MARK_MAX."""
+    w, h = MARK_SIZE * math.sqrt(ratio), MARK_SIZE / math.sqrt(ratio)
+    k = min(1.0, MARK_MAX / max(w, h))
+    return w * k, h * k
 
 
 def _card(masks, match, x, y, W, rot, z):
@@ -261,11 +282,10 @@ def _card(masks, match, x, y, W, rot, z):
     # competizione
     mark = MARKS.get(match.get('competition') or '')
     if mark:
-        h = 46 * u
-        w = h * min(1.0, _ratio(mark))
-        mx, my = W - 32 * u - w, H - 34 * u - h
-        inner += (f'<div style="position:absolute;right:{32 * u:.1f}px;bottom:{34 * u:.1f}px;{PRESS}">'
-                  + _shape(masks, asset_dir() / 'canva' / 'classifica' / mark, w, h, _gold(*page_xy(mx, my))) + '</div>')
+        uri, ratio = _mark(mark)
+        w, h = (v * u for v in mark_size(ratio))
+        mx, my = W - MARK_CENTER[0] * u - w / 2, H - MARK_CENTER[1] * u - h / 2
+        inner += _ab(mx, my, _shape(masks, uri, w, h, _gold(*page_xy(mx, my))), PRESS)
     face = (f'<div class="face" style="--r:{15 * u:.1f}px"><div class="grain"></div>{inner}<div class="bow"></div></div>')
     return (f'<div class="card" style="left:{x:.1f}px;top:{y:.1f}px;width:{W:.1f}px;height:{H:.1f}px;z-index:{z};'
             f'transform:rotate({rot}deg)">{face}</div>')

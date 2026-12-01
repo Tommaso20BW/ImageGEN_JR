@@ -41,5 +41,19 @@ class CarteTest(unittest.TestCase):
                 self.assertLessEqual(y + W * C.RATIO, C.CARDS_BOTTOM + .1)
 
 
+class SimboliTest(unittest.TestCase):
+    def test_stessa_area_per_tutti(self):
+        for ratio in (.77, .83, .87, .92, 1.04):   # Supercoppa, Coppa Italia, Serie A, UECL, CWC
+            w, h = C.mark_size(ratio)
+            self.assertAlmostEqual(w / h, ratio, places=6)
+            self.assertAlmostEqual(w * h, C.MARK_SIZE ** 2, places=6)
+
+    def test_troppo_alti_o_larghi_non_oltre_il_massimo(self):
+        for ratio in (.56, .59, 1.6):                    # Supercoppa Europea, UCL, uno largo
+            w, h = C.mark_size(ratio)
+            self.assertAlmostEqual(w / h, ratio, places=6)
+            self.assertAlmostEqual(max(w, h), C.MARK_MAX, places=6)
+
+
 if __name__ == '__main__':
     unittest.main()
