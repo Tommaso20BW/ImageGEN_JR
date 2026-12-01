@@ -59,6 +59,28 @@ def find(name, assets=None):
     return _default(name)
 
 
+def faces_in(text, assets=None):
+    """Tesserati con la faccia nel JR Pack nominati nel testo: [(nome, id, simbolo di riserva)].
+    Basta il cognome (Yildiz) o il nome completo; scelte a mano prima di quelle di base."""
+    padded = ' ' + ' '.join(''.join(c if c.isalnum() else ' ' for c in _plain(text)).split()) + ' '
+    try:
+        manual = manual_rows(assets)
+    except Exception:  # noqa: BLE001
+        manual = {}
+    found, seen = [], set()
+    rows = [(k, r.get('id'), r.get('emoji') or '') for k, r in manual.items() if r.get('id')]
+    rows += [(k, eid, fb) for k, (fb, eid) in DEFAULTS.items()]
+    for key, eid, fb in rows:
+        words = key.split()
+        names = {key} | ({words[-1]} if len(words) > 1 and len(words[-1]) >= 4 else set())
+        if any(f' {n} ' in padded for n in names):
+            surname = words[-1] if len(words) > 1 else key
+            if surname not in seen:
+                seen.add(surname)
+                found.append((key, str(eid), fb))
+    return found
+
+
 def detail(name, assets=None):
     """Emoji in uso per il giocatore (miniatura dal pack), se è scelta a mano, e il pack da cui sceglierla."""
     assets = Path(assets or team_emoji._assets())

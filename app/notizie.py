@@ -106,6 +106,7 @@ _QUOTES = re.compile(r'(“[^”]*”\.?|"[^"]*"\.?)')
 _FINE_FRASE = ('.', '!', '?', ':', '“', '"', '…', '|')
 # Parole usate come nome a metà frase nel testo che si sta convertendo (vedi _nomi_nel_testo).
 _NOMI_TESTO = contextvars.ContextVar('nomi_testo', default=frozenset())
+_FACCIA = contextvars.ContextVar('faccia_giocatore', default=None)   # (bandiera, id) della notizia su un giocatore
 
 
 # --- dati ------------------------------------------------------------------------------------------
@@ -365,8 +366,11 @@ def _premium(g):
 
 
 def _tg_line(line, first):
+    import caption
     lead, rest = dich._lead(line) if first else ('', line)
-    out = [''.join(_premium(g) for g in dich.graphemes(lead))]
+    face = _FACCIA.get() if first else None          # bandiera del giocatore della notizia -> la sua faccia
+    out = [''.join(caption.emoji(face[1], g) if face and g.replace('️', '') == face[0] else _premium(g)
+                   for g in dich.graphemes(lead))]
     for n, (seg, quoted) in enumerate(_segments(rest)):
         if quoted:
             out.append(f'<i>{html.escape(seg, quote=False)}</i>')
@@ -394,11 +398,27 @@ def _tg_source(source):
     return f'{icon} <i>{name}</i>'
 
 
+def _player_face(body):
+    """Notizia su un solo giocatore con la faccia nel JR Pack: (bandiera, id della faccia) se la sua
+    faccia ha come simbolo di riserva proprio quella bandiera (🇹🇷 -> faccia di Yildiz), altrimenti None."""
+    try:
+        import player_emoji
+        faces = player_emoji.faces_in(body)
+    except Exception:  # noqa: BLE001
+        return None
+    flag = faces[0][2].replace('️', '') if len(faces) == 1 else ''
+    return (flag, faces[0][1]) if flag and _is_flag(flag) else None
+
+
 def telegram_version(text, sign=True):
     """HTML di Telegram: emoji del pack, nomi in grassetto, fonte in corsivo, firma in fondo."""
     import caption
     body, source = parse(text)
-    out = _con_nomi(lambda b: '\n'.join(_tg_line(line, n == 0) for n, line in enumerate(b.split('\n'))), body)
+    token = _FACCIA.set(_player_face(body))
+    try:
+        out = _con_nomi(lambda b: '\n'.join(_tg_line(line, n == 0) for n, line in enumerate(b.split('\n'))), body)
+    finally:
+        _FACCIA.reset(token)
     if source:
         out += '\n\n' + _tg_source(source)
     return f'{out}\n\n{caption.SIGN} @Juventus_Reborn' if sign else out
