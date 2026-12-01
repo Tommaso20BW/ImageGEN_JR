@@ -137,7 +137,7 @@ function renderSetMenu() {
   box.innerHTML = '';
   const n = unmatchedEspn().length;
   [[null, [['Ultimi invii', () => { closeSettings(); openRequest(REQUESTS.find(r => r.id === 'sent')); }]]],
-   ['Testi', [['Messaggi', openMessages], ['Canale TV del Matchday', () => openXtra('tv')]]],
+   ['Testi', [['Messaggi', openMessages], ['Canale TV del Matchday', () => openXtra('tv')], ['Fonti delle News', openSources]]],
    ['Squadre', [['Loghi, nomi e hashtag', () => { haptic('select'); showSetView('teams'); }, n]]],
    ['Salvati', [['Frasi pronte', () => openXtra('phr')], ['Colori', () => openXtra('col')],
                 ['Nomi Instagram', () => openXtra('ign')]]]]
@@ -407,7 +407,7 @@ function spPush(page) {
   renderSetPage();
 }
 function spPop() {
-  if (setStack.pop() === 'emoji-pack') { renderSetPage(); return; }   // la scelta in corso resta
+  if (['emoji-pack', 'src-emoji'].includes(setStack.pop())) { renderSetPage(); return; }   // la scelta in corso resta
   setDraft = null;
   if (!setStack.length) { closeSetSheet(); renderSetList(); return; }
   renderSetPage();
@@ -432,6 +432,7 @@ function renderSetPage() {
   box.hidden = false;
   if (page.startsWith('emoji')) { emoRender(); return; }
   if (page.startsWith('msg')) { msgRender(page); return; }
+  if (page.startsWith('src')) { srcRender(page); return; }
   if (XTRA_PAGES.has(page)) { xtraRender(page); return; }
   const T = setTeam, D = setDraft;
   let html = '';
@@ -638,6 +639,7 @@ async function spOnSave() {
   if (page === 'emoji') { emoOnSave(); return; }
   if (page === 'msg-edit') { msgSave(); return; }
   if (page === 'tv-edit' || page === 'ign-edit') { xtraSave(); return; }
+  if (page === 'src-edit') { srcSave(); return; }
   if (page === 'logo') {
     if (T.isNew) {      // bozza: il logo si salva con "Crea squadra"
       if (D.preview) T.pending = {logo:D.logo, preview:D.preview, aspect:D.aspect, frame:{...D.frame}};
@@ -699,6 +701,7 @@ function initSettings() {
     else if (act === 'x-open') xtraOpen(Number(btn.dataset.i));
     else if (act === 'x-rm') xtraRemove(btn);
     else if (act === 'x-del') { if (!D.confirm) { D.confirm = true; renderSetPage(); } else xtraSave(true); }
+    else if (act.startsWith('src-')) srcAct(act, btn);
     else if (act === 'msg-ins') msgInsert(btn.dataset.f);
     else if (act === 'msg-base') { const S = msgSide(D); D[S.key] = S.base; renderSetPage(); }
     else if (act === 'msg-tab') { D.tab = btn.dataset.t; haptic('select'); renderSetPage(); }
@@ -1017,6 +1020,116 @@ async function xtraSave(remove = false) {
     setBusy = false;
     spPop();
     setToast(remove ? 'Tolto' : 'Salvato');
+  } catch (err) {
+    setBusy = false; renderSetPage();
+    $('setErr').textContent = err.message || 'Salvataggio non riuscito.';
+  }
+}
+
+
+/* ---------- Impostazioni › Fonti delle News ----------
+   Le fonti della riga 📲 delle News: nome completo (Di Marzio -> Gianluca Di Marzio), username X
+   (📲 @DiMarzio nel post X), simbolo 📲/📰 ed emoji del JR Pack (faccia o logo nel post Telegram).
+   Sono le stesse che escono come suggerimenti mentre si scrive la notizia (15-dichiarazioni.js). */
+let srcList = null;
+
+async function openSources() {
+  haptic('select');
+  setTeam = null; setDraft = null; setStack = ['src'];
+  renderSetPage();
+  try { srcList = (await setPost({action:'news_sources'})).sources || []; }
+  catch (err) { setToast(err.message || 'Non caricato.', true); }
+  if (setStack[setStack.length - 1] === 'src') renderSetPage();
+}
+
+const srcFace = (thumb, kind, size) => thumb
+  ? `<span class="emo-th nsrc-face" style="width:${size}px;height:${size}px;background-image:url('${thumb}')"></span>`
+  : `<span class="nsrc-face nsrc-k" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .6)}px">${kind || '📲'}</span>`;
+const srcOk = D => D.name.trim().length >= 2 && /^@?\w{1,15}$/.test(D.x.trim());
+
+function srcChanged(D) {
+  const R = D.row || {};
+  return D.name.trim() !== (R.name || '') || D.x.replace(/^@/, '').trim() !== (R.x || '').replace(/^@/, '')
+    || D.kind !== (R.kind || '📲') || D.index !== (R.index ?? null);
+}
+
+function srcRender(page) {
+  const box = $('setPage'), D = setDraft;
+  if (page === 'src') {
+    box.innerHTML = spNav('Fonti delle News') + `<div class="sp-body">
+      <p class="sp-note">Nella notizia scrivi 📲 e le prime lettere: la fonte esce sotto il testo. Basta anche il cognome, il nome completo lo mette lui.</p>
+      <div class="sp-list"><button type="button" class="sp-item sp-act" data-sp="src-new">Aggiungi fonte</button></div>
+      ${!srcList ? xtraEmpty('Carico…') : `<div class="sp-list">${srcList.map((r, i) => `<button type="button" class="sp-item nsrc-row" data-sp="src-open" data-i="${i}">
+        ${srcFace(r.thumb, r.kind, 30)}<span class="sp-two">${setEsc(r.name)}<small>${setEsc(r.kind + ' ' + r.x)}</small></span><span class="sp-chev">›</span></button>`).join('')}</div>`}</div>`;
+    return;
+  }
+  if (page === 'src-emoji') {
+    box.innerHTML = spNav('Emoji del JR Pack') + `<div class="sp-body"><div id="srcGrid" class="emo-grid">${xtraEmpty('Carico…')}</div>
+      ${D.index != null ? '<button type="button" class="sp-danger" data-sp="src-noemo">Nessuna emoji</button>' : ''}</div>`;
+    emoSheet('AroundJuventus').then(sheet => {
+      D.sheet = sheet;
+      const grid = $('srcGrid');
+      if (!grid) return;
+      grid.innerHTML = sheet.items.map((e, n) =>
+        `<button type="button" class="emo-cell${e.index === D.index ? ' on' : ''}" data-sp="src-cell" data-n="${n}" aria-label="Emoji ${e.index}">
+          <span class="emo-th" style="width:38px;height:38px;${emoCellStyle(sheet, n)}"></span></button>`).join('');
+    }).catch(err => { if ($('srcGrid')) $('srcGrid').innerHTML = xtraEmpty(setEsc(err.message || 'Pack non disponibile.')); });
+    return;
+  }
+  const R = D.row, isNew = !R;
+  const face = D.style ? `<span class="emo-th nsrc-face" style="width:30px;height:30px;${D.style}"></span>` : srcFace(D.thumb, D.kind, 30);
+  box.innerHTML = spNav(isNew ? 'Nuova fonte' : R.name, {save:true, cancel:true, saveOff:!srcOk(D) || (!isNew && !srcChanged(D))}) + `<div class="sp-body">
+    <div class="sp-lbl">Nome completo</div>
+    <div class="sp-list"><input id="srcName" class="sp-field" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Gianluca Di Marzio" value="${setEsc(D.name)}"></div>
+    <div class="sp-lbl">Username X</div>
+    <div class="sp-list"><input id="srcX" class="sp-field" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@DiMarzio" value="${setEsc(D.x)}"></div>
+    <div class="sp-lbl">Tipo</div>
+    <div class="ig-labels">${[['📲', '📲 Giornalista'], ['📰', '📰 Giornale']].map(([k, l]) =>
+      `<button type="button" class="ig-seg${D.kind === k ? ' selected' : ''}" data-sp="src-kind" data-k="${k}">${l}</button>`).join('')}</div>
+    <div class="sp-list"><button type="button" class="sp-item" data-sp="src-emo"><span>Emoji</span><span class="sp-v">${D.index != null ? face : 'Nessuna'}</span><span class="sp-chev">›</span></button></div>
+    <p class="sp-note">Su Telegram: emoji e nome in corsivo. Su X: 📲 e l'username.</p>
+    ${R && R.custom ? `<button type="button" class="sp-danger" data-sp="src-del">${D.confirm ? 'Tocca di nuovo per confermare' : R.base ? 'Torna come prima' : 'Elimina questa fonte'}</button>` : ''}
+    <div id="setErr" class="sp-err"></div></div>`;
+  ['srcName', 'srcX'].forEach(id => $(id).addEventListener('input', () => {
+    D[id === 'srcName' ? 'name' : 'x'] = $(id).value;
+    const save = box.querySelector('[data-sp="save"]');
+    if (save && !setBusy) save.disabled = !srcOk(D) || (!isNew && !srcChanged(D));
+  }));
+}
+
+function srcAct(act, btn) {
+  const D = setDraft;
+  if (act === 'src-new' || act === 'src-open') {
+    const R = act === 'src-open' ? srcList[Number(btn.dataset.i)] : null;
+    haptic('select');
+    setDraft = R ? {row:R, name:R.name, x:R.x, kind:R.kind, index:R.index ?? null, thumb:R.thumb}
+      : {row:null, name:'', x:'', kind:'📲', index:null, thumb:''};
+    setStack.push('src-edit');
+  } else if (act === 'src-kind') { D.kind = btn.dataset.k; haptic('select'); }
+  else if (act === 'src-emo') { haptic('select'); setStack.push('src-emoji'); }
+  else if (act === 'src-cell' || act === 'src-noemo') {
+    const e = act === 'src-cell' && D.sheet ? D.sheet.items[Number(btn.dataset.n)] : null;
+    D.index = e ? e.index : null;
+    D.style = e ? emoCellStyle(D.sheet, Number(btn.dataset.n)) : '';
+    D.thumb = '';
+    haptic('select'); setStack.pop();
+  } else if (act === 'src-del') {
+    if (!D.confirm) D.confirm = true; else { srcSave(true); return; }
+  }
+  renderSetPage();
+}
+
+async function srcSave(remove = false) {
+  const D = setDraft;
+  setBusy = true; renderSetPage();
+  try {
+    const source = remove ? {name:D.row.name, delete:true}
+      : {name:D.name.trim(), x:D.x.trim(), kind:D.kind, index:D.index, old_name:D.row ? D.row.name : ''};
+    srcList = (await setPost({action:'news_source_save', source})).sources || srcList;
+    if (typeof dichSrc !== 'undefined') dichSrc.list = srcList;
+    setBusy = false;
+    spPop();
+    setToast(remove ? 'Tolta' : 'Salvata');
   } catch (err) {
     setBusy = false; renderSetPage();
     $('setErr').textContent = err.message || 'Salvataggio non riuscito.';

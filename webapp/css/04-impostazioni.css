@@ -344,3 +344,7 @@ body.live .brand-btn{pointer-events:none}
 .rot-ticks i.major{height:15px;opacity:.9}
 .rot-ticks i.zero{height:18px;width:2px;margin-left:-1px;opacity:1}
 .rot-needle{position:absolute;left:50%;bottom:4px;width:2px;height:26px;margin-left:-1px;border-radius:1px;background:#f5c84c}
+/* Impostazioni › Fonti delle News */
+.nsrc-row{gap:12px}
+.nsrc-face{border-radius:50%;flex:none;display:inline-grid;place-items:center;background-size:cover;vertical-align:middle}
+.nsrc-k{background:var(--surface2)}

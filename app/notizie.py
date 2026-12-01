@@ -62,6 +62,8 @@ SOURCES = {
     'Calciomercato.com': ('', '📰', '@cmdotcom'),
     'CM.COM': ('', '📰', '@cmdotcom'),
 }
+SOURCE_KINDS = ('📲', '📰')
+_X_HANDLE = re.compile(r'^@?([A-Za-z0-9_]{1,15})$')
 _SOURCE_EMOJI = {'📲': GENERIC_SOURCE, '📰': ('5433982607035474385', '📰'), '🖥': ('5974578526991425004', '🖥')}
 
 # Parole maiuscole a inizio frase che non sono nomi (il nome dopo resta in grassetto).
@@ -172,14 +174,41 @@ def _known():
     return set(dich._people()) | set(_teams()) | {dich._key(c) for c in COMPETITIONS}
 
 
+def _custom_sources():
+    """Fonti aggiunte o cambiate in Impostazioni › Fonti delle News ({nome: {x, kind, id, ...}})."""
+    try:
+        import sent_store
+        return sent_store.load_sources()
+    except Exception:  # noqa: BLE001 - senza repo degli asset (es. Notizie_JR) restano quelle di base
+        return {}
+
+
+def sources():
+    """Fonti di base + quelle salvate dalla mini app: {nome: (id emoji, simbolo, @profilo X)}."""
+    out = dict(SOURCES)
+    for name, row in _custom_sources().items():
+        if isinstance(row, dict) and row.get('x'):
+            out[name] = (str(row.get('id') or ''), row.get('kind') if row.get('kind') in SOURCE_KINDS else '📲',
+                         row['x'])
+    return out
+
+
 def _source_key(name):
-    """Nome della fonte com'è in SOURCES: basta anche il solo cognome (Ornstein -> David Ornstein)."""
-    table = {}
-    for k in SOURCES:
-        last = dich._key(k.split()[-1])
-        table[last] = None if last in table and table[last] != k else k
-    table.update({dich._key(k): k for k in SOURCES})
+    """Nome della fonte com'è nell'elenco: basta anche la fine del nome (Ornstein -> David Ornstein,
+    Di Marzio -> Gianluca Di Marzio). Se la fine è di due fonti diverse non vale."""
+    table, names = {}, sources()
+    for k in names:
+        words = k.split()
+        for i in range(1, len(words)):
+            end = dich._key(' '.join(words[i:]))
+            table[end] = None if end in table and table[end] != k else k
+    table.update({dich._key(k): k for k in names})
     return table.get(dich._key(name))
+
+
+def full_source_name(name):
+    """Nome completo della fonte (Di Marzio -> Gianluca Di Marzio); se non è nell'elenco resta com'è."""
+    return _source_key(name) or ' '.join(str(name or '').split())
 
 
 # --- lettura ---------------------------------------------------------------------------------------
@@ -218,7 +247,7 @@ def parse(text):
 @lru_cache(maxsize=1)
 def _whole_sources():
     """Fonti con parole minuscole (Gazzetta dello Sport, Calcio e Finanza, ilBianconero): nel testo un nome solo."""
-    names = sorted((k for k in SOURCES if any(w[:1].islower() for w in k.split())), key=len, reverse=True)
+    names = sorted((k for k in sources() if any(w[:1].islower() for w in k.split())), key=len, reverse=True)
     return re.compile(r'(?<![\w@#])(?:' + '|'.join(map(re.escape, names)) + r')(?!\w)')
 
 
@@ -320,11 +349,12 @@ def _tg_line(line, first):
 
 def _tg_source(source):
     import caption
-    eid, fallback, _ = SOURCES.get(_source_key(source['parts'][0][0]), ('', '', ''))
+    eid, fallback, _ = sources().get(_source_key(source['parts'][0][0]), ('', '', ''))
     if not eid:
         eid, fallback = _SOURCE_EMOJI.get(source['emoji'] or fallback or '📲', GENERIC_SOURCE)
     icon = caption.emoji(eid, fallback)
-    name = html.escape(' '.join(f'{p} {sep}' if sep else p for p, sep in source['parts']), quote=False)
+    parts = [(full_source_name(p) if i == 0 else p, sep) for i, (p, sep) in enumerate(source['parts'])]
+    name = html.escape(' '.join(f'{p} {sep}' if sep else p for p, sep in parts), quote=False)
     if source['flag']:
         return f'<i>{icon} {name} {_premium(source["flag"])}</i>'
     return f'{icon} <i>{name}</i>'
@@ -351,7 +381,7 @@ def _x_name(name):
     import caption
     key = _source_key(name)
     if key:
-        return SOURCES[key][2]
+        return sources()[key][2]
     words, key = name.split(), dich._key(name)
     if key in X_ALIASES:
         return X_ALIASES[key]
@@ -396,7 +426,7 @@ def _x_source(source):
     bits = []
     for part, sep in source['parts']:
         key = _source_key(part)
-        bits.append((SOURCES[key][2] if key else part) + (f' {sep}' if sep else ''))
+        bits.append((sources()[key][2] if key else part) + (f' {sep}' if sep else ''))
     line = '📲 ' + ' '.join(bits)
     return f'{line} {source["flag"]}' if source['flag'] else line
 
@@ -417,3 +447,72 @@ def render(text):
             'tg_len': dich.x_length(caption.plain(telegram_version(text, sign=False))),
             'x_len': dich.x_length(x), 'limit': dich.SHORT_LIMIT,
             'over': dich.x_length(x) > dich.SHORT_LIMIT}
+
+
+# --- Impostazioni › Fonti delle News ---------------------------------------------------------------
+def sources_list(assets=None):
+    """Tutte le fonti per la mini app: suggerimenti mentre si scrive e pagina delle Impostazioni."""
+    custom = _custom_sources()
+    thumbs = _pack_thumbs(assets)
+    out = []
+    for name, (eid, kind, x) in sorted(sources().items(), key=lambda kv: dich._key(kv[0])):
+        row = custom.get(name) if isinstance(custom.get(name), dict) else {}
+        out.append({'name': name, 'x': x, 'kind': kind, 'id': eid, 'thumb': thumbs.get(eid, ''),
+                    'index': thumbs.get(('i', eid)), 'custom': bool(row), 'base': name in SOURCES})
+    return out
+
+
+def _pack_thumbs(assets=None):
+    """{id emoji: miniatura} del JR Pack, dove stanno le facce dei giornalisti e i loghi dei giornali."""
+    try:
+        import player_emoji
+        import team_emoji
+        assets = Path(assets or team_emoji._assets())
+        info = team_emoji.packs_info(assets)
+        out = {}
+        for e in (info.get(player_emoji.PACK) or {}).get('items', []):
+            out[e.get('id')] = team_emoji._thumb(assets, info, player_emoji.PACK, e.get('index'))
+            out[('i', e.get('id'))] = e.get('index')
+        return out
+    except Exception:  # noqa: BLE001 - senza pack niente miniature
+        return {}
+
+
+def save_source(request, assets=None):
+    """{name, x, kind, index (emoji del JR Pack, facoltativa), old_name} = aggiunge o cambia una fonte;
+    {name, delete: true} = toglie quella aggiunta (o le modifiche a una di base)."""
+    import sent_store
+    name = ' '.join(str(request.get('name') or '').split())[:60]
+    old = ' '.join(str(request.get('old_name') or '').split())
+    rows = dict(_custom_sources())
+    if request.get('delete'):
+        if name not in rows:
+            raise ValueError('Fonte non trovata.')
+        rows.pop(name)
+    else:
+        if len(name) < 2:
+            raise ValueError('Scrivi il nome della fonte.')
+        m = _X_HANDLE.match(str(request.get('x') or '').strip())
+        if not m:
+            raise ValueError('Username X non valido: solo lettere, numeri e _, massimo 15.')
+        kind = request.get('kind') if request.get('kind') in SOURCE_KINDS else '📲'
+        row = {'x': '@' + m.group(1), 'kind': kind}
+        if request.get('index') is not None:
+            import player_emoji
+            import team_emoji
+            assets = Path(assets or team_emoji._assets())
+            item = next((e for e in (team_emoji.packs_info(assets).get(player_emoji.PACK) or {}).get('items', [])
+                         if e.get('index') == request.get('index')), None)
+            if not item:
+                raise ValueError('Emoji non trovata nel JR Pack.')
+            row.update({'id': item['id'], 'emoji': item.get('emoji') or ''})
+        elif name in SOURCES and SOURCES[name][0]:
+            row['id'] = SOURCES[name][0]
+        other = next((k for k in sources() if dich._key(k) == dich._key(name) and k not in (name, old)), None)
+        if other:
+            raise ValueError(f'C’è già la fonte {other}.')
+        if old and old != name:
+            rows.pop(old, None)
+        rows[name] = row
+    sent_store.save_sources(rows)
+    return sources_list(assets)

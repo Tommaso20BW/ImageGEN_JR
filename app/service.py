@@ -1161,6 +1161,14 @@ class Service:
             return self.captions(envelope)
         if action in ('tv_list', 'tv_save'):             # Impostazioni › Matchday: canale TV
             return self.tv_channels(envelope)
+        if action in ('news_sources', 'news_source_save'):   # News: suggerimenti fonte e Impostazioni › Fonti
+            import notizie
+            if action == 'news_sources':
+                return {'sources': notizie.sources_list(asset_dir())}
+            with self.history_lock:
+                rows = notizie.save_source(envelope.get('source') or {}, asset_dir())
+            log.info('SALVATAGGIO', f"Fonte delle News: {(envelope.get('source') or {}).get('name')}")
+            return {'sources': rows}
         if action in ('ig_names_list', 'ig_name_save'):  # Impostazioni › Nomi Instagram (Citazione IG)
             return self.ig_names(envelope)
         if action == 'names_list':       # Impostazioni › Nomi: nome ESPN -> nome italiano e hashtag

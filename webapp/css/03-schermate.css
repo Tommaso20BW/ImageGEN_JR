@@ -167,6 +167,13 @@ button.parsed-row{width:100%;text-align:left;color:inherit;font:inherit;font-wei
 .dt-area{display:block;width:100%;min-height:230px;border:0;outline:0;resize:none;background:transparent;color:var(--text);font:inherit;font-size:17px;line-height:1.45;padding:10px 14px}
 .dt-area::placeholder{color:var(--muted);opacity:.7}
 .dt-foot{display:flex;justify-content:flex-end;padding:0 14px 10px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+/* News: fonti suggerite mentre si scrive la riga 📲 */
+.dt-sug{display:flex;gap:8px;overflow-x:auto;padding:2px 14px 10px;scrollbar-width:none}
+.dt-sug[hidden]{display:none}
+.dt-sug::-webkit-scrollbar{display:none}
+.dt-src{flex:none;display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface2);color:var(--text);border-radius:999px;padding:4px 12px 4px 4px;font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+.dt-src:active{transform:scale(.97)}
+.dt-src img,.dt-src-k{width:26px;height:26px;border-radius:50%;flex:none;object-fit:cover;display:grid;place-items:center;font-size:15px}
 .dt-tips{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .dt-tip{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
 .dt-ti{width:28px;height:28px;border-radius:8px;background:var(--surface2);color:var(--text);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}

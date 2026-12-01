@@ -26,7 +26,7 @@ class NotizieTest(unittest.TestCase):
         self.assertTrue(p['x'].startswith('⚠️🇬🇧 #BrunoFernandes resta al'))
         self.assertTrue(p['x'].endswith('📲 @David_Ornstein'))
         self.assertNotIn('#Ornstein', p['x'])
-        self.assertIn('<i>Ornstein</i>', p['tg'])
+        self.assertIn('<i>David Ornstein</i>', p['tg'])                # cognome -> nome completo
 
     def test_moretto_youtube_photo_and_flag_after_tone_on_x(self):
         p = n.render('👀🇮🇹 Scamacca piace alla Juventus.\n\n📲 Matteo Moretto - YouTube')
@@ -54,6 +54,35 @@ class NotizieTest(unittest.TestCase):
         p = d.convert(TEXT, 'news')['post']
         self.assertEqual(p['raw']['mode'], 'news')
         self.assertEqual((p['limit'], p['over']), (280, False))
+
+
+class FontiTest(unittest.TestCase):
+    """Impostazioni › Fonti delle News: fonti aggiunte dalla mini app e nome completo dal cognome."""
+    def setUp(self):
+        self.rows = {}
+        store = mock.patch('sent_store.load_sources', side_effect=lambda: dict(self.rows))
+        save = mock.patch('sent_store.save_sources', side_effect=lambda r: self.rows.update(r) or [
+            self.rows.pop(k) for k in list(self.rows) if k not in r])
+        store.start(); save.start()
+        self.addCleanup(mock.patch.stopall)
+
+    def test_cognome_diventa_nome_completo(self):
+        self.assertIn('<i>Gianluca Di Marzio</i>', n.render('🆙 Kalulu recuperato.\n\n📲 Di Marzio')['tg'])
+
+    def test_fonte_aggiunta(self):
+        n.save_source({'name': 'Mario Verdi', 'x': 'mverdi', 'kind': '📰'})
+        self.assertEqual(self.rows['Mario Verdi'], {'x': '@mverdi', 'kind': '📰'})
+        p = n.render('🆙 Kalulu recuperato.\n\n📲 Verdi')
+        self.assertIn('<i>Mario Verdi</i>', p['tg'])
+        self.assertTrue(p['x'].endswith('📲 @mverdi'), p['x'])
+        n.save_source({'name': 'Mario Verdi', 'delete': True})
+        self.assertNotIn('Mario Verdi', self.rows)
+
+    def test_username_non_valido_e_doppione(self):
+        with self.assertRaises(ValueError):
+            n.save_source({'name': 'Mario Verdi', 'x': 'non va bene'})
+        with self.assertRaises(ValueError):
+            n.save_source({'name': 'fabrizio romano', 'x': 'fr'})
 
 
 class SendNewsTest(unittest.TestCase):

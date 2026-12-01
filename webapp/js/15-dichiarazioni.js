@@ -177,3 +177,85 @@ async function dichSend() {
 }
 
 $('dichText').addEventListener('input', dichCount);
+
+/* ---------- News: suggerimenti della fonte ----------
+   Nella riga che comincia con 📲 / 📰 / 🖥, appena si scrive (S, Ro, Di M…) sotto il testo escono le fonti
+   che iniziano così, con la faccia del JR Pack: un tocco scrive la riga col nome completo. Elenco dal
+   servizio (notizie.sources_list), lo stesso di Impostazioni › Fonti delle News. */
+const dichSrc = {list:null, loading:null};
+const DICH_SRC_LINE = /^(\s*)(📲|📰|🖥)️?\s*(.*)$/u;
+
+function dichSourcesLoad(force) {
+  if (force) dichSrc.list = null;
+  if (dichSrc.list || dichSrc.loading) return dichSrc.loading || Promise.resolve(dichSrc.list);
+  dichSrc.loading = setPost({action:'news_sources'})
+    .then(b => { dichSrc.list = b.sources || []; return dichSrc.list; })
+    .catch(() => { dichSrc.list = null; return []; })
+    .finally(() => { dichSrc.loading = null; });
+  return dichSrc.loading;
+}
+
+// Riga dove sta il cursore: {start, end, emoji, query} se è una riga di fonte.
+function dichSrcLine() {
+  const area = $('dichText'), v = area.value, pos = area.selectionStart ?? v.length;
+  const start = v.lastIndexOf('\n', pos - 1) + 1, endAt = v.indexOf('\n', pos);
+  const end = endAt < 0 ? v.length : endAt;
+  const m = v.slice(start, end).match(DICH_SRC_LINE);
+  return m ? {start, end, emoji:m[2], query:m[3].trim()} : null;
+}
+
+function dichSrcMatches(query) {
+  const q = norm(query).replace(/\s+/g, ' ');
+  if (!q || !dichSrc.list) return [];
+  const words = s => norm(s).split(/[\s\-–—]+/).filter(Boolean);
+  const hit = s => {
+    const name = norm(s.name), ws = words(s.name);
+    if (name.startsWith(q)) return 0;
+    if (ws.some((w, i) => ws.slice(i).join(' ').startsWith(q))) return 1;
+    return norm(s.x).replace('@', '').startsWith(q.replace('@', '').replace(/\s/g, '')) ? 2 : -1;
+  };
+  return dichSrc.list.map(s => [hit(s), s]).filter(([h]) => h >= 0)
+    .sort((a, b) => a[0] - b[0]).slice(0, 8).map(([, s]) => s);
+}
+
+function dichSrcRender() {
+  const box = $('dichSrcSug');
+  if (!box) return;
+  const line = dichNews() ? dichSrcLine() : null;
+  const found = line ? dichSrcMatches(line.query) : [];
+  // Già scritta per intero: niente da suggerire.
+  const done = found.length === 1 && norm(found[0].name) === norm(line.query);
+  box.hidden = !found.length || done;
+  if (box.hidden) { box.innerHTML = ''; return; }
+  box.innerHTML = '';
+  found.forEach(s => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'dt-src';
+    b.innerHTML = s.thumb ? `<img alt="" src="${s.thumb}">` : `<span class="dt-src-k"></span>`;
+    if (!s.thumb) b.firstChild.textContent = s.kind;
+    const t = document.createElement('span'); t.textContent = s.name; b.appendChild(t);
+    b.addEventListener('pointerdown', e => e.preventDefault());       // la tastiera resta aperta
+    b.addEventListener('click', () => dichSrcPick(s));
+    box.appendChild(b);
+  });
+}
+
+function dichSrcPick(s) {
+  const line = dichSrcLine(), area = $('dichText');
+  if (!line) return;
+  const lead = area.value.slice(line.start, line.end).match(/^\s*/)[0];
+  const text = `${lead}${s.kind} ${s.name}`;
+  area.value = area.value.slice(0, line.start) + text + area.value.slice(line.end);
+  const at = line.start + text.length;
+  area.setSelectionRange(at, at);
+  area.focus();
+  dichCount();
+  dichSrcRender();
+}
+
+['input', 'click', 'keyup', 'focus'].forEach(ev => $('dichText').addEventListener(ev, () => {
+  if (!dichNews()) { if ($('dichSrcSug')) $('dichSrcSug').hidden = true; return; }
+  if (dichSrc.list) dichSrcRender();
+  else dichSourcesLoad().then(dichSrcRender);
+}));
+$('dichText').addEventListener('blur', () => setTimeout(() => { if ($('dichSrcSug')) $('dichSrcSug').hidden = true; }, 150));
