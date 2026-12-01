@@ -53,7 +53,7 @@ ROUND_SIZE, ROUND_TRACK, ROUND_MAX_W = 26, .06, 150
 ROUND_MAX_LEN = 8
 
 # Titolo
-TITLE_TOP = 62              # dall'alto alle lettere
+TITLE_TOP = 80              # dall'alto alle lettere (minimo: con poche carte scende a metà del vuoto)
 TITLE_MAX_W, TITLE_MAX_SIZE = 880, 330
 TITLE_GAP = 46              # dal fondo delle lettere alle carte
 # Carte (proporzioni delle carte da gioco) e zona dove stanno
@@ -389,11 +389,13 @@ def build_html(*, month, matches, **_):
     size = min(TITLE_MAX_SIZE, TITLE_MAX_W / _text_w(word, 1))
     g0, g1 = _glyphs(word, size)
     tx = (DESIGN_W - _text_w(word, size)) / 2
-    head = (f'<div style="position:absolute;left:0;right:0;top:{TITLE_TOP - g0:.1f}px;display:flex;'
-            f'justify-content:center;align-items:center">'
-            + _gold_text(word, size, tx, TITLE_TOP - g0) + '</div>')
-
     W, spots = layout(len(matches), (TITLE_TOP + (g1 - g0) + TITLE_GAP, CARDS_BOTTOM, CARDS_LEFT, CARDS_RIGHT))
+    # Mese a metà tra il bordo in alto e le carte: stesso spazio sopra e sotto le lettere.
+    cards_top = min((y for _x, y in spots), default=CARDS_BOTTOM)
+    top = max(TITLE_TOP, (cards_top - (g1 - g0)) / 2)
+    head = (f'<div style="position:absolute;left:0;right:0;top:{top - g0:.1f}px;display:flex;'
+            f'justify-content:center;align-items:center">'
+            + _gold_text(word, size, tx, top - g0) + '</div>')
     cards = ''.join(_card(masks, m, x, y, W, ROT[i % len(ROT)], i + 1) for i, (m, (x, y)) in enumerate(zip(matches, spots)))
     jr = _jr()
     d = _dir()
