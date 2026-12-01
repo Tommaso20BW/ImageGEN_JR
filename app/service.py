@@ -1180,6 +1180,24 @@ class Service:
             if action == 'player_emoji':
                 return player_emoji.detail(str(envelope.get('name') or ''), asset_dir())
             return player_emoji.save(envelope.get('emoji') or {}, asset_dir())
+        if action in ('channel_emoji', 'channel_emoji_save', 'emoji_pack_refresh'):   # Impostazioni › Emoji del canale
+            import channel_emoji
+            import emoji_preview
+            import team_emoji
+            if action == 'emoji_pack_refresh':
+                out = team_emoji.refresh_own_pack(self.telegram, asset_dir())
+                log.info('SALVATAGGIO', f"JR Pack: {out['count']} emoji (prima {out['before']})")
+                return out
+            if action == 'channel_emoji_save':
+                out = channel_emoji.save(envelope.get('emoji') or {}, asset_dir())
+                log.info('SALVATAGGIO', f"Emoji del canale: {(envelope.get('emoji') or {}).get('id')}")
+            rows = channel_emoji.rows(asset_dir())
+            try:
+                thumbs = emoji_preview.thumbs(''.join(f'<tg-emoji emoji-id="{r["current"]}">' for r in rows), self.telegram)
+            except Exception:  # noqa: BLE001 - senza miniature resta il simbolo
+                thumbs = {}
+            rows = [{**r, 'thumb': thumbs.get(r['current'], '')} for r in rows]
+            return {'emoji': rows, **(out if action == 'channel_emoji_save' else {})}
         if action in ('emoji_team', 'emoji_pack', 'emoji_save'):   # Impostazioni › squadra › Emoji
             import team_emoji
             if action == 'emoji_team':
@@ -1566,9 +1584,12 @@ class Service:
 
     def _emoji_thumbs(self, html):
         """Miniature delle emoji personalizzate del testo Telegram, per l'anteprima (emoji_preview.py)."""
+        import channel_emoji
         import emoji_preview
         try:
-            return emoji_preview.thumbs(html, self.telegram)
+            moved = channel_emoji.mapping()          # emoji cambiate in Impostazioni: si vede quella nuova
+            found = emoji_preview.thumbs(channel_emoji.apply(html), self.telegram)
+            return {i: found[moved.get(i, i)] for i in emoji_preview.ids_in(html) if moved.get(i, i) in found}
         except Exception:
             return {}
 

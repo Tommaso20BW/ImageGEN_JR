@@ -112,6 +112,81 @@ def _thumb(assets, info, pack, index):
     return 'data:image/webp;base64,' + base64.b64encode(out.getvalue()).decode('ascii')
 
 
+CELL, COLS = 64, 12
+OWN_PACK = 'AroundJuventus'      # JR Pack
+
+
+def build_sprite(images, cell=CELL, cols=COLS):
+    """Miniature (bytes, nell'ordine del pack) -> griglia WebP, cell px a cella, cols per riga."""
+    from PIL import Image
+    rows = max(1, (len(images) + cols - 1) // cols)
+    sheet = Image.new('RGBA', (cols * cell, rows * cell))
+    for n, raw in enumerate(images):
+        if not raw:
+            continue
+        try:
+            im = Image.open(io.BytesIO(raw)).convert('RGBA')
+        except Exception:  # noqa: BLE001 - miniatura animata o rotta: cella vuota
+            continue
+        im.thumbnail((cell, cell), Image.LANCZOS)
+        x, y = (n % cols) * cell, (n // cols) * cell
+        sheet.paste(im, (x + (cell - im.width) // 2, y + (cell - im.height) // 2), im)
+    out = io.BytesIO()
+    sheet.save(out, 'WEBP', quality=82, method=6)
+    return out.getvalue()
+
+
+def refresh_pack(assets, sticker_set, download, pack=OWN_PACK, name='JR Pack'):
+    """Pack riletto da Telegram (risposta di getStickerSet): se ha emoji nuove o tolte rifà la sua griglia
+    e la sua voce in packs.json (gli altri pack e le squadre restano com'erano).
+    Ritorna {changed, count, before, files: {percorso nel repo degli asset: bytes}}."""
+    base = Path(assets) / 'team_emoji'
+    index = _read(base / 'packs.json', {})
+    items, thumbs = [], {}
+    for n, st in enumerate(sticker_set.get('stickers') or []):
+        i = st.get('custom_emoji_id')
+        if i:
+            items.append({'id': i, 'emoji': st.get('emoji') or '', 'index': n})
+            thumbs[i] = (st.get('thumbnail') or {}).get('file_id') or st['file_id']
+    old = (index.get(pack) or {}).get('items', [])
+    out = {'changed': False, 'count': len(items), 'before': len(old), 'files': {}}
+    if not items:
+        raise ValueError('Pack vuoto o non letto.')
+    if [(e['id'], e.get('index')) for e in old] == [(e['id'], e['index']) for e in items]             and (base / f'packs/{pack}.webp').is_file():
+        return out
+
+    def raw(i):
+        try:
+            return download(thumbs[i])
+        except Exception:  # noqa: BLE001 - miniatura non scaricata: cella vuota
+            return None
+
+    sprite = build_sprite([raw(e['id']) for e in items])
+    index[pack] = {'name': (index.get(pack) or {}).get('name') or name, 'cell': CELL, 'cols': COLS,
+                   'file': f'packs/{pack}.webp', 'items': items}
+    text = (json.dumps(index, ensure_ascii=False, indent=1) + '\n').encode('utf-8')
+    (base / 'packs').mkdir(parents=True, exist_ok=True)
+    (base / f'packs/{pack}.webp').write_bytes(sprite)
+    (base / 'packs.json').write_bytes(text)
+    out.update(changed=True, files={f'team_emoji/packs/{pack}.webp': sprite, PACKS: text})
+    return out
+
+
+def refresh_own_pack(telegram, assets=None, env=None):
+    """Impostazioni › Aggiorna JR Pack: rilegge il pack subito e lo salva anche nel repo degli asset."""
+    import team_settings
+    env = os.environ if env is None else env
+    assets = Path(assets or _assets())
+    with _lock:
+        info = telegram.call('getStickerSet', {'name': OWN_PACK})
+        result = refresh_pack(assets, info or {}, telegram.download)
+        ok, why = True, ''
+        if result['changed']:
+            ok, why = team_settings._commit(result.pop('files'), 'Emoji: JR Pack aggiornato (mini app ImageGen)', env)
+        result.pop('files', None)
+    return {**result, 'remote': ok, 'warning': '' if ok else why}
+
+
 def resolve_key(team, auto, manual):
     """Chiave della squadra in auto.json / emoji.json (slug FCLogo o new:...), anche partendo dal nome."""
     key = key_of(team)

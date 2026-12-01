@@ -141,3 +141,106 @@ function initEmoji() {
   });
 }
 document.addEventListener('DOMContentLoaded', () => { if ($('setPage')) initEmoji(); });
+
+/* ---------- Impostazioni › Emoji del canale ----------
+   Tutte le emoji personalizzate dei testi Telegram, una riga per emoji con dove si usa. Se ne cambi una
+   (dal JR Pack) vale ovunque: grafiche, News, fonti, dichiarazioni. In alto "Aggiorna JR Pack" rilegge
+   il pack da Telegram subito (di solito lo fa da solo ogni mattina). */
+let cheList = null, cheQ = '', chePick = null, cheBusy = false;
+
+async function openChannelEmoji() {
+  haptic('select');
+  setTeam = null; setDraft = null; setStack = ['che']; cheQ = '';
+  renderSetPage();
+  try { cheList = (await setPost({action:'channel_emoji'})).emoji || []; }
+  catch (err) { setToast(err.message || 'Non caricato.', true); }
+  if (setStack[setStack.length - 1] === 'che') renderSetPage();
+}
+
+const cheFace = (r, size) => r.thumb
+  ? `<span class="emo-th nsrc-face" style="width:${size}px;height:${size}px;background-image:url('${r.thumb}')"></span>`
+  : `<span class="nsrc-face nsrc-k" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .6)}px">${setEsc(r.fallback || '•')}</span>`;
+
+function cheRows() {
+  const q = cheQ.trim().toLowerCase();
+  const rows = (cheList || []).map((r, i) => ({r, i}))
+    .filter(({r}) => !q || (r.label + ' ' + r.fallback + ' ' + r.uses.join(' ')).toLowerCase().includes(q));
+  if (!rows.length) return xtraEmpty('Nessuna emoji.');
+  let html = '', sec = null;
+  rows.forEach(({r, i}) => {
+    if (r.section !== sec) {
+      if (sec !== null) html += '</div>';
+      sec = r.section;
+      html += `<div class="sp-lbl">${setEsc(sec)}</div><div class="sp-list nsrc-list">`;
+    }
+    html += `<button type="button" class="sp-item nsrc-row" data-sp="che-open" data-i="${i}">${cheFace(r, 30)}
+      <span class="sp-two">${setEsc(r.label)}${r.manual ? ' <span class="che-mod">cambiata</span>' : ''}<small>${setEsc(r.uses.join(' · '))}</small></span><span class="sp-chev">›</span></button>`;
+  });
+  return html + '</div>';
+}
+
+function cheRender(page) {
+  const box = $('setPage');
+  if (page === 'che') {
+    box.innerHTML = spNav('Emoji del canale') + `<div class="sp-body">
+      <p class="sp-note">Le emoji che ImageGEN mette nei testi Telegram. Cambiane una e vale in tutti i punti scritti sotto il nome.</p>
+      <div class="sp-list"><button type="button" class="sp-item" data-sp="che-refresh" ${cheBusy ? 'disabled' : ''}><span>${cheBusy ? 'Aggiorno il JR Pack…' : 'Aggiorna JR Pack'}</span><span class="sp-chev">↻</span></button></div>
+      <label class="sp-search">${spIco('search', 20)}<input id="cheQ" type="text" placeholder="Cerca: DAZN, Serie A, 🆙…" autocomplete="off" spellcheck="false" value="${setEsc(cheQ)}"></label>
+      <div id="cheRows">${cheList ? cheRows() : xtraEmpty('Carico…')}</div></div>`;
+    $('cheQ').addEventListener('input', () => { cheQ = $('cheQ').value; $('cheRows').innerHTML = cheRows(); });
+    return;
+  }
+  const r = cheList[chePick];
+  box.innerHTML = spNav(r.label) + `<div class="sp-body">
+    <div class="sp-list"><div class="sp-item">${cheFace(r, 38)}<span class="sp-two">${r.manual ? 'Cambiata' : 'Quella di base'}<small>Usata in: ${setEsc(r.uses.join(', '))}</small></span></div></div>
+    <div class="sp-lbl">Scegli dal JR Pack</div>
+    <div id="cheGrid" class="emo-grid">${xtraEmpty('Carico…')}</div>
+    ${r.manual ? `<button type="button" class="sp-danger" data-sp="che-reset" ${cheBusy ? 'disabled' : ''}>Torna com’era</button>` : ''}
+    <div id="setErr" class="sp-err"></div></div>`;
+  emoSheet('AroundJuventus').then(sheet => {
+    const grid = $('cheGrid');
+    if (!grid) return;
+    grid.innerHTML = sheet.items.map((e, n) =>
+      `<button type="button" class="emo-cell${e.index === r.index ? ' on' : ''}" data-sp="che-cell" data-n="${n}" aria-label="Emoji ${e.index}">
+        <span class="emo-th" style="width:38px;height:38px;${emoCellStyle(sheet, n)}"></span></button>`).join('');
+  }).catch(err => { if ($('cheGrid')) $('cheGrid').innerHTML = xtraEmpty(setEsc(err.message || 'Pack non disponibile.')); });
+}
+
+async function cheSave(emoji) {
+  if (cheBusy) return;
+  cheBusy = true; renderSetPage();
+  try {
+    const body = await setPost({action:'channel_emoji_save', emoji});
+    cheList = body.emoji || cheList;
+    cheBusy = false;
+    setStack = ['che']; renderSetPage();
+    setToast(body.warning ? `Salvata solo qui: ${body.warning}` : (emoji.reset ? 'Tornata com’era' : 'Salvata ovunque'), !!body.warning);
+  } catch (err) {
+    cheBusy = false; renderSetPage();
+    if ($('setErr')) $('setErr').textContent = err.message || 'Salvataggio non riuscito.';
+  }
+}
+
+async function cheRefresh() {
+  if (cheBusy) return;
+  cheBusy = true; renderSetPage();
+  try {
+    const body = await setPost({action:'emoji_pack_refresh'});
+    delete emoSheets.AroundJuventus;                       // griglia nuova alla prossima apertura
+    cheList = (await setPost({action:'channel_emoji'})).emoji || cheList;
+    setToast(!body.changed ? `JR Pack già aggiornato (${body.count} emoji)`
+      : body.warning ? `JR Pack aggiornato solo qui: ${body.warning}` : `JR Pack aggiornato: ${body.count} emoji (prima ${body.before})`, !!body.warning);
+  } catch (err) { setToast(err.message || 'Aggiornamento non riuscito.', true); }
+  cheBusy = false;
+  if (setStack[setStack.length - 1] === 'che') renderSetPage();
+}
+
+function cheAct(act, btn) {
+  if (act === 'che-refresh') { haptic('select'); cheRefresh(); return; }
+  if (act === 'che-open') { haptic('select'); chePick = Number(btn.dataset.i); setStack.push('che-pick'); renderSetPage(); return; }
+  if (act === 'che-reset') { cheSave({id:cheList[chePick].id, reset:true}); return; }
+  if (act === 'che-cell') {
+    const sheet = emoSheets.AroundJuventus, e = sheet && sheet.items[Number(btn.dataset.n)];
+    if (e) { haptic('select'); cheSave({id:cheList[chePick].id, index:e.index}); }
+  }
+}

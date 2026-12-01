@@ -137,7 +137,7 @@ function renderSetMenu() {
   box.innerHTML = '';
   const n = unmatchedEspn().length;
   [[null, [['Ultimi invii', () => { closeSettings(); openRequest(REQUESTS.find(r => r.id === 'sent')); }]]],
-   ['Testi', [['Messaggi', openMessages], ['Canale TV del Matchday', () => openXtra('tv')], ['Fonti delle News', openSources]]],
+   ['Testi', [['Messaggi', openMessages], ['Canale TV del Matchday', () => openXtra('tv')], ['Fonti delle News', openSources], ['Emoji del canale', openChannelEmoji]]],
    ['Squadre', [['Loghi, nomi e hashtag', () => { haptic('select'); showSetView('teams'); }, n]]],
    ['Salvati', [['Frasi pronte', () => openXtra('phr')], ['Colori', () => openXtra('col')],
                 ['Nomi Instagram', () => openXtra('ign')]]]]
@@ -433,6 +433,7 @@ function renderSetPage() {
   if (page.startsWith('emoji')) { emoRender(); return; }
   if (page.startsWith('msg')) { msgRender(page); return; }
   if (page.startsWith('src')) { srcRender(page); return; }
+  if (page.startsWith('che')) { cheRender(page); return; }
   if (XTRA_PAGES.has(page)) { xtraRender(page); return; }
   const T = setTeam, D = setDraft;
   let html = '';
@@ -702,6 +703,7 @@ function initSettings() {
     else if (act === 'x-rm') xtraRemove(btn);
     else if (act === 'x-del') { if (!D.confirm) { D.confirm = true; renderSetPage(); } else xtraSave(true); }
     else if (act.startsWith('src-')) srcAct(act, btn);
+    else if (act.startsWith('che-')) cheAct(act, btn);
     else if (act === 'msg-ins') msgInsert(btn.dataset.f);
     else if (act === 'msg-base') { const S = msgSide(D); D[S.key] = S.base; renderSetPage(); }
     else if (act === 'msg-tab') { D.tab = btn.dataset.t; haptic('select'); renderSetPage(); }

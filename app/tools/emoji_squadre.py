@@ -328,25 +328,14 @@ class Bot:
 
 def refresh_own_pack(base, bot):
     """Ogni giorno: il JR Pack (facce dei giornalisti, loghi dei giornali...) cambia spesso. Se ci sono
-    emoji nuove o tolte rifà solo la sua griglia e la sua voce in packs.json (le squadre restano com'erano)."""
-    index = read_json(base / 'packs.json', {})
-    info = bot.call('getStickerSet', name=OWN_PACK)
-    items, thumbs = [], {}
-    for n, st in enumerate(info['stickers']):
-        i = st.get('custom_emoji_id')
-        if i:
-            items.append({'id': i, 'emoji': st.get('emoji') or '', 'index': n})
-            thumbs[i] = (st.get('thumbnail') or {}).get('file_id') or st['file_id']
-    old = index.get(OWN_PACK, {}).get('items', [])
-    if [(e['id'], e.get('index')) for e in old] == [(e['id'], e['index']) for e in items]             and (base / f'packs/{OWN_PACK}.webp').is_file():
-        print(f'{pack_name(OWN_PACK)}: nessuna novità.')
-        return False
-    (base / 'packs').mkdir(parents=True, exist_ok=True)
-    (base / f'packs/{OWN_PACK}.webp').write_bytes(build_sprite([bot.download(thumbs[e['id']]) for e in items]))
-    index.update(pack_index({OWN_PACK: items}))
-    write_json(base / 'packs.json', index)
-    print(f'{pack_name(OWN_PACK)}: {len(items)} emoji (prima {len(old)}).')
-    return True
+    emoji nuove o tolte rifà solo la sua griglia e la sua voce in packs.json (le squadre restano com'erano).
+    Stessa funzione del tasto Impostazioni › Emoji del canale › Aggiorna JR Pack (app/team_emoji.py)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import team_emoji
+    result = team_emoji.refresh_pack(Path(base).parent, bot.call('getStickerSet', name=OWN_PACK), bot.download)
+    print(f"{pack_name(OWN_PACK)}: {result['count']} emoji (prima {result['before']})."
+          if result['changed'] else f'{pack_name(OWN_PACK)}: nessuna novità.')
+    return result['changed']
 
 
 def season_of(manifest_path):

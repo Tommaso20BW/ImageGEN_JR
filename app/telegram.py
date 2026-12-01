@@ -5,6 +5,14 @@ from urllib.parse import urlparse
 import requests
 
 
+
+def _channel_emoji(text):
+    try:
+        import channel_emoji
+        return channel_emoji.apply(text)
+    except Exception:  # noqa: BLE001 - restano quelle di base
+        return text
+
 class TelegramError(RuntimeError):
     pass
 
@@ -55,6 +63,8 @@ class Telegram:
         """fresh: connessione nuova, chiusa subito dopo. Per l'invio delle foto: una connessione
         rimasta aperta da tempo e chiusa da Telegram faceva restare l'invio appeso fino al timeout."""
         session = requests.Session() if fresh else self.session
+        if isinstance(data, dict):             # Impostazioni › Emoji del canale: emoji cambiate al posto di quelle di base
+            data = {k: _channel_emoji(v) if isinstance(v, str) and 'tg-emoji' in v else v for k, v in data.items()}
         try:
             response = session.post(
                 self.base + method,

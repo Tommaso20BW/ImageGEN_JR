@@ -348,5 +348,6 @@ body.live .brand-btn{pointer-events:none}
 .nsrc-row{gap:12px}
 .nsrc-face{border-radius:50%;flex:none;display:inline-grid;place-items:center;background-size:cover;vertical-align:middle}
 .nsrc-k{background:var(--surface2)}
+.che-mod{font-size:11px;font-weight:700;color:#b8892d;margin-left:4px}
 .sp-body>.sp-list{flex:none}
 .sp-plus{display:grid;place-items:center;padding:6px;color:var(--text)}
