@@ -233,7 +233,7 @@ function dichSrcRender() {
     b.type = 'button'; b.className = 'dt-src';
     b.innerHTML = s.thumb ? `<img alt="" src="${s.thumb}">` : `<span class="dt-src-k"></span>`;
     if (!s.thumb) b.firstChild.textContent = s.kind;
-    const t = document.createElement('span'); t.textContent = s.name; b.appendChild(t);
+    const t = document.createElement('span'); t.textContent = s.flag ? `${s.name} ${s.flag}` : s.name; b.appendChild(t);
     b.addEventListener('pointerdown', e => e.preventDefault());       // la tastiera resta aperta
     b.addEventListener('click', () => dichSrcPick(s));
     box.appendChild(b);
@@ -244,7 +244,7 @@ function dichSrcPick(s) {
   const line = dichSrcLine(), area = $('dichText');
   if (!line) return;
   const lead = area.value.slice(line.start, line.end).match(/^\s*/)[0];
-  const text = `${lead}${s.kind} ${s.name}`;
+  const text = `${lead}${s.kind} ${s.name}${s.flag ? ' ' + s.flag : ''}`;
   area.value = area.value.slice(0, line.start) + text + area.value.slice(line.end);
   const at = line.start + text.length;
   area.setSelectionRange(at, at);

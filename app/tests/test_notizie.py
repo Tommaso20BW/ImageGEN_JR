@@ -24,9 +24,9 @@ class NotizieTest(unittest.TestCase):
     def test_flag_second_and_surname_source(self):
         p = n.render('🇬🇧⚠️ Bruno Fernandes resta al Manchester United.\n\nOrnstein')
         self.assertTrue(p['x'].startswith('⚠️🇬🇧 #BrunoFernandes resta al'))
-        self.assertTrue(p['x'].endswith('📲 @David_Ornstein'))
+        self.assertTrue(p['x'].endswith('📲 @David_Ornstein 🇬🇧'))
         self.assertNotIn('#Ornstein', p['x'])
-        self.assertIn('<i>David Ornstein</i>', p['tg'])                # cognome -> nome completo
+        self.assertIn('David Ornstein 🇬🇧</i>', p['tg'])               # cognome -> nome completo e bandiera
 
     def test_moretto_youtube_photo_and_flag_after_tone_on_x(self):
         p = n.render('👀🇮🇹 Scamacca piace alla Juventus.\n\n📲 Matteo Moretto - YouTube')
@@ -77,6 +77,14 @@ class FontiTest(unittest.TestCase):
         self.assertTrue(p['x'].endswith('📲 @mverdi'), p['x'])
         n.save_source({'name': 'Mario Verdi', 'delete': True})
         self.assertNotIn('Mario Verdi', self.rows)
+
+    def test_bandiera_della_fonte_estera(self):
+        self.assertTrue(n.render('🆙 Kalulu.\n\n📲 Ornstein')['x'].endswith('📲 @David_Ornstein 🇬🇧'))
+        self.assertTrue(n.render('🆙 Kalulu.\n\n📲 Ornstein 🇺🇸')['x'].endswith('📲 @David_Ornstein 🇺🇸'))
+        n.save_source({'name': 'David Ornstein', 'x': 'David_Ornstein', 'flag': ''})   # tolta a mano
+        self.assertTrue(n.render('🆙 Kalulu.\n\n📲 Ornstein')['x'].endswith('📲 @David_Ornstein'))
+        with self.assertRaises(ValueError):
+            n.save_source({'name': 'Mario Verdi', 'x': 'mverdi', 'flag': 'UK'})
 
     def test_username_non_valido_e_doppione(self):
         with self.assertRaises(ValueError):

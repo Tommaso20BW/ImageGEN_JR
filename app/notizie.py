@@ -62,6 +62,9 @@ SOURCES = {
     'Calciomercato.com': ('', '📰', '@cmdotcom'),
     'CM.COM': ('', '📰', '@cmdotcom'),
 }
+# Bandiera delle fonti estere: va in fondo alla riga della fonte se non è scritta (📲 David Ornstein 🇬🇧).
+SOURCE_FLAGS = {'David Ornstein': '🇬🇧', 'Ben Jacobs': '🇬🇧', 'Footy Headlines': '🇬🇧', 'Fabrice Hawkins': '🇫🇷',
+                'Fussball News': '🇩🇪', 'A Bola': '🇵🇹'}
 SOURCE_KINDS = ('📲', '📰')
 _X_HANDLE = re.compile(r'^@?([A-Za-z0-9_]{1,15})$')
 _SOURCE_EMOJI = {'📲': GENERIC_SOURCE, '📰': ('5433982607035474385', '📰'), '🖥': ('5974578526991425004', '🖥')}
@@ -220,6 +223,18 @@ def _aliases(names=None):
     return out
 
 
+def source_flag(name):
+    """Bandiera della fonte ('' se italiana o non nell'elenco): quella salvata in Impostazioni o di base."""
+    key = _source_key(name)
+    if not key:
+        return ''
+    key = _aliases().get(key, key)
+    row = _custom_sources().get(key)
+    if isinstance(row, dict) and 'flag' in row:
+        return row['flag'] or ''
+    return SOURCE_FLAGS.get(key, '')
+
+
 def full_source_name(name):
     """Nome completo della fonte (Di Marzio -> Gianluca Di Marzio, Gazzetta -> Gazzetta dello Sport);
     se non è nell'elenco resta com'è."""
@@ -249,7 +264,7 @@ def _parse_source(line):
     parts = [(pieces[i].strip(), pieces[i + 1] if i + 1 < len(pieces) else '') for i in range(0, len(pieces), 2)]
     if not (lead in _SOURCE_EMOJI or _source_key(parts[0][0]) or re.match(r'^(?:fonte|fonti)\s*:', text, re.I)):
         return None
-    return {'emoji': lead if lead in _SOURCE_EMOJI else '', 'parts': parts, 'flag': flag}
+    return {'emoji': lead if lead in _SOURCE_EMOJI else '', 'parts': parts, 'flag': flag or source_flag(parts[0][0])}
 
 
 def parse(text):
@@ -476,7 +491,7 @@ def sources_list(assets=None):
         if name in aliases:
             continue
         row = custom.get(name) if isinstance(custom.get(name), dict) else {}
-        out.append({'name': name, 'x': x, 'kind': kind, 'id': eid, 'thumb': thumbs.get(eid, ''),
+        out.append({'name': name, 'x': x, 'kind': kind, 'id': eid, 'thumb': thumbs.get(eid, ''), 'flag': source_flag(name),
                     'index': thumbs.get(('i', eid)), 'custom': bool(row), 'base': name in SOURCES})
     return out
 
@@ -515,7 +530,12 @@ def save_source(request, assets=None):
         if not m:
             raise ValueError('Username X non valido: solo lettere, numeri e _, massimo 15.')
         kind = request.get('kind') if request.get('kind') in SOURCE_KINDS else '📲'
+        flag = str(request.get('flag') or '').strip()
+        if flag and not _is_flag(flag):
+            raise ValueError('Bandiera non valida: metti una sola emoji bandiera.')
         row = {'x': '@' + m.group(1), 'kind': kind}
+        if flag or name in SOURCE_FLAGS:
+            row['flag'] = flag
         if request.get('index') is not None:
             import player_emoji
             import team_emoji

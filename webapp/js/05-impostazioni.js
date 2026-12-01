@@ -1050,7 +1050,7 @@ const srcOk = D => D.name.trim().length >= 2 && /^@?\w{1,15}$/.test(D.x.trim());
 function srcChanged(D) {
   const R = D.row || {};
   return D.name.trim() !== (R.name || '') || D.x.replace(/^@/, '').trim() !== (R.x || '').replace(/^@/, '')
-    || D.kind !== (R.kind || '📲') || D.index !== (R.index ?? null);
+    || D.kind !== (R.kind || '📲') || D.index !== (R.index ?? null) || D.flag.trim() !== (R.flag || '');
 }
 
 function srcRender(page) {
@@ -1059,7 +1059,7 @@ function srcRender(page) {
     box.innerHTML = spNav('Fonti delle News', {plus:'src-new'}) + `<div class="sp-body">
       <p class="sp-note">Nella notizia scrivi 📲 e le prime lettere: la fonte esce sotto il testo. Basta anche il cognome, il nome completo lo mette lui. Con + ne aggiungi una.</p>
       ${!srcList ? xtraEmpty('Carico…') : `<div class="sp-list nsrc-list">${srcList.map((r, i) => `<button type="button" class="sp-item nsrc-row" data-sp="src-open" data-i="${i}">
-        ${srcFace(r.thumb, r.kind, 30)}<span class="sp-two">${setEsc(r.name)}<small>${setEsc(r.kind + ' ' + r.x)}</small></span><span class="sp-chev">›</span></button>`).join('')}</div>`}</div>`;
+        ${srcFace(r.thumb, r.kind, 30)}<span class="sp-two">${setEsc(r.name)}<small>${setEsc(r.kind + ' ' + r.x + (r.flag ? ' ' + r.flag : ''))}</small></span><span class="sp-chev">›</span></button>`).join('')}</div>`}</div>`;
     return;
   }
   if (page === 'src-emoji') {
@@ -1082,6 +1082,8 @@ function srcRender(page) {
     <div class="sp-list"><input id="srcName" class="sp-field" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Gianluca Di Marzio" value="${setEsc(D.name)}"></div>
     <div class="sp-lbl">Username X</div>
     <div class="sp-list"><input id="srcX" class="sp-field" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@DiMarzio" value="${setEsc(D.x)}"></div>
+    <div class="sp-lbl">Bandiera (fonti estere)</div>
+    <div class="sp-list"><input id="srcFlag" class="sp-field" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="🇬🇧 — vuoto se italiana" value="${setEsc(D.flag)}"></div>
     <div class="sp-lbl">Tipo</div>
     <div class="ig-labels">${[['📲', '📲 Giornalista'], ['📰', '📰 Giornale']].map(([k, l]) =>
       `<button type="button" class="ig-seg${D.kind === k ? ' selected' : ''}" data-sp="src-kind" data-k="${k}">${l}</button>`).join('')}</div>
@@ -1089,8 +1091,8 @@ function srcRender(page) {
     <p class="sp-note">Su Telegram: emoji e nome in corsivo. Su X: 📲 e l'username.</p>
     ${R && R.custom ? `<button type="button" class="sp-danger" data-sp="src-del">${D.confirm ? 'Tocca di nuovo per confermare' : R.base ? 'Torna come prima' : 'Elimina questa fonte'}</button>` : ''}
     <div id="setErr" class="sp-err"></div></div>`;
-  ['srcName', 'srcX'].forEach(id => $(id).addEventListener('input', () => {
-    D[id === 'srcName' ? 'name' : 'x'] = $(id).value;
+  ['srcName', 'srcX', 'srcFlag'].forEach(id => $(id).addEventListener('input', () => {
+    D[{srcName:'name', srcX:'x', srcFlag:'flag'}[id]] = $(id).value;
     const save = box.querySelector('[data-sp="save"]');
     if (save && !setBusy) save.disabled = !srcOk(D) || (!isNew && !srcChanged(D));
   }));
@@ -1101,8 +1103,8 @@ function srcAct(act, btn) {
   if (act === 'src-new' || act === 'src-open') {
     const R = act === 'src-open' ? srcList[Number(btn.dataset.i)] : null;
     haptic('select');
-    setDraft = R ? {row:R, name:R.name, x:R.x, kind:R.kind, index:R.index ?? null, thumb:R.thumb}
-      : {row:null, name:'', x:'', kind:'📲', index:null, thumb:''};
+    setDraft = R ? {row:R, name:R.name, x:R.x, kind:R.kind, index:R.index ?? null, thumb:R.thumb, flag:R.flag || ''}
+      : {row:null, name:'', x:'', kind:'📲', index:null, thumb:'', flag:''};
     setStack.push('src-edit');
   } else if (act === 'src-kind') { D.kind = btn.dataset.k; haptic('select'); }
   else if (act === 'src-emo') { haptic('select'); setStack.push('src-emoji'); }
@@ -1123,7 +1125,7 @@ async function srcSave(remove = false) {
   setBusy = true; renderSetPage();
   try {
     const source = remove ? {name:D.row.name, delete:true}
-      : {name:D.name.trim(), x:D.x.trim(), kind:D.kind, index:D.index, old_name:D.row ? D.row.name : ''};
+      : {name:D.name.trim(), x:D.x.trim(), kind:D.kind, index:D.index, flag:D.flag.trim(), old_name:D.row ? D.row.name : ''};
     srcList = (await setPost({action:'news_source_save', source})).sources || srcList;
     if (typeof dichSrc !== 'undefined') dichSrc.list = srcList;
     setBusy = false;
