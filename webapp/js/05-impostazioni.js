@@ -413,10 +413,10 @@ function spPop() {
   renderSetPage();
 }
 
-function spNav(title, {save=false, cancel=false, saveLabel='Salva', saveOff=false}={}) {
+function spNav(title, {save=false, cancel=false, saveLabel='Salva', saveOff=false, plus=''}={}) {
   const left = cancel ? '<button type="button" class="sp-l" data-sp="back">Annulla</button>'
     : `<button type="button" class="sp-l sp-back" data-sp="back">${spIco('chev', 22)}<span>Indietro</span></button>`;
-  const right = save ? `<button type="button" class="sp-r" data-sp="save" ${saveOff || setBusy ? 'disabled' : ''}>${setBusy ? '…' : saveLabel}</button>` : '<span></span>';
+  const right = save ? `<button type="button" class="sp-r" data-sp="save" ${saveOff || setBusy ? 'disabled' : ''}>${setBusy ? '…' : saveLabel}</button>` : plus ? `<button type="button" class="sp-r sp-plus" data-sp="${plus}" aria-label="Aggiungi">${spIco('plus', 24)}</button>` : '<span></span>';
   return `<div class="sp-nav">${left}<b>${setEsc(title)}</b>${right}</div>`;
 }
 const spRow = (label, value, page, warn=false) =>
@@ -1056,9 +1056,8 @@ function srcChanged(D) {
 function srcRender(page) {
   const box = $('setPage'), D = setDraft;
   if (page === 'src') {
-    box.innerHTML = spNav('Fonti delle News') + `<div class="sp-body">
-      <p class="sp-note">Nella notizia scrivi 📲 e le prime lettere: la fonte esce sotto il testo. Basta anche il cognome, il nome completo lo mette lui.</p>
-      <div class="sp-list"><button type="button" class="sp-item sp-act" data-sp="src-new">Aggiungi fonte</button></div>
+    box.innerHTML = spNav('Fonti delle News', {plus:'src-new'}) + `<div class="sp-body">
+      <p class="sp-note">Nella notizia scrivi 📲 e le prime lettere: la fonte esce sotto il testo. Basta anche il cognome, il nome completo lo mette lui. Con + ne aggiungi una.</p>
       ${!srcList ? xtraEmpty('Carico…') : `<div class="sp-list nsrc-list">${srcList.map((r, i) => `<button type="button" class="sp-item nsrc-row" data-sp="src-open" data-i="${i}">
         ${srcFace(r.thumb, r.kind, 30)}<span class="sp-two">${setEsc(r.name)}<small>${setEsc(r.kind + ' ' + r.x)}</small></span><span class="sp-chev">›</span></button>`).join('')}</div>`}</div>`;
     return;
