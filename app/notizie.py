@@ -13,6 +13,7 @@ Regole prese da 477 notizie uscite su tutti e due (novembre 2026). Dentro le vir
 """
 from __future__ import annotations
 
+import contextvars
 import html
 import json
 import re
@@ -96,6 +97,9 @@ _UPPER = re.escape(''.join(c for c in map(chr, range(0x41, 0x250)) if c.isupper(
 _WORD = rf"[{_UPPER}][\w’']*(?:\.\w+)*"     # niente punto finale (fine frase) né trattino
 _GROUP = re.compile(rf"(?<![\w@#]){_WORD}(?:\s+(?:{_CONNECT}\s+)?{_WORD})*")
 _QUOTES = re.compile(r'(“[^”]*”\.?|"[^"]*"\.?)')
+_FINE_FRASE = ('.', '!', '?', ':', '“', '"', '…', '|')
+# Parole usate come nome a metà frase nel testo che si sta convertendo (vedi _nomi_nel_testo).
+_NOMI_TESTO = contextvars.ContextVar('nomi_testo', default=frozenset())
 
 
 # --- dati ------------------------------------------------------------------------------------------
@@ -211,7 +215,7 @@ def _groups(segment, line_start):
             continue                                     # pezzo di una fonte già presa intera
         start, name = m.start(), m.group(0)
         before = segment[:start].rstrip()
-        sentence_start = (not before and line_start) or before.endswith(('.', '!', '?', ':', '“', '"', '…', '|'))
+        sentence_start = (not before and line_start) or before.endswith(_FINE_FRASE)
         elision = re.match(r"^[A-Za-z]{1,3}[’']", name)        # L’Atletico, Dell’Inter -> Atletico, Inter
         if elision and len(name) > elision.end() and name[elision.end()].isupper():
             start, name, sentence_start = start + elision.end(), name[elision.end():], False
@@ -228,12 +232,34 @@ def _groups(segment, line_start):
         if single and name.isupper() and segment[start + len(name):].startswith(':'):
             continue                                     # etichetta: "ARBITRO:"
         if sentence_start and single and dich._key(name) not in known and not _source_key(name) \
-                and not _foreign_looking(name):
+                and not _foreign_looking(name) and dich._key(name) not in _NOMI_TESTO.get():
             continue                                     # a inizio frase solo nomi noti o stranieri (Adžić)
         if len(re.sub(r'\W', '', name)) < 2 or (single and dich._key(name) in _plain()):
             continue
         out.append((start, start + len(name), name))
     return sorted(out)
+
+
+def _nomi_nel_testo(body):
+    """Parole che nel testo compaiono come nome a metà frase: "Scamacca è finito… l'agente di Gianluca
+    Scamacca" -> anche lo Scamacca a inizio frase è un nome."""
+    out = set()
+    for n, line in enumerate(body.split('\n')):
+        rest = dich._lead(line)[1] if n == 0 else line
+        for seg, _ in _segments(rest):
+            for m in _GROUP.finditer(seg):
+                before = seg[:m.start()].rstrip()
+                if before and not before.endswith(_FINE_FRASE):
+                    out |= {dich._key(w) for w in m.group(0).split() if w.lower() not in _common()}
+    return frozenset(out)
+
+
+def _con_nomi(fn, body, *args):
+    token = _NOMI_TESTO.set(_nomi_nel_testo(body))
+    try:
+        return fn(body, *args)
+    finally:
+        _NOMI_TESTO.reset(token)
 
 
 def _foreign_looking(word):
@@ -290,7 +316,7 @@ def telegram_version(text, sign=True):
     """HTML di Telegram: emoji del pack, nomi in grassetto, fonte in corsivo, firma in fondo."""
     import caption
     body, source = parse(text)
-    out = '\n'.join(_tg_line(line, n == 0) for n, line in enumerate(body.split('\n')))
+    out = _con_nomi(lambda b: '\n'.join(_tg_line(line, n == 0) for n, line in enumerate(b.split('\n'))), body)
     if source:
         out += '\n\n' + _tg_source(source)
     return f'{out}\n\n{caption.SIGN} @Juventus_Reborn' if sign else out
@@ -360,7 +386,7 @@ def _x_source(source):
 def x_version(text):
     """Testo per X: hashtag al posto del grassetto, fonte 📲 @profilo, niente firma."""
     body, source = parse(text)
-    out = '\n'.join(_x_line(line, n == 0) for n, line in enumerate(body.split('\n')))
+    out = _con_nomi(lambda b: '\n'.join(_x_line(line, n == 0) for n, line in enumerate(b.split('\n'))), body)
     return f'{out}\n\n{_x_source(source)}' if source else out
 
 

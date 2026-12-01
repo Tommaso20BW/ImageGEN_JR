@@ -33,6 +33,13 @@ class NotizieTest(unittest.TestCase):
         self.assertIn('emoji-id="5785259727248170398"', p['tg'])
         self.assertTrue(p['x'].startswith('👀🇮🇹 '), p['x'])
 
+    def test_cognome_a_inizio_frase_se_nel_testo_e_un_nome(self):
+        p = n.render('🇮🇹👀 Scamacca è finito nel radar. L’agente di Gianluca Scamacca ha parlato. Clamoroso: '
+                     'Colpo in arrivo.')
+        self.assertIn('<b>Scamacca</b> è finito', p['tg'])
+        self.assertTrue(p['x'].startswith('👀🇮🇹 #Scamacca è finito'), p['x'])
+        self.assertIn('Clamoroso: Colpo in arrivo', p['x'])
+
     def test_no_source(self):
         p = n.render('🆙 Kenan Yildiz rinnova.')
         self.assertNotIn('📲', p['x'])
