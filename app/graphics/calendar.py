@@ -47,7 +47,7 @@ SIDE_ICONS = {
 }
 SIDE_EDGE = 24
 SIDE_H = .62
-ROUND_FONT = 'Oranienbaum-Regular.ttf'
+ROUND_FONT = 'Oranienbaum-Regular.ttf'      # in imagegen/calendario, con la licenza OFL accanto
 ROUND_SIZE, ROUND_TRACK, ROUND_MAX_W = 26, .06, 150
 ROUND_MAX_LEN = 8
 
@@ -112,13 +112,14 @@ def round_label(text):
 
 
 # ------------------------------------------------------------------ misure del testo
-FONTS = {'anton': 'Anton-Regular.ttf', 'serif': ROUND_FONT}
+def _font_file(kind):
+    return asset_dir() / 'fonts' / 'Anton-Regular.ttf' if kind == 'anton' else _dir() / ROUND_FONT
 
 
 @lru_cache(maxsize=4)
 def _font(kind='anton'):
     from PIL import ImageFont
-    return ImageFont.truetype(str(asset_dir() / 'fonts' / FONTS[kind]), 100)
+    return ImageFont.truetype(str(_font_file(kind)), 100)
 
 
 def _anton():
@@ -400,7 +401,7 @@ def build_html(*, month, matches, **_):
 html,body{{width:{DESIGN_W}px;height:{DESIGN_H}px;overflow:hidden;background:#fff}}
 @font-face{{font-family:'Anton';src:url({data_uri(asset_dir() / 'fonts' / 'Anton-Regular.ttf')})}}
 .anton{{font-family:'Anton';white-space:nowrap}}
-@font-face{{font-family:'Oranienbaum';src:url({data_uri(asset_dir() / 'fonts' / ROUND_FONT)})}}
+@font-face{{font-family:'Oranienbaum';src:url({data_uri(_font_file('serif'))})}}
 .serif{{font-family:'Oranienbaum';white-space:nowrap}}
 .card{{position:absolute}}
 .face{{position:absolute;inset:0;border-radius:var(--r);overflow:hidden;background:{CREAM};
