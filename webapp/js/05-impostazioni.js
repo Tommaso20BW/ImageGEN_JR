@@ -1059,7 +1059,7 @@ function srcRender(page) {
     box.innerHTML = spNav('Fonti delle News') + `<div class="sp-body">
       <p class="sp-note">Nella notizia scrivi 📲 e le prime lettere: la fonte esce sotto il testo. Basta anche il cognome, il nome completo lo mette lui.</p>
       <div class="sp-list"><button type="button" class="sp-item sp-act" data-sp="src-new">Aggiungi fonte</button></div>
-      ${!srcList ? xtraEmpty('Carico…') : `<div class="sp-list">${srcList.map((r, i) => `<button type="button" class="sp-item nsrc-row" data-sp="src-open" data-i="${i}">
+      ${!srcList ? xtraEmpty('Carico…') : `<div class="sp-list nsrc-list">${srcList.map((r, i) => `<button type="button" class="sp-item nsrc-row" data-sp="src-open" data-i="${i}">
         ${srcFace(r.thumb, r.kind, 30)}<span class="sp-two">${setEsc(r.name)}<small>${setEsc(r.kind + ' ' + r.x)}</small></span><span class="sp-chev">›</span></button>`).join('')}</div>`}</div>`;
     return;
   }
