@@ -191,6 +191,9 @@ def sources():
     out = dict(SOURCES)
     for name, row in _custom_sources().items():
         if isinstance(row, dict) and row.get('x'):
+            # Fonte di base cambiata (anche solo maiuscole, o rinominata): quella vecchia non c'è più.
+            for k in [k for k in SOURCES if k != name and (dich._key(k) == dich._key(name) or k == row.get('old'))]:
+                out.pop(k, None)
             out[name] = (str(row.get('id') or ''), row.get('kind') if row.get('kind') in SOURCE_KINDS else '📲',
                          row['x'])
     return out
@@ -492,7 +495,8 @@ def sources_list(assets=None):
             continue
         row = custom.get(name) if isinstance(custom.get(name), dict) else {}
         out.append({'name': name, 'x': x, 'kind': kind, 'id': eid, 'thumb': thumbs.get(eid, ''), 'flag': source_flag(name),
-                    'index': thumbs.get(('i', eid)), 'custom': bool(row), 'base': name in SOURCES})
+                    'index': thumbs.get(('i', eid)), 'custom': bool(row),
+                    'base': name in SOURCES or bool(row.get('old')) or any(dich._key(k) == dich._key(name) for k in SOURCES)})
     return out
 
 
@@ -545,13 +549,18 @@ def save_source(request, assets=None):
             if not item:
                 raise ValueError('Emoji non trovata nel JR Pack.')
             row.update({'id': item['id'], 'emoji': item.get('emoji') or ''})
-        elif name in SOURCES and SOURCES[name][0]:
-            row['id'] = SOURCES[name][0]
+        else:
+            base = next((k for k in (name, old, row.get('old')) if k in SOURCES and SOURCES[k][0]), None)
+            if base:
+                row['id'] = SOURCES[base][0]
         other = next((k for k in sources() if dich._key(k) == dich._key(name) and k not in (name, old)), None)
         if other:
             raise ValueError(f'C’è già la fonte {other}.')
         if old and old != name:
-            rows.pop(old, None)
+            prev = rows.pop(old, None)
+            base = old if old in SOURCES else (prev or {}).get('old')
+            if base and dich._key(base) != dich._key(name):
+                row['old'] = base                       # rinominata: la fonte di base resta nascosta
         rows[name] = row
     sent_store.save_sources(rows)
     return sources_list(assets)

@@ -86,6 +86,19 @@ class FontiTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             n.save_source({'name': 'Mario Verdi', 'x': 'mverdi', 'flag': 'UK'})
 
+    def test_fonte_di_base_cambiata_sostituisce_quella_vecchia(self):
+        n.save_source({'name': 'TuttoSport', 'x': 'tuttosport', 'kind': '📰', 'old_name': 'Tuttosport'})
+        self.assertNotIn('Tuttosport', n.sources())                       # solo maiuscole diverse
+        (row,) = [r for r in n.sources_list() if r['x'] == '@tuttosport']
+        self.assertEqual((row['name'], row['id'], row['base']), ('TuttoSport', n.SOURCES['Tuttosport'][0], True))
+        self.rows['TuttoSport']['id'] = '5974087719603674267'
+        self.assertIn('emoji-id="5974087719603674267"', n.render('🆙 Kalulu.\n\n📰 Tuttosport')['tg'])
+        n.save_source({'name': 'Stampa Torino', 'x': 'LaStampa', 'kind': '📰', 'old_name': 'La Stampa'})
+        self.assertNotIn('La Stampa', n.sources())                        # rinominata
+        self.assertEqual(self.rows['Stampa Torino']['old'], 'La Stampa')
+        n.save_source({'name': 'Stampa Torino', 'delete': True})
+        self.assertIn('La Stampa', n.sources())                           # "Torna come prima"
+
     def test_username_non_valido_e_doppione(self):
         with self.assertRaises(ValueError):
             n.save_source({'name': 'Mario Verdi', 'x': 'non va bene'})
