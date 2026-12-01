@@ -45,9 +45,9 @@ SHEEN_SUN, SHEEN_TOWARD = .10, .24  # riflesso dove batte il sole, in più verso
 GOLD = '#A9844B'
 CREAM = '#FCFAF4'
 GOLD_BASE = 'linear-gradient(165deg,#A27C45 0%,#8A6834 50%,#7E5E2C 100%)'
-PRESS = 'filter:drop-shadow(-.8px 1px 0 rgba(255,255,255,.9)) drop-shadow(.6px -.8px 0 rgba(70,45,10,.35))'
-EMBOSS = ('filter:drop-shadow(-1px 1.3px 0 rgba(255,251,240,.9)) drop-shadow(.9px -.9px 0 rgba(60,40,10,.42)) '
-          'drop-shadow(0 0 .6px rgba(60,40,10,.25))')
+# oro nella carta: solo un'ombra scura sottile (niente filo chiaro attorno, tolto il 2026-12-01)
+PRESS = 'filter:drop-shadow(.6px -.8px 0 rgba(70,45,10,.35))'
+EMBOSS = 'filter:drop-shadow(.9px -.9px 0 rgba(60,40,10,.42)) drop-shadow(0 0 .6px rgba(60,40,10,.25))'
 JR_BOX = (1006, 6, 64, 80)          # JR in alto a destra (pagina), ingrandito da JR_ORIGIN
 JR_SCALE, JR_ORIGIN = 1.18, (1066, 12)
 
