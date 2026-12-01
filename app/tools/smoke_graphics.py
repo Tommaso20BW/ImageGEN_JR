@@ -83,7 +83,8 @@ def _cases(roster):
     yield 'Squad List', {'kind': 'squad', **match, 'squad': squad}
     yield 'Squad List (amichevole)', {'kind': 'squad', **match, 'competition': 'club.friendly', 'squad': squad}
     yield 'Calendario', {'kind': 'cal', 'month': 11, 'year': 2026, 'matches': [
-        {'day': 1, 'opponent': OPP, 'side': 'home'}, {'day': 8, 'opponent': {'name': 'Torino FC'}, 'side': 'away'},
+        {'day': 1, 'opponent': OPP, 'side': 'home', 'competition': 'ita.1'},
+        {'day': 8, 'opponent': {'name': 'Torino FC'}, 'side': 'away', 'competition': 'ita.coppa_italia'},
         {'day': 22, 'opponent': {'name': 'AC Milan'}, 'side': 'home'}]}
     yield 'Classifica Serie A', {'kind': 'table', 'competition': 'SA'}
     yield 'Tabellone Coppa Italia', {'kind': 'table', 'competition': 'CI'}

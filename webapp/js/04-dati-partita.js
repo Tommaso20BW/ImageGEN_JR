@@ -536,7 +536,8 @@ async function fillCalendarFromFixtures() {
   try { found = await fetchFixtures(`${year}-${pad(month)}-01`, `${year}-${pad(month)}-${pad(last)}`); } catch (_) {}
   if (calRows.some(r => r.day || r.team)) return;           // nel frattempo modificato a mano
   if (found.length) {
-    calRows = found.slice(0, CAL_MAX).map(m => ({day:String(Number(m.date.slice(8))), team:m.opponent || '', side:m.side}));
+    calRows = found.slice(0, CAL_MAX).map(m => ({day:String(Number(m.date.slice(8))), team:m.opponent || '', side:m.side,
+      competition:m.competition || ''}));
   }
   renderCalRows();
   renderSteps();

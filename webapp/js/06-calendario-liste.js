@@ -1,9 +1,9 @@
 /* Mini App ImageGen JR. File caricati in ordine da index.html: l'ordine conta. */
 /* ---------- Calendario: griglia del mese ---------- */
 // Una partita per giorno: tocco sul giorno (o sulla riga dell'elenco) -> pannello dal basso
-// con avversario (ricerca) e Casa/Trasferta.
+// con avversario (ricerca), Casa/Trasferta e competizione (simbolo sulla carta; nessuna = niente simbolo).
 const CAL_DOW = ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
-let calEdit = null;   // {day, team, side, isNew} mentre il pannello è aperto
+let calEdit = null;   // {day, team, side, competition, isNew} mentre il pannello è aperto
 
 function calYearMonth() { return [Number($('calYear').value) || new Date().getFullYear(), calMonth || 1]; }
 function calTeam(name) { return teams.find(t => t.name === name) || findTeamByName(name) || null; }
@@ -36,7 +36,7 @@ function renderCalRows() {
 function openCalSheet(day) {
   const [y, m] = calYearMonth();
   const row = calRows.find(r => Number(r.day) === day);
-  calEdit = {day, team: row ? row.team : '', side: row ? row.side : 'home', isNew: !row};
+  calEdit = {day, team: row ? row.team : '', side: row ? row.side : 'home', competition: row ? row.competition || '' : '', isNew: !row};
   const w = CAL_DOW[new Date(y, m - 1, day).getDay()];
   $('calShTitle').textContent = `${w.charAt(0).toUpperCase()}${w.slice(1)} ${day} ${CAL_MONTHS[m - 1].toLowerCase()}`;
   $('calShQ').value = row ? displayTeamName(row.team) : '';
@@ -61,6 +61,11 @@ function calSheetSync() {
   fillLogo($('calShLogo'), calEdit.team ? calTeam(calEdit.team) : null);
   $('calSh').querySelectorAll('.cal-seg button').forEach(b => {
     const on = b.dataset.side === calEdit.side;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+  $('calShComp').querySelectorAll('button').forEach(b => {
+    const on = b.dataset.comp === calEdit.competition;
     b.classList.toggle('on', on);
     b.setAttribute('aria-checked', on ? 'true' : 'false');
   });
@@ -95,11 +100,23 @@ function initCalendarSheet() {
   $('calSh').querySelectorAll('.cal-seg button').forEach(b => b.addEventListener('click', () => {
     calEdit.side = b.dataset.side; haptic('select'); calSheetSync();
   }));
+  // Competizione: nessuna scelta all'inizio; toccando quella scelta si toglie.
+  Object.entries(COMP_SHORT).forEach(([code, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.comp = code;
+    b.setAttribute('role', 'radio');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      calEdit.competition = calEdit.competition === code ? '' : code; haptic('select'); calSheetSync();
+    });
+    $('calShComp').appendChild(b);
+  });
   $('calShSave').addEventListener('click', () => {
     if (!calEdit.team) { $('calShErr').textContent = 'Scegli l’avversario dall’elenco.'; return; }
     if (calEdit.isNew && calRows.length >= CAL_MAX) { $('calShErr').textContent = `Al massimo ${CAL_MAX} partite.`; return; }
     calRows = calRows.filter(r => Number(r.day) !== calEdit.day);
-    calRows.push({day: String(calEdit.day), team: calEdit.team, side: calEdit.side});
+    calRows.push({day: String(calEdit.day), team: calEdit.team, side: calEdit.side, competition: calEdit.competition});
     calRows.sort((a, b) => a.day - b.day);
     haptic('success');
     clearError();

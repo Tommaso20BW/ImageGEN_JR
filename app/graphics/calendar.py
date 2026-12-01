@@ -1,133 +1,65 @@
-"""CALENDARIO del mese (pagina 24): titolo del mese e da 1 a 9 partite.
+"""CALENDARIO del mese (pagina 24): carte da gioco in oro appoggiate su carta di cotone.
 
-Regole (dai post pubblicati):
-  - titolo: prima parte nera, seconda oro ("nove|mbre"); stessa grandezza e
-    stessa linea di base in tutti i mesi (quelle di Canva), così ogni mese ha
-    lo stesso aspetto e le righe partono sempre dallo stesso punto;
-  - righe (giorno a due cifre, barretta, due loghi, linea dorata): occupano
-    lo spazio sotto il titolo; da TWO_COLS partite vanno su due colonne
-    (prima la sinistra, dall'alto), così non diventano minuscole;
-  - giorni sempre a due cifre ("05"): colonna dei numeri e barretta restano
-    nello stesso punto in ogni mese e il gruppo è centrato come su Canva.
+Regole (approvate a dicembre 2026):
+  - in alto il mese in maiuscolo (Anton), in oro a caldo, largo al massimo 880 px;
+  - una carta per partita: numero del giorno in alto a sinistra, logo dell'avversario
+    grande al centro, simbolo della competizione in basso a destra; dietro, lo stesso
+    logo gigante tono su tono e un po' ruotato, carta con trama di lino;
+  - un solo oro scuro per tutto (mese, numeri, loghi, competizioni, JR);
+  - file dispari: le più lunghe al centro (7 partite = 2/3/2);
+  - foto della carta con la luce di una finestra (strisce d'ombra leggere che passano anche
+    sopra le carte) e il riflesso dell'oro che segue quella luce: l'oro brilla solo dove batte
+    il sole, un po' di più verso la finestra (in alto a destra), uguale per tutta la pagina.
 """
 import calendar as cal
-import json
+import io
+import math
 from functools import lru_cache
 
 from graphics.common import DESIGN_H, DESIGN_W, asset_dir, data_uri, esc, render_html, team_logo
 
 MONTHS = ('gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio',
           'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre')
-# Parte nera del titolo (il resto è oro): per sillabe, come "nove|mbre" su Canva.
-SPLIT = {'gennaio': 'genn', 'febbraio': 'febb', 'marzo': 'mar', 'aprile': 'apr', 'maggio': 'mag',
-         'giugno': 'giu', 'luglio': 'lug', 'agosto': 'ago', 'settembre': 'sette', 'ottobre': 'otto',
-         'novembre': 'nove', 'dicembre': 'dice'}
 MAX_ROWS = 14
 
-# Titolo. Su Canva "novembre" è 236 px con 7 partite e largo ~952 px.
-TITLE_SIZE = 236.02
-TITLE_BASE = 258           # base delle lettere nei post pubblicati (a grandezza Canva)
-TITLE_TOP = TITLE_BASE - 150   # dove arrivano le lettere più alte: fisso per ogni grandezza
-TITLE_GAP = 53             # dalla base del titolo all'inizio delle righe (come su Canva)
-TITLE_MAX_W = 930          # il titolo non supera questa larghezza
-TITLE_K = (0.6, 2.0)       # grandezza del titolo rispetto a Canva: minima e massima
-ROWS_VS_TITLE = 0.95       # le righe non diventano più piccole del titolo (in proporzione)
-# Disegno del titolo: occupa tutta la fascia sopra le righe, larghezza quasi piena.
-TITLE_FILL_W = 950         # larghezza dell'inchiostro (il logo JR resta libero in alto a destra)
-TITLE_MARGIN_TOP = 30      # dal bordo in alto alle lettere più alte
-TITLE_ROWS_GAP = 22        # dal fondo delle lettere all'inizio delle righe
-# Nei post pubblicati le lettere sono quelle normali: le legature del font
-# ("tt", "st", "et"... con riccioli e svolazzi) restano spente.
-FONT_FEATURES = "font-variant-ligatures:none;font-feature-settings:'liga' 0,'clig' 0,'dlig' 0"
+# Simbolo della competizione (canva/classifica). Amichevoli: nessun simbolo.
+MARKS = {'ita.1': 'serie-a-scudetto.png', 'ita.coppa_italia': 'coppa-italia-mark.png',
+         'ita.super_cup': 'supercoppa-mark.png', 'uefa.champions': 'ucl-mark.png',
+         'uefa.europa': 'uel-mark.png', 'uefa.europa.conf': 'uecl-mark.png',
+         'uefa.super_cup': 'usc-mark.png', 'fifa.cwc': 'cwc-mark.png'}
+COMPETITIONS = set(MARKS) | {'club.friendly'}
 
-# Righe (misure Canva, scala 1).
-DAY_RIGHT = 446.58
-LOGO_RIGHT = 771.7
-GROUP_X = (319.46 + LOGO_RIGHT) / 2   # centro del gruppo numero (2 cifre) -> logo destro
-ROW_UP, ROW_DOWN = 102.64, 39.0       # ingombro sopra / sotto la linea di base
-ROWS_BOTTOM = 1354.39 + ROW_DOWN      # fondo della zona righe (ultima linea Canva)
-ROW_H = ROW_UP + ROW_DOWN             # altezza di una riga a scala 1
-ROW_LINE = 31.0                       # la linea dorata finisce qui sotto la base (scala 1)
-ROW_MAX = 2.0                         # una colonna: le righe crescono fino a quasi tutta la larghezza
-PITCH = 1.12                          # passo fra le righe rispetto alla loro altezza (minimo)
-PITCH_MAX = 1.35                      # con spazio avanzato le righe si allargano fino a qui
-LINE_MAX_W = 1040                     # la linea dorata non supera questa larghezza
-BLOCK_UP = 0.38                       # quota dello spazio avanzato messa sopra le righe
-TWO_COLS = 11                         # da 11 partite in su: due colonne
-COL_CENTERS = (276, 804)              # centro del gruppo numero+loghi nelle due colonne
-COL_SCALE = 1.08                      # massima scala in due colonne (larghezza mezza pagina)
-COL_LINE_W = 490                      # linea dorata in due colonne
+# Titolo
+TITLE_TOP = 62              # dall'alto alle lettere
+TITLE_MAX_W, TITLE_MAX_SIZE = 880, 330
+TITLE_GAP = 46              # dal fondo delle lettere alle carte
+# Carte (proporzioni delle carte da gioco) e zona dove stanno
+RATIO = 1.4
+CARDS_BOTTOM, CARDS_LEFT, CARDS_RIGHT, CARDS_GAP = 1405, 35, 1045, 24
+ROT = (-2.2, 1.6, -1.1, 2.4, -1.8, 1.2, -2.6, 1.9, -0.9, 2.1, -1.5, 1.4)   # carte un po' storte
+# Luce della finestra: forza delle strisce d'ombra; riflesso dell'oro
+SHADE_OP = .35
+SHEEN_COLOR = (255, 228, 172)       # oro chiaro caldo
+SHEEN_SUN, SHEEN_TOWARD = .10, .24  # riflesso dove batte il sole, in più verso la finestra
+
+GOLD = '#A9844B'
+CREAM = '#FCFAF4'
+GOLD_BASE = 'linear-gradient(165deg,#A27C45 0%,#8A6834 50%,#7E5E2C 100%)'
+PRESS = 'filter:drop-shadow(-.8px 1px 0 rgba(255,255,255,.9)) drop-shadow(.6px -.8px 0 rgba(70,45,10,.35))'
+EMBOSS = ('filter:drop-shadow(-1px 1.3px 0 rgba(255,251,240,.9)) drop-shadow(.9px -.9px 0 rgba(60,40,10,.42)) '
+          'drop-shadow(0 0 .6px rgba(60,40,10,.25))')
+JR_BOX = (1006, 6, 64, 80)          # JR in alto a destra (pagina), ingrandito da JR_ORIGIN
+JR_SCALE, JR_ORIGIN = 1.18, (1066, 12)
 
 
-def _font(size):
-    from PIL import ImageFont
-    return ImageFont.truetype(str(asset_dir() / 'fonts' / 'AllogistItalic.ttf'), max(1, round(size * 4)))
+def _dir():
+    return asset_dir() / 'imagegen' / 'calendario'
 
 
-def _ink(text, size):
-    """(larghezza, sopra la base, sotto la base) dell'inchiostro, in pixel design."""
-    x0, y0, x1, y1 = _font(size).getbbox(text, anchor='ls')
-    return (x1 - x0) / 4, -y0 / 4, y1 / 4
-
-
-def _title_fit(word, rows_top, fill_w=TITLE_FILL_W):
-    """(grandezza, x del centro della scritta, base) per riempire la fascia sopra le righe:
-    larga TITLE_FILL_W, o meno se l'altezza della fascia non basta; inchiostro centrato."""
-    x0, y0, x1, y1 = (v / 4 for v in _font(TITLE_SIZE).getbbox(word, anchor='ls'))
-    advance = _font(TITLE_SIZE).getlength(word) / 4
-    band = rows_top - TITLE_ROWS_GAP - TITLE_MARGIN_TOP
-    k = min(fill_w / (x1 - x0), band / (y1 - y0))
-    ink_top = TITLE_MARGIN_TOP + (band - (y1 - y0) * k) / 2
-    base = ink_top - y0 * k
-    shift = ((x0 + x1) / 2 - advance / 2) * k        # text-anchor middle centra l'avanzamento, non l'inchiostro
-    return TITLE_SIZE * k, DESIGN_W / 2 - shift, base, base + y1 * k
-
-
-ROW_SPAN = LOGO_RIGHT - 319.46          # larghezza del gruppo numero (2 cifre) + loghi, scala 1
-
-
-def _ink_bottom_between(word, size, t_x, base, lo, hi):
-    """Punto più basso delle lettere del titolo fra x=lo e x=hi (pagina).
-    Una "g" o una "p" conta solo se sta sopra le partite."""
-    import numpy as np
-    from PIL import Image, ImageDraw
-    font = _font(size)
-    x0, y0, x1, y1 = font.getbbox(word, anchor='ls')
-    img = Image.new('L', (x1 - x0 + 8, y1 - y0 + 8), 0)
-    ImageDraw.Draw(img).text((4 - x0, 4 - y0), word, font=font, fill=255, anchor='ls')
-    ink = np.asarray(img) > 64
-    start = t_x - font.getlength(word) / 4 / 2              # text-anchor middle
-    cols = [j for j in range(ink.shape[1]) if lo <= start + (j - 4 + x0) / 4 <= hi]
-    rows = np.where(ink[:, cols].any(axis=1))[0] if cols else []
-    if not len(rows):
-        return base
-    return max(base, base + (rows[-1] - 4 + y0) / 4)
-
-
-def fit_page(word, n):
-    """Titolo e righe definitivi: (titolo, righe); titolo = (grandezza, x, base, fondo lettere).
-    Le righe stanno a metà fra il fondo del titolo e il fondo pagina; del titolo conta
-    solo la parte sopra le partite (la "g" di gennaio a sinistra no, quella di maggio sì)."""
-    rows_top = title_layout(word, n)[3]
-    title = _title_fit(word, rows_top)
-    rows = layout(n, rows_top)
-    half = ROW_SPAN * rows[0][2] / 2
-    xs = [x for x, _b, _s, _w in rows]
-    anchor = _ink_bottom_between(word, title[0], title[1], title[2], min(xs) - half, max(xs) + half)
-    return title, layout(n, rows_top, (anchor, anchor))
-
-
-def _number_width(text, size):
-    return _font(size).getlength(text) / 4
-
-
-@lru_cache(maxsize=1)
-def _meta():
-    return json.loads((asset_dir() / 'canva' / 'calendar.json').read_text(encoding='utf-8'))
-
-
+# ------------------------------------------------------------------ dati
 def parse_matches(month, year, rows):
-    """rows: [{'day': 5, 'opponent': {...}, 'side': 'home'|'away'}] -> ordinate per giorno."""
+    """rows: [{'day': 5, 'opponent': {...}, 'side': 'home'|'away', 'competition': 'ita.1'}]
+    -> ordinate per giorno. La competizione è facoltativa (senza: niente simbolo)."""
     if not 1 <= int(month) <= 12:
         raise ValueError('Mese non valido.')
     if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_ROWS:
@@ -143,153 +75,257 @@ def parse_matches(month, year, rows):
             raise ValueError(f'Il giorno {day} non esiste in {MONTHS[int(month) - 1]}.')
         if row.get('side') not in ('home', 'away'):
             raise ValueError('Casa/trasferta non valido.')
-        out.append({'day': day, 'side': row['side'], 'opponent': row.get('opponent')})
+        comp = row.get('competition')
+        out.append({'day': day, 'side': row['side'], 'opponent': row.get('opponent'),
+                    'competition': comp if comp in COMPETITIONS else ''})
     return sorted(out, key=lambda r: r['day'])
 
 
+# ------------------------------------------------------------------ misure del testo
 @lru_cache(maxsize=1)
-def _title_box():
-    """(sopra, sotto la base) più grandi fra tutti i mesi, a grandezza Canva."""
-    inks = [_ink(word, TITLE_SIZE) for word in MONTHS]
-    return max(up for _w, up, _d in inks), max(max(0, down) for _w, _u, down in inks)
+def _anton():
+    from PIL import ImageFont
+    return ImageFont.truetype(str(asset_dir() / 'fonts' / 'Anton-Regular.ttf'), 100)
 
 
-def _title_at(k):
-    """(grandezza, base, fondo, inizio righe) col titolo a k volte la grandezza Canva."""
-    up, down = _title_box()
-    base = TITLE_TOP + up * k
-    bottom = base + down * k
-    return TITLE_SIZE * k, base, bottom, max(base, bottom - 20) + max(36, TITLE_GAP * k)
+def _text_w(s, size):
+    return _anton().getlength(s) * size / 100
 
 
-def title_layout(word, n):
-    """Titolo e righe si dividono la pagina, nelle proporzioni di Canva.
+def _glyphs(s, size):
+    """(alto, basso) del disegno delle lettere rispetto alla riga (line-height:1)."""
+    a, d = _anton().getmetrics()
+    bb = _anton().getbbox(s)
+    base = (100 - (a + d)) / 2 + a
+    return (base - a + bb[1]) * size / 100, (base - a + bb[3]) * size / 100
 
-    Il titolo è il più grande possibile finché le righe restano grandi almeno
-    quanto lui (in proporzione): con poche partite cresce fino a riempire la
-    larghezza, con tante si rimpicciolisce insieme alle righe.
-    Ritorna (grandezza, base, fondo, inizio righe)."""
-    width_at_canva, _u, _d = _ink(word, TITLE_SIZE)
-    k_max = min(TITLE_MAX_W / width_at_canva, TITLE_K[1])
-    k = k_max
-    while k > TITLE_K[0]:
-        rows_top = _title_at(k)[3]
-        if layout(n, rows_top)[0][2] >= k * ROWS_VS_TITLE:
+
+def _text_box_top(size):
+    """Inizio dello sfondo di una scritta in riga (line-height:1): l'oro parte da qui."""
+    a, d = _anton().getmetrics()
+    return (100 - (a + d)) / 2 * size / 100
+
+
+# ------------------------------------------------------------------ disposizione delle carte
+def _plan(n, box, gap=CARDS_GAP, cap=360, thr=.9):
+    """Larghezza delle carte e file: quella che le rende più grandi; con più file se restano
+    quasi grandi uguali (riempie meglio l'altezza)."""
+    top, bottom, left, right = box
+    best = None
+    for nr in range(1, 5):
+        if nr > n:
             break
-        k -= 0.01
-    return _title_at(max(k, TITLE_K[0]))
+        k = -(-n // nr)
+        if k == 1 and n > 1:
+            break
+        sizes = [n // nr + (1 if i < n % nr else 0) for i in range(nr)]
+        wh = ((bottom - top) - (nr - 1) * gap) / nr / RATIO
+        ww = (right - left - (k - 1) * gap) / k
+        w = min(wh, ww, {1: 440, 2: 400}.get(n, cap))
+        if best is None or w >= best[0] * thr:
+            best = (w, sizes)
+    return best
 
 
-def _column(n, rows_top, max_scale, title=None):
-    """Righe più grandi possibile nello spazio fra rows_top e il fondo (o fino a max_scale).
-    Con title = (fondo del titolo sopra le righe, idem) il blocco sta a metà fra il titolo
-    e il fondo pagina: stesso spazio sopra e sotto."""
-    room = ROWS_BOTTOM - rows_top
-    scale = min(max_scale, room / ((n - 1) * PITCH * ROW_H + ROW_H))
-    pitch = PITCH * ROW_H * scale
-    if n > 1:                                   # spazio avanzato: righe un po' più distanziate
-        pitch = max(pitch, min((room - ROW_H * scale) / (n - 1), PITCH_MAX * ROW_H * scale))
-    block = (n - 1) * pitch + ROW_H * scale
-    if title is None:
-        top = rows_top + (room - block) * BLOCK_UP
-    else:
-        # Fondo visibile della riga = linea dorata (ROW_LINE sotto la base), non ROW_DOWN.
-        base, ink_bottom = title
-        top = (base + DESIGN_H - (block - (ROW_DOWN - ROW_LINE) * scale)) / 2
-        top = max(top, ink_bottom + TITLE_ROWS_GAP)
-    first = top + ROW_UP * scale
-    return [first + k * pitch for k in range(n)], scale
+def layout(n, box):
+    """(larghezza carta, [(x, y)]): file centrate, le più lunghe al centro (7 = 2/3/2)."""
+    top, bottom, left, right = box
+    W, sizes = _plan(n, box)
+    H = W * RATIO
+    block = len(sizes) * H + (len(sizes) - 1) * CARDS_GAP
+    y0 = top + (bottom - top - block) / 2
+    order = sorted(range(len(sizes)), key=lambda i: (abs(i - (len(sizes) - 1) / 2), i))
+    rows = [0] * len(sizes)
+    for p, c in zip(order, sorted(sizes, reverse=True)):
+        rows[p] = c
+    out = []
+    for ri, cnt in enumerate(rows):
+        x0 = left + (right - left - (cnt * W + (cnt - 1) * CARDS_GAP)) / 2
+        out += [(x0 + j * (W + CARDS_GAP), y0 + ri * (H + CARDS_GAP)) for j in range(cnt)]
+    return W, out
 
 
-def layout(n, rows_top, title=None):
-    """[(centro x, linea di base, scala, larghezza max linea)] di ogni riga."""
-    if n < TWO_COLS:
-        bases, scale = _column(n, rows_top, ROW_MAX, title)
-        return [(GROUP_X, b, scale, LINE_MAX_W) for b in bases]
-    left = (n + 1) // 2
-    bases, scale = _column(left, rows_top, COL_SCALE, title)
-    return [(COL_CENTERS[k >= left], bases[k if k < left else k - left], scale, COL_LINE_W)
-            for k in range(n)]
+# ------------------------------------------------------------------ luce e oro
+@lru_cache(maxsize=1)
+def _sheen_uri():
+    """Riflesso dell'oro per tutta la pagina: dove batte il sole (fuori dalle strisce d'ombra
+    della finestra), un po' di più verso la finestra in alto a destra."""
+    import base64
+
+    import numpy as np
+    from PIL import Image
+    w, h = DESIGN_W // 2, DESIGN_H // 2
+    shade = np.asarray(Image.open(_dir() / 'ombre.png').convert('L').resize((w, h), Image.BILINEAR), np.float32) / 255
+    eff = 1 - SHADE_OP * (1 - shade)
+    lo, hi = np.percentile(eff, 3), np.percentile(eff, 97)
+    sun = np.clip((eff - lo) / (hi - lo), 0, 1)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    toward = np.clip(((xx / w) * .9 + (1 - yy / h) * .6) / 1.5, 0, 1)
+    k = sun ** 1.5 * (SHEEN_SUN + SHEEN_TOWARD * toward)
+    rgb = k[..., None] * np.array(SHEEN_COLOR, np.float32)
+    buf = io.BytesIO()
+    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).save(buf, 'PNG', optimize=True)
+    return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
 
 
-def _pattern(pid, file, rect):
-    x, y, w, h = rect
-    return (f'<pattern id="{pid}" patternUnits="userSpaceOnUse" x="{x}" y="{y}" width="{w}" height="{h}">'
-            f'<image href="{data_uri(asset_dir() / "canva" / file)}" width="{w}" height="{h}" '
-            f'preserveAspectRatio="none"/></pattern>')
+@lru_cache(maxsize=1)
+def _foil_uri():
+    return data_uri(asset_dir() / 'canva' / 'calendar_title_ink.png')
 
 
+def _gold(px, py, scale=1.0):
+    """Oro a caldo con il riflesso della pagina: (px, py) = angolo in alto a sinistra
+    dell'elemento sulla pagina, così il riflesso è uguale per tutti gli elementi."""
+    return (f'url({_sheen_uri()}) {-px / scale:.1f}px {-py / scale:.1f}px/{DESIGN_W / scale:.1f}px '
+            f'{DESIGN_H / scale:.1f}px no-repeat,url({_foil_uri()}) 40% 40%/500% auto,{GOLD_BASE};'
+            'background-blend-mode:screen,soft-light,normal')
+
+
+def _foil():
+    """Oro dei filetti della cornice."""
+    return ('linear-gradient(118deg,rgba(255,255,255,0) 22%,rgba(255,248,225,.75) 40%,rgba(255,255,255,0) 55%,'
+            'rgba(255,255,255,0) 70%,rgba(255,244,215,.4) 80%,rgba(255,255,255,0) 90%),'
+            f'url({_foil_uri()}) 35% 45%/600% auto')
+
+
+# ------------------------------------------------------------------ pezzi
+class _Masks:
+    """Maschere (loghi, simboli): ogni immagine una volta sola nel CSS."""
+
+    def __init__(self):
+        self.ids = {}
+
+    def cls(self, path):
+        key = str(path)
+        if key not in self.ids:
+            self.ids[key] = (f'mk{len(self.ids)}', path)
+        return self.ids[key][0]
+
+    def css(self):
+        return ''.join(f'.{c}{{-webkit-mask-image:url({data_uri(p)})}}' for c, p in self.ids.values())
+
+
+def _ab(x, y, inner, extra=''):
+    return f'<div style="position:absolute;left:{x:.1f}px;top:{y:.1f}px;{extra}">{inner}</div>'
+
+
+def _shape(masks, path, w, h, fill, extra=''):
+    return (f'<div class="{masks.cls(path)}" style="flex:0 0 auto;width:{w:.1f}px;height:{h:.1f}px;background:{fill};'
+            f'-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;{extra}"></div>')
+
+
+def _gold_text(s, size, px, py):
+    return (f'<span class="anton" style="font-size:{size:.1f}px;line-height:1;color:transparent;'
+            f'background:{_gold(px, py)};-webkit-background-clip:text;background-clip:text;{EMBOSS}">{esc(s)}</span>')
+
+
+def _ring(x, y, w, h, pad, radius, op=1):
+    return (f'<div class="foil ring" style="position:absolute;left:{x:.1f}px;top:{y:.1f}px;width:{w:.1f}px;height:{h:.1f}px;'
+            f'padding:{pad:.2f}px;border-radius:{radius};opacity:{op}"></div>')
+
+
+@lru_cache(maxsize=16)
+def _ratio(file):
+    from PIL import Image
+    w, h = Image.open(asset_dir() / 'canva' / 'classifica' / file).size
+    return w / h
+
+
+def _card(masks, match, x, y, W, rot, z):
+    """Carta: numero, logo grande e competizione in oro; dietro il logo gigante tono su tono."""
+    u, H = W / 300, W * RATIO
+    th = math.radians(rot)
+
+    def page_xy(lx, ly):                     # punto della carta -> pagina (carta ruotata sul centro)
+        dx, dy = lx - W / 2, ly - H / 2
+        return (x + W / 2 + dx * math.cos(th) - dy * math.sin(th),
+                y + H / 2 + dx * math.sin(th) + dy * math.cos(th))
+
+    opp = match['opponent'] or {}
+    logo = team_logo(opp.get('name', ''), opp.get('id', ''))
+    inner = (f'<div class="lino"></div>'
+             # logo gigante tono su tono, un po' ruotato, dentro la cornice
+             f'<div style="position:absolute;left:{21 * u:.1f}px;top:{21 * u:.1f}px;width:{W - 42 * u:.1f}px;'
+             f'height:{H - 42 * u:.1f}px;border-radius:{6 * u:.1f}px;overflow:hidden">'
+             + _ab(W / 2 - 21 * u - 320 * u, H / 2 - 21 * u - 320 * u, _shape(masks, logo, 640 * u, 640 * u, GOLD),
+                   'transform:rotate(-9deg);opacity:.065') + '</div>'
+             + _ring(13 * u, 13 * u, W - 26 * u, H - 26 * u, 1.6 * u, f'{8 * u:.1f}px')
+             + _ring(19 * u, 19 * u, W - 38 * u, H - 38 * u, .7 * u, f'{5 * u:.1f}px', .8))
+    # logo grande al centro
+    s = 220 * u
+    lx, ly = W / 2 - s / 2, H / 2 + 4 * u - s / 2
+    inner += _ab(lx, ly, _shape(masks, logo, s, s, _gold(*page_xy(lx, ly))), PRESS)
+    # numero del giorno
+    size = 72 * u
+    inner += _ab(32 * u, 30 * u, _gold_text(str(match['day']), size, *page_xy(32 * u, 30 * u + _text_box_top(size))))
+    # competizione
+    mark = MARKS.get(match.get('competition') or '')
+    if mark:
+        h = 46 * u
+        w = h * min(1.0, _ratio(mark))
+        mx, my = W - 32 * u - w, H - 34 * u - h
+        inner += (f'<div style="position:absolute;right:{32 * u:.1f}px;bottom:{34 * u:.1f}px;{PRESS}">'
+                  + _shape(masks, asset_dir() / 'canva' / 'classifica' / mark, w, h, _gold(*page_xy(mx, my))) + '</div>')
+    face = (f'<div class="face" style="--r:{15 * u:.1f}px"><div class="grain"></div>{inner}<div class="bow"></div></div>')
+    return (f'<div class="card" style="left:{x:.1f}px;top:{y:.1f}px;width:{W:.1f}px;height:{H:.1f}px;z-index:{z};'
+            f'transform:rotate({rot}deg)">{face}</div>')
+
+
+def _jr():
+    """JR nello stesso oro, solo un'ombra scura morbida."""
+    x, y, w, h = JR_BOX
+    ox, oy = JR_ORIGIN
+    px, py = ox + (x - ox) * JR_SCALE, oy + (y - oy) * JR_SCALE      # angolo dell'elemento ingrandito
+    return (f'<div style="position:absolute;inset:0;z-index:110;transform-origin:{ox}px {oy}px;transform:scale({JR_SCALE});'
+            f'filter:drop-shadow(.5px .8px .8px rgba(60,40,10,.28))">'
+            f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;background:{_gold(px, py, JR_SCALE)};'
+            f'-webkit-mask:url({data_uri(asset_dir() / "canva" / "jr_gold_overlay.png")}) {-x}px {-y}px/'
+            f'{DESIGN_W}px {DESIGN_H}px no-repeat"></div></div>')
+
+
+# ------------------------------------------------------------------ pagina
 def build_html(*, month, matches, **_):
-    meta = _meta()
-    title = meta['title']
-    word = MONTHS[int(month) - 1]
-    half = len(SPLIT[word])
-    canva = asset_dir() / 'canva'
-    deco = meta['row']
-    deco_uri = data_uri(canva / deco['file'])
-    size = meta['logo_size']
-    n = len(matches)
+    word = MONTHS[int(month) - 1].upper()
+    masks = _Masks()
 
-    # Titolo: la texture oro segue grandezza e posizione della scritta.
-    (t_size, t_x, t_base, _t_ink_bottom), rows_layout = fit_page(word, n)
-    k = t_size / title['size']
-    x, y, w, h = title['ink_rect']
-    cx, b0 = title['center'], title['base']
-    ink_rect = (t_x + (x - cx) * k, t_base + (y - b0) * k, w * k, h * k)
-    defs = [_pattern('gold', title['ink'], ink_rect)]
-    body = [f'<text x="{t_x}" y="{t_base}" text-anchor="middle" font-family="Allogist" '
-            f'font-style="italic" font-size="{t_size}" style="{FONT_FEATURES}"><tspan fill="{title["color"]}">{esc(word[:half])}</tspan>'
-            f'<tspan fill="url(#gold)">{esc(word[half:])}</tspan></text>']
+    # Mese: largo al massimo TITLE_MAX_W, centrato.
+    size = min(TITLE_MAX_SIZE, TITLE_MAX_W / _text_w(word, 1))
+    g0, g1 = _glyphs(word, size)
+    tx = (DESIGN_W - _text_w(word, size)) / 2
+    head = (f'<div style="position:absolute;left:0;right:0;top:{TITLE_TOP - g0:.1f}px;display:flex;'
+            f'justify-content:center;align-items:center">'
+            + _gold_text(word, size, tx, TITLE_TOP - g0) + '</div>')
 
-    # Righe: giorni a due cifre, gruppo centrato sul numero più largo del mese.
-    days = [f'{m["day"]:02d}' for m in matches]
-    widest = max(_number_width(d, meta['rows'][0]['size']) for d in days)
-    pivot = (DAY_RIGHT - widest + LOGO_RIGHT) / 2
-
-    logo_ids = {}
-    for k_row, ((gx, base, scale, line_w), match, day) in enumerate(zip(rows_layout, matches, days)):
-        ref = meta['rows'][k_row % len(meta['rows'])]          # texture e misure della riga Canva
-        r0 = ref['base']
-        defs.append(_pattern(f'd{k_row}', ref['ink'], ref['ink_rect']))
-        juve = ('Juventus', '111')
-        opp = (match['opponent']['name'], match['opponent'].get('id', ''))
-        pair = (juve, opp) if match['side'] == 'home' else (opp, juve)
-        logos = []
-        for lx, (name, team_id) in zip(meta['logo_x'], pair):
-            if name not in logo_ids:
-                logo_ids[name] = f'l{len(logo_ids)}'
-                defs.append(f'<mask id="{logo_ids[name]}" mask-type="alpha" maskContentUnits="objectBoundingBox">'
-                            f'<image href="{data_uri(team_logo(name, team_id))}" width="1" height="1" '
-                            f'preserveAspectRatio="none"/></mask>')
-            logos.append(f'<rect x="{lx}" y="{ref["logo_top"]}" width="{size}" height="{size}" '
-                         f'fill="{meta["logo_color"]}" mask="url(#{logo_ids[name]})"/>')
-
-        # Barretta in scala con la riga; linea dorata allungata solo fin dove c'è spazio.
-        deco_img = (f'<image href="{deco_uri}" x="{deco["x"]}" y="{r0 + deco["dy"]}" width="{deco["w"]}" '
-                    f'height="{deco["h"]}" preserveAspectRatio="none"')
-        cut = r0 + deco['dy'] + deco['h'] - 10
-        line_sx = min(scale, line_w / deco['w'])
-        line_x = deco['x'] + deco['w'] / 2
-        shift = gx - GROUP_X                                    # colonna: tutto spostato in orizzontale
-        defs.append(f'<clipPath id="line{k_row}"><rect x="0" y="{cut}" width="{DESIGN_W}" height="20"/></clipPath>'
-                    f'<clipPath id="bar{k_row}"><rect x="0" y="0" width="{DESIGN_W}" height="{cut}"/></clipPath>')
-        body.append(
-            f'<g transform="translate({line_x + shift} {base}) scale({line_sx} {scale}) translate({-line_x} {-r0})">'
-            f'{deco_img} clip-path="url(#line{k_row})"/></g>'
-            f'<g transform="translate({gx} {base}) scale({scale}) translate({-pivot} {-r0})">'
-            f'{deco_img} clip-path="url(#bar{k_row})"/>'
-            f'<text x="{DAY_RIGHT}" y="{r0}" text-anchor="end" font-family="Allogist" font-style="italic" '
-            f'style="{FONT_FEATURES}" font-size="{ref["size"]}" fill="url(#d{k_row})">{day}</text>{"".join(logos)}</g>'
-        )
-
+    W, spots = layout(len(matches), (TITLE_TOP + (g1 - g0) + TITLE_GAP, CARDS_BOTTOM, CARDS_LEFT, CARDS_RIGHT))
+    cards = ''.join(_card(masks, m, x, y, W, ROT[i % len(ROT)], i + 1) for i, (m, (x, y)) in enumerate(zip(matches, spots)))
+    jr = _jr()
+    d = _dir()
     return f'''<!doctype html><html><head><meta charset="utf-8"><style>
-*{{margin:0;padding:0}}
+*{{margin:0;padding:0;box-sizing:border-box}}
 html,body{{width:{DESIGN_W}px;height:{DESIGN_H}px;overflow:hidden;background:#fff}}
-@font-face{{font-family:'Allogist';font-style:italic;src:url({data_uri(asset_dir() / 'fonts' / 'AllogistItalic.ttf')})}}
-svg{{position:absolute;left:0;top:0}}
+@font-face{{font-family:'Anton';src:url({data_uri(asset_dir() / 'fonts' / 'Anton-Regular.ttf')})}}
+.anton{{font-family:'Anton';white-space:nowrap}}
+.card{{position:absolute}}
+.face{{position:absolute;inset:0;border-radius:var(--r);overflow:hidden;background:{CREAM};
+  box-shadow:inset 1px -1px 0 rgba(255,255,255,.95),inset -1px 1px 0 rgba(120,95,60,.10),
+  0 0 0 .6px rgba(90,70,40,.4),-1px 1px 0 0 #E2D8C4,-2px 2px 0 0 #CFC2A8,
+  -3px 4px 2px 0 rgba(60,40,15,.32),-9px 13px 10px -3px rgba(60,40,15,.28),-22px 32px 34px -12px rgba(60,40,15,.24)}}
+.grain{{position:absolute;inset:0;background:url({data_uri(asset_dir() / 'canva' / 'calendar_bg.png')}) 50% 50%/300% auto;
+  mix-blend-mode:multiply;opacity:.45}}
+.lino{{position:absolute;inset:0;background:url({data_uri(d / 'lino.png')}) 0 0/192px 192px;mix-blend-mode:multiply;opacity:.28}}
+.bow{{position:absolute;inset:0;background:
+  radial-gradient(120% 80% at 85% 0%,rgba(255,255,255,.35),rgba(255,255,255,0) 55%),
+  linear-gradient(225deg,rgba(255,255,255,0) 40%,rgba(80,60,30,.06))}}
+.foil{{background:{_foil()}}}
+.ring{{-webkit-mask:linear-gradient(#000,#000) content-box,linear-gradient(#000,#000);-webkit-mask-composite:xor;mask-composite:exclude}}
+.shade{{position:absolute;inset:0;background:url({data_uri(d / 'ombre.png')}) 0 0/100% 100%;mix-blend-mode:multiply;
+  pointer-events:none;z-index:100;opacity:{SHADE_OP}}}
+{masks.css()}
 </style></head><body>
-<img src="{data_uri(canva / meta['bg'])}" style="position:absolute;left:0;top:0;width:{DESIGN_W}px;height:{DESIGN_H}px">
-<svg width="{DESIGN_W}" height="{DESIGN_H}" viewBox="0 0 {DESIGN_W} {DESIGN_H}"><defs>{''.join(defs)}</defs>{''.join(body)}</svg>
+<img src="{data_uri(d / 'carta.jpg')}" style="position:absolute;left:0;top:0;width:{DESIGN_W}px;height:{DESIGN_H}px">
+<div style="position:absolute;inset:0">{head}{cards}</div>
+<div class="shade"></div>
+{jr}
 </body></html>'''
 
 

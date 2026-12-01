@@ -67,7 +67,7 @@ function buildPayload(ghost=false) {
   if (kind === 'cal') {
     return {v:1, action:'render', session, data:{
       kind:'cal', month:calMonth, year:Number($('calYear').value),
-      matches:calRows.map(r => ({day:Number(r.day), side:r.side, opponent:{name:r.team}}))
+      matches:calRows.map(r => ({day:Number(r.day), side:r.side, opponent:{name:r.team}, competition:r.competition || ''}))
     }};
   }
   if (kind === 'jr' && jrb.style === 'collage') {

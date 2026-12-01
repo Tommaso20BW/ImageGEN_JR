@@ -105,6 +105,10 @@
 .cal-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:12px;padding:4px;border-radius:14px;background:var(--surface2)}
 .cal-seg button{min-height:44px;border:0;border-radius:11px;background:none;color:var(--muted);font:inherit;font-weight:800;font-size:15px;cursor:pointer}
 .cal-seg button.on{background:var(--text);color:var(--bg)}
+.cal-comp{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cal-comp::-webkit-scrollbar{display:none}
+.cal-comp button{flex:0 0 auto;min-height:38px;border:0;border-radius:19px;background:var(--surface2);color:var(--muted);font:inherit;font-weight:800;font-size:13px;padding:0 14px;cursor:pointer;white-space:nowrap}
+.cal-comp button.on{background:var(--text);color:var(--bg)}
 .cal-sh-btns{display:grid;grid-template-columns:1fr 2fr;gap:10px}
 .cal-sh-btns .btn{min-height:52px}
 .cal-sh-btns.solo{grid-template-columns:1fr}
