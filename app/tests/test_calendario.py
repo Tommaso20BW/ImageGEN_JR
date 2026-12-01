@@ -17,6 +17,17 @@ class PartiteTest(unittest.TestCase):
                 {'day': 2, 'side': 'home', 'opponent': {'name': 'Milan'}, 'competition': 'boh'}]
         self.assertEqual([r['competition'] for r in C.parse_matches(12, 2026, rows)], ['', ''])
 
+    def test_turno_corto(self):
+        for text, label in (('14', '14ª'), ('14ª', '14ª'), ('3°', '3ª'), ('6a', '6ª'), (' 1/8 ', '1/8'),
+                            ('finale', 'FINALE'), ('playoff', 'PLAYOFF'), ('', ''), (None, ''), ('0', '0')):
+            self.assertEqual(C.round_label(text), label)
+        self.assertLessEqual(len(C.round_label('Ottavi di finale')), C.ROUND_MAX_LEN)
+
+    def test_turno_nelle_partite(self):
+        rows = [{'day': 3, 'side': 'home', 'opponent': {'name': 'Inter'}, 'round': '14'},
+                {'day': 5, 'side': 'away', 'opponent': {'name': 'Milan'}}]
+        self.assertEqual([r['round'] for r in C.parse_matches(12, 2026, rows)], ['14ª', ''])
+
     def test_giorno_che_non_esiste(self):
         with self.assertRaises(ValueError):
             C.parse_matches(2, 2026, [{'day': 30, 'side': 'home', 'opponent': {'name': 'Inter'}}])
@@ -53,6 +64,22 @@ class SimboliTest(unittest.TestCase):
             w, h = C.mark_size(ratio)
             self.assertAlmostEqual(w / h, ratio, places=6)
             self.assertAlmostEqual(max(w, h), C.MARK_MAX, places=6)
+
+
+class AngoliTest(unittest.TestCase):
+    def test_casa_e_aereo(self):
+        for side in ('home', 'away'):
+            uri, ratio = C._side_icon(side)
+            self.assertTrue(uri.startswith('data:image/svg+xml,'))
+            self.assertGreater(ratio, .5)
+            self.assertLess(ratio, 2)
+        self.assertIn('rotate', C._side_icon('away')[0])      # aereo inclinato
+
+    def test_turno_lungo_piu_piccolo(self):
+        self.assertEqual(C.round_size('1/8'), C.ROUND_SIZE)
+        self.assertLess(C.round_size('PLAYOFFS'), C.ROUND_SIZE + 1e-9)
+        w = C._text_w('WWWWWWWW', C.round_size('WWWWWWWW'), 'serif') + 8 * C.ROUND_TRACK * C.round_size('WWWWWWWW')
+        self.assertLessEqual(w, C.ROUND_MAX_W + 1e-6)
 
 
 if __name__ == '__main__':

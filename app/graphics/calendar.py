@@ -2,9 +2,10 @@
 
 Regole (approvate a dicembre 2026):
   - in alto il mese in maiuscolo (Anton), in oro a caldo, largo al massimo 880 px;
-  - una carta per partita: numero del giorno in alto a sinistra, logo dell'avversario
-    grande al centro, simbolo della competizione in basso a destra; dietro, lo stesso
-    logo gigante tono su tono e un po' ruotato, carta con trama di lino;
+  - una carta per partita: numero del giorno in alto a sinistra, casa o aereo in alto a
+    destra, turno (14ª, 1/8, FINALE) in basso a sinistra, simbolo della competizione in basso
+    a destra, logo dell'avversario grande al centro; dietro, lo stesso logo gigante tono su
+    tono e un po' ruotato, carta con trama di lino;
   - un solo oro scuro per tutto (mese, numeri, loghi, competizioni, JR);
   - file dispari: le più lunghe al centro (7 partite = 2/3/2);
   - foto della carta con la luce di una finestra (strisce d'ombra leggere che passano anche
@@ -14,6 +15,7 @@ Regole (approvate a dicembre 2026):
 import calendar as cal
 import io
 import math
+import re
 from functools import lru_cache
 
 from graphics.common import DESIGN_H, DESIGN_W, asset_dir, data_uri, esc, render_html, team_logo
@@ -33,6 +35,21 @@ COMPETITIONS = set(MARKS) | {'club.friendly'}
 # (MARK_CENTER = distanza dal bordo destro e dal fondo della carta)
 MARK_SIZE, MARK_MAX = 42, 48
 MARK_CENTER = (55, 57)
+# Un elemento per angolo, tutti attaccati allo stesso rettangolo interno (i margini del numero):
+#   alto sinistra il giorno, alto destra casa o aereo, basso sinistra il turno corto
+#   (14ª, 1/8, FINALE...) in Oranienbaum, basso destra la competizione.
+# Casa e aereo (inclinato verso l'alto a destra): icone Material (licenza Apache 2.0), alte
+# SIDE_H del numero, nell'angolo: stessa distanza (SIDE_EDGE) dal bordo di sopra e da quello destro.
+SIDE_ICONS = {
+    'home': ('2 3 20 17', 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z', ''),
+    'away': ('2.1 4.13 17.06 17.06', 'M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19'
+             'l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z', 'rotate(45 12 12)'),
+}
+SIDE_EDGE = 24
+SIDE_H = .62
+ROUND_FONT = 'Oranienbaum-Regular.ttf'
+ROUND_SIZE, ROUND_TRACK, ROUND_MAX_W = 26, .06, 150
+ROUND_MAX_LEN = 8
 
 # Titolo
 TITLE_TOP = 62              # dall'alto alle lettere
@@ -63,8 +80,8 @@ def _dir():
 
 # ------------------------------------------------------------------ dati
 def parse_matches(month, year, rows):
-    """rows: [{'day': 5, 'opponent': {...}, 'side': 'home'|'away', 'competition': 'ita.1'}]
-    -> ordinate per giorno. La competizione è facoltativa (senza: niente simbolo)."""
+    """rows: [{'day': 5, 'opponent': {...}, 'side': 'home'|'away', 'competition': 'ita.1', 'round': '14ª giornata'}]
+    -> ordinate per giorno. Competizione e turno sono facoltativi (senza: niente simbolo / niente scritta)."""
     if not 1 <= int(month) <= 12:
         raise ValueError('Mese non valido.')
     if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_ROWS:
@@ -82,33 +99,54 @@ def parse_matches(month, year, rows):
             raise ValueError('Casa/trasferta non valido.')
         comp = row.get('competition')
         out.append({'day': day, 'side': row['side'], 'opponent': row.get('opponent'),
-                    'competition': comp if comp in COMPETITIONS else ''})
+                    'competition': comp if comp in COMPETITIONS else '', 'round': round_label(row.get('round'))})
     return sorted(out, key=lambda r: r['day'])
 
 
+def round_label(text):
+    """Turno come sulla carta: maiuscolo, al massimo ROUND_MAX_LEN caratteri; un numero da solo
+    (anche 14° o 14a) diventa la giornata 14ª."""
+    label = ' '.join(str(text or '').split()).upper()
+    day = re.fullmatch(r'(\d{1,2})\s*[ªº°A]?', label)
+    return f'{int(day[1])}ª' if day and int(day[1]) else label[:ROUND_MAX_LEN]
+
+
 # ------------------------------------------------------------------ misure del testo
-@lru_cache(maxsize=1)
-def _anton():
+FONTS = {'anton': 'Anton-Regular.ttf', 'serif': ROUND_FONT}
+
+
+@lru_cache(maxsize=4)
+def _font(kind='anton'):
     from PIL import ImageFont
-    return ImageFont.truetype(str(asset_dir() / 'fonts' / 'Anton-Regular.ttf'), 100)
+    return ImageFont.truetype(str(asset_dir() / 'fonts' / FONTS[kind]), 100)
 
 
-def _text_w(s, size):
-    return _anton().getlength(s) * size / 100
+def _anton():
+    return _font('anton')
 
 
-def _glyphs(s, size):
+def _text_w(s, size, kind='anton'):
+    return _font(kind).getlength(s) * size / 100
+
+
+def _glyphs(s, size, kind='anton'):
     """(alto, basso) del disegno delle lettere rispetto alla riga (line-height:1)."""
-    a, d = _anton().getmetrics()
-    bb = _anton().getbbox(s)
+    a, d = _font(kind).getmetrics()
+    bb = _font(kind).getbbox(s)
     base = (100 - (a + d)) / 2 + a
     return (base - a + bb[1]) * size / 100, (base - a + bb[3]) * size / 100
 
 
-def _text_box_top(size):
+def _text_box_top(size, kind='anton'):
     """Inizio dello sfondo di una scritta in riga (line-height:1): l'oro parte da qui."""
-    a, d = _anton().getmetrics()
+    a, d = _font(kind).getmetrics()
     return (100 - (a + d)) / 2 * size / 100
+
+
+def _ink_x(s, size, kind='anton'):
+    """(sinistra, destra) del disegno delle lettere rispetto all'inizio della scritta."""
+    bb = _font(kind).getbbox(s)
+    return bb[0] * size / 100, bb[2] * size / 100
 
 
 # ------------------------------------------------------------------ disposizione delle carte
@@ -220,8 +258,8 @@ def _shape(masks, path, w, h, fill, extra=''):
             f'-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;{extra}"></div>')
 
 
-def _gold_text(s, size, px, py):
-    return (f'<span class="anton" style="font-size:{size:.1f}px;line-height:1;color:transparent;'
+def _gold_text(s, size, px, py, extra='', cls='anton'):
+    return (f'<span class="{cls}" style="font-size:{size:.1f}px;line-height:1;color:transparent;{extra}'
             f'background:{_gold(px, py)};-webkit-background-clip:text;background-clip:text;{EMBOSS}">{esc(s)}</span>')
 
 
@@ -245,11 +283,32 @@ def _mark(file):
     return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode(), im.width / im.height
 
 
+def _area_box(ratio, size, most):
+    w, h = size * math.sqrt(ratio), size / math.sqrt(ratio)
+    k = min(1.0, most / max(w, h))
+    return w * k, h * k
+
+
 def mark_size(ratio):
     """Larghezza e altezza del simbolo (unità carta): stessa area per tutti, nessun lato oltre MARK_MAX."""
-    w, h = MARK_SIZE * math.sqrt(ratio), MARK_SIZE / math.sqrt(ratio)
-    k = min(1.0, MARK_MAX / max(w, h))
-    return w * k, h * k
+    return _area_box(ratio, MARK_SIZE, MARK_MAX)
+
+
+@lru_cache(maxsize=2)
+def _side_icon(side):
+    """Casa o aereo come immagine SVG ritagliata sul disegno: (immagine, larghezza/altezza)."""
+    from urllib.parse import quote
+    box, path, turn = SIDE_ICONS[side]
+    w, h = (float(v) for v in box.split()[2:])
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}"><path d="{path}"'
+           + (f' transform="{turn}"' if turn else '') + '/></svg>')
+    return 'data:image/svg+xml,' + quote(svg), w / h
+
+
+def round_size(label):
+    """Grandezza del turno (unità carta): ROUND_SIZE, più piccolo se non sta in ROUND_MAX_W."""
+    per = _text_w(label, 1, 'serif') + len(label) * ROUND_TRACK
+    return min(ROUND_SIZE, ROUND_MAX_W / per) if per else ROUND_SIZE
 
 
 def _card(masks, match, x, y, W, rot, z):
@@ -276,15 +335,31 @@ def _card(masks, match, x, y, W, rot, z):
     s = 220 * u
     lx, ly = W / 2 - s / 2, H / 2 + 4 * u - s / 2
     inner += _ab(lx, ly, _shape(masks, logo, s, s, _gold(*page_xy(lx, ly))), PRESS)
-    # numero del giorno
-    size = 72 * u
-    inner += _ab(32 * u, 30 * u, _gold_text(str(match['day']), size, *page_xy(32 * u, 30 * u + _text_box_top(size))))
-    # competizione
+    # alto sinistra: numero del giorno; il suo disegno fa da margine per gli altri tre angoli
+    day, size = str(match['day']), 72 * u
+    inner += _ab(32 * u, 30 * u, _gold_text(day, size, *page_xy(32 * u, 30 * u + _text_box_top(size))))
+    top, bottom = _glyphs(day, size)
+    left = _ink_x(day, size)[0]
+    side, foot = 32 * u + left, H - 30 * u - top
+    # alto destra: casa o aereo, lontano uguale dal bordo di sopra e da quello destro
+    uri, ratio = _side_icon(match['side'])
+    h = (bottom - top) * SIDE_H
+    w = h * ratio
+    sx, sy = W - SIDE_EDGE * u - w, SIDE_EDGE * u
+    inner += _ab(sx, sy, _shape(masks, uri, w, h, _gold(*page_xy(sx, sy))), PRESS)
+    # basso sinistra: turno, con il fondo delle lettere sul margine di sotto
+    label = match.get('round') or ''
+    if label:
+        rs = round_size(label) * u
+        rx, ry = side - _ink_x(label, rs, 'serif')[0], foot - _glyphs(label, rs, 'serif')[1]
+        inner += _ab(rx, ry, _gold_text(label, rs, *page_xy(rx, ry + _text_box_top(rs, 'serif')),
+                                           f'letter-spacing:{ROUND_TRACK}em;', 'serif'))
+    # basso destra: competizione, sullo stesso margine di sotto
     mark = MARKS.get(match.get('competition') or '')
     if mark:
         uri, ratio = _mark(mark)
         w, h = (v * u for v in mark_size(ratio))
-        mx, my = W - MARK_CENTER[0] * u - w / 2, H - MARK_CENTER[1] * u - h / 2
+        mx, my = W - side - w, foot - h
         inner += _ab(mx, my, _shape(masks, uri, w, h, _gold(*page_xy(mx, my))), PRESS)
     face = (f'<div class="face" style="--r:{15 * u:.1f}px"><div class="grain"></div>{inner}<div class="bow"></div></div>')
     return (f'<div class="card" style="left:{x:.1f}px;top:{y:.1f}px;width:{W:.1f}px;height:{H:.1f}px;z-index:{z};'
@@ -325,6 +400,8 @@ def build_html(*, month, matches, **_):
 html,body{{width:{DESIGN_W}px;height:{DESIGN_H}px;overflow:hidden;background:#fff}}
 @font-face{{font-family:'Anton';src:url({data_uri(asset_dir() / 'fonts' / 'Anton-Regular.ttf')})}}
 .anton{{font-family:'Anton';white-space:nowrap}}
+@font-face{{font-family:'Oranienbaum';src:url({data_uri(asset_dir() / 'fonts' / ROUND_FONT)})}}
+.serif{{font-family:'Oranienbaum';white-space:nowrap}}
 .card{{position:absolute}}
 .face{{position:absolute;inset:0;border-radius:var(--r);overflow:hidden;background:{CREAM};
   box-shadow:inset 1px -1px 0 rgba(255,255,255,.95),inset -1px 1px 0 rgba(120,95,60,.10),

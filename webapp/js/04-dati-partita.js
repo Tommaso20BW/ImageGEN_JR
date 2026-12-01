@@ -537,7 +537,7 @@ async function fillCalendarFromFixtures() {
   if (calRows.some(r => r.day || r.team)) return;           // nel frattempo modificato a mano
   if (found.length) {
     calRows = found.slice(0, CAL_MAX).map(m => ({day:String(Number(m.date.slice(8))), team:m.opponent || '', side:m.side,
-      competition:m.competition || ''}));
+      competition:m.competition || '', round:m.round || ''}));
   }
   renderCalRows();
   renderSteps();

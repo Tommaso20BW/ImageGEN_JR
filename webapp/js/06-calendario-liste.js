@@ -1,9 +1,10 @@
 /* Mini App ImageGen JR. File caricati in ordine da index.html: l'ordine conta. */
 /* ---------- Calendario: griglia del mese ---------- */
 // Una partita per giorno: tocco sul giorno (o sulla riga dell'elenco) -> pannello dal basso
-// con avversario (ricerca), Casa/Trasferta e competizione (simbolo sulla carta; nessuna = niente simbolo).
+// con avversario (ricerca), Casa/Trasferta, competizione (simbolo sulla carta; nessuna = niente simbolo)
+// e turno (14 = 14ª giornata, 1/8, FINALE...; vuoto = niente scritta).
 const CAL_DOW = ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
-let calEdit = null;   // {day, team, side, competition, isNew} mentre il pannello è aperto
+let calEdit = null;   // {day, team, side, competition, round, isNew} mentre il pannello è aperto
 
 function calYearMonth() { return [Number($('calYear').value) || new Date().getFullYear(), calMonth || 1]; }
 function calTeam(name) { return teams.find(t => t.name === name) || findTeamByName(name) || null; }
@@ -36,10 +37,12 @@ function renderCalRows() {
 function openCalSheet(day) {
   const [y, m] = calYearMonth();
   const row = calRows.find(r => Number(r.day) === day);
-  calEdit = {day, team: row ? row.team : '', side: row ? row.side : 'home', competition: row ? row.competition || '' : '', isNew: !row};
+  calEdit = {day, team: row ? row.team : '', side: row ? row.side : 'home', competition: row ? row.competition || '' : '',
+    round: row ? row.round || '' : '', isNew: !row};
   const w = CAL_DOW[new Date(y, m - 1, day).getDay()];
   $('calShTitle').textContent = `${w.charAt(0).toUpperCase()}${w.slice(1)} ${day} ${CAL_MONTHS[m - 1].toLowerCase()}`;
   $('calShQ').value = row ? displayTeamName(row.team) : '';
+  $('calShRound').value = calEdit.round;
   $('calShDel').hidden = !row;
   $('calShDel').parentElement.classList.toggle('solo', !row);
   $('calShErr').textContent = '';
@@ -97,6 +100,7 @@ function initCalendarSheet() {
     $('calShErr').textContent = '';
     calSheetSync();
   });
+  $('calShRound').addEventListener('input', () => { calEdit.round = $('calShRound').value; });
   $('calSh').querySelectorAll('.cal-seg button').forEach(b => b.addEventListener('click', () => {
     calEdit.side = b.dataset.side; haptic('select'); calSheetSync();
   }));
@@ -116,7 +120,8 @@ function initCalendarSheet() {
     if (!calEdit.team) { $('calShErr').textContent = 'Scegli l’avversario dall’elenco.'; return; }
     if (calEdit.isNew && calRows.length >= CAL_MAX) { $('calShErr').textContent = `Al massimo ${CAL_MAX} partite.`; return; }
     calRows = calRows.filter(r => Number(r.day) !== calEdit.day);
-    calRows.push({day: String(calEdit.day), team: calEdit.team, side: calEdit.side, competition: calEdit.competition});
+    calRows.push({day: String(calEdit.day), team: calEdit.team, side: calEdit.side, competition: calEdit.competition,
+      round: calEdit.round.trim()});
     calRows.sort((a, b) => a.day - b.day);
     haptic('success');
     clearError();

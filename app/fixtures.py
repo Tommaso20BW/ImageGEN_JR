@@ -152,13 +152,43 @@ def _competition(slug):
     return 'club.friendly' if 'friendly' in slug.lower() else slug
 
 
+# Turno corto per la carta del calendario: fasi a eliminazione dal nome ESPN (seasonType.name);
+# campionato e fase a girone/lega contati in ordine di data (14ª). Amichevoli e fasi ignote: niente.
+KNOCKOUT = {'roundof64': '1/32', 'roundof32': '1/16', 'roundof16': '1/8', 'quarterfinal': '1/4',
+            'quarterfinals': '1/4', 'semifinal': '1/2', 'semifinals': '1/2', 'final': 'FINALE',
+            'playoff': 'PLAYOFF', 'playoffs': 'PLAYOFF', 'knockoutplayoffs': 'PLAYOFF',
+            'knockoutroundplayoffs': 'PLAYOFF', 'playoffround': 'PLAYOFF'}
+COUNTED = {'leaguephase', 'groupstage', 'regularseason'}
+
+
+def rounds(events):
+    """{id partita: turno corto}. Una giornata rinviata sposta il conto: si corregge a mano."""
+    out, counted = {}, {}
+    for event in sorted(events, key=lambda e: e.get('date') or ''):
+        slug = (event.get('league') or {}).get('slug', '')
+        if 'friendly' in str(slug).lower():
+            continue
+        phase = event.get('seasonType') or {}
+        name = str(phase.get('name') or '')
+        key = re.sub(r'[^a-z0-9]', '', name.lower())
+        if key in KNOCKOUT:
+            out[str(event.get('id'))] = KNOCKOUT[key]
+        elif key in COUNTED or (name and name == (event.get('season') or {}).get('displayName')):
+            group = (slug, (event.get('season') or {}).get('year'), phase.get('id') or name)
+            counted[group] = counted.get(group, 0) + 1
+            out[str(event.get('id'))] = f'{counted[group]}ª'
+    return out
+
+
 def matches(rows, start=None, end=None, session=None):
     """Partite Juventus fra start ed end (datetime con fuso), ordinate per data.
 
     rows = squadre del catalogo loghi (nome + alias) per riconoscere gli avversari.
     """
     out = []
-    for event in _fetch(session):
+    events = _fetch(session)
+    turn = rounds(events)
+    for event in events:
         comp = (event.get('competitions') or [{}])[0]
         teams = comp.get('competitors') or []
         juve = next((t for t in teams if str(t.get('team', {}).get('id')) == JUVENTUS_ID), None)
@@ -177,6 +207,7 @@ def matches(rows, start=None, end=None, session=None):
             'date': local.strftime('%Y-%m-%d'),
             'time': local.strftime('%H:%M'),
             'competition': _competition((event.get('league') or {}).get('slug', '')),
+            'round': turn.get(str(event.get('id')), ''),
             'side': 'home' if home else 'away',
             'opponent': _catalog_name(espn_team, rows),
             'opponent_espn': espn_team.get('displayName', ''),
