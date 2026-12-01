@@ -517,8 +517,11 @@ class _DirectHandler(BaseHTTPRequestHandler):
         except TelegramError:
             self._json(424, {'ok': False, 'error': 'Telegram ha rifiutato la foto. Riapri ImageGEN e riprova.'})
         except Exception as exc:  # pragma: no cover - defensive fallback
-            log.error('RICHIESTA', f'{path} non riuscita: {log.exc_text(exc)}')
-            self._json(500, {'ok': False, 'error': 'Errore interno ImageGEN.'})
+            data = envelope.get('data') if isinstance(envelope.get('data'), dict) else {}
+            log.error('RICHIESTA', f'{path} non riuscita: {log.exc_text(exc)}', exc,
+                      {'azione': envelope.get('action'), 'grafica': log.graphic_name(data) if data.get('kind') else '',
+                       'squadra': data.get('team') or data.get('opponent')})
+            self._json(500, {'ok': False, 'error': 'Errore interno ImageGEN: i dettagli sono in Impostazioni › Log.'})
 
 
 class Service:
@@ -1182,6 +1185,14 @@ class Service:
             return player_emoji.save(envelope.get('emoji') or {}, asset_dir())
         if action == 'log':              # Impostazioni › Log: stato ed errori delle ultime sessioni
             return {'rows': log.recent()}
+        if action == 'log_client':       # errore JavaScript nella mini app: nel Log, per capirlo dopo
+            self.client_errors = getattr(self, 'client_errors', 0) + 1
+            if self.client_errors <= 20:
+                err = envelope.get('error') if isinstance(envelope.get('error'), dict) else {}
+                log.warn('MINIAPP', str(err.get('text') or 'Errore senza testo')[:300],
+                         context={'dove': str(err.get('where') or '')[:200], 'pagina': str(err.get('page') or '')[:80],
+                                  'telefono': str(err.get('ua') or '')[:120]})
+            return {}
         if action in ('channel_emoji', 'channel_emoji_save', 'emoji_pack_refresh'):   # Impostazioni › Emoji del canale
             import channel_emoji
             import emoji_preview
@@ -1196,7 +1207,8 @@ class Service:
             rows = channel_emoji.rows(asset_dir())
             try:
                 thumbs = emoji_preview.thumbs(''.join(f'<tg-emoji emoji-id="{r["current"]}">' for r in rows), self.telegram)
-            except Exception:  # noqa: BLE001 - senza miniature resta il simbolo
+            except Exception as exc:  # noqa: BLE001 - senza miniature resta il simbolo
+                log.warn('EMOJI', f'Miniature delle emoji non scaricate: {log.exc_text(exc)}', exc)
                 thumbs = {}
             rows = [{**r, 'thumb': thumbs.get(r['current'], '')} for r in rows]
             return {'emoji': rows, **(out if action == 'channel_emoji_save' else {})}
@@ -1518,7 +1530,8 @@ class Service:
         if story:
             try:
                 post = instagram.fetch_story(url)
-            except Exception:       # storia scaduta o Instagram che non risponde: l'account c'è nel link
+            except Exception as exc:  # storia scaduta o Instagram che non risponde: l'account c'è nel link
+                log.warn('INSTAGRAM', f'Storia non letta, uso solo l\'account: {log.exc_text(exc)}')
                 handle = instagram.story_user(url)
                 post = {'code': '', 'user': handle, 'name': handle, 'verified': False, 'text': '',
                         'avatar': None, 'photos': [], 'story': True}
@@ -1592,7 +1605,8 @@ class Service:
             moved = channel_emoji.mapping()          # emoji cambiate in Impostazioni: si vede quella nuova
             found = emoji_preview.thumbs(channel_emoji.apply(html), self.telegram)
             return {i: found[moved.get(i, i)] for i in emoji_preview.ids_in(html) if moved.get(i, i) in found}
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - anteprima con i simboli normali
+            log.warn('EMOJI', f'Anteprima emoji non pronta: {log.exc_text(exc)}', exc)
             return {}
 
     def _remember_ig_name(self, data):
@@ -2274,11 +2288,13 @@ def main():
 
 
 if __name__ == '__main__':
+    log.catch_crashes()
     try:
         main()
     except TunnelNotReady as exc:
         log.warn('TUNNEL', 'Tunnel non raggiungibile: il workflow ne apre uno nuovo')
         raise SystemExit(TUNNEL_NOT_READY_EXIT)
     except Exception as exc:
-        log.error('AVVIO', f'Servizio fermato: {log.exc_text(exc)}')
+        log.error('AVVIO', f'Servizio fermato: {log.exc_text(exc)}', exc)
+        sent_store.wait()                # l'errore arriva nel Log prima che il run si chiuda
         raise SystemExit(1)

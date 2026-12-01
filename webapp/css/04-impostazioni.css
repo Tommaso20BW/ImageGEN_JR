@@ -355,6 +355,11 @@ body.live .brand-btn{pointer-events:none}
 .log-b b{font-size:11px;font-weight:800;letter-spacing:.03em;color:var(--muted);margin-right:6px}
 .log-warn .log-b{color:#b86e00}
 .log-error .log-b{color:#d0302f}
+.log-more{cursor:pointer}
+.log-b i{font-style:normal;color:var(--muted);font-weight:700}
+.log-d{margin:8px 0 6px;padding:8px 10px;border-radius:8px;background:rgba(127,127,127,.1);color:var(--text,inherit);
+  font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.log-acts{display:flex;gap:8px}
 .che-mod{font-size:11px;font-weight:700;color:#b8892d;margin-left:4px}
 .sp-body>.sp-list{flex:none}
 .sp-plus{display:grid;place-items:center;padding:6px;color:var(--text)}

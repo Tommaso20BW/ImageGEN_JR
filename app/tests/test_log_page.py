@@ -1,4 +1,7 @@
+import io
 import json
+from contextlib import redirect_stdout
+from datetime import datetime, timedelta
 import sys
 import tempfile
 import unittest
@@ -18,7 +21,8 @@ class LogPageTest(unittest.TestCase):
     def setUp(self):
         self.saved = []
         self.patches = [
-            mock.patch.object(sent_store, 'load_log', return_value=[{'t': 'x', 'level': 'INFO', 'area': 'A', 'text': 'vecchia'}]),
+            mock.patch.object(sent_store, 'load_log', return_value=[{'t': (datetime.now(log.ITALY_TZ) - timedelta(days=40)).isoformat(), 'level': 'INFO', 'area': 'A', 'text': 'scaduta'},
+                                                                 {'t': datetime.now(log.ITALY_TZ).isoformat(), 'level': 'INFO', 'area': 'A', 'text': 'vecchia'}]),
             mock.patch.object(sent_store, 'save_log', side_effect=lambda rows: self.saved.append(list(rows))),
             mock.patch.object(log, '_recent', None),
         ]
@@ -41,10 +45,30 @@ class LogPageTest(unittest.TestCase):
         self.assertEqual(self.saved[-1][-1]['level'], 'WARN')
 
     def test_keeps_last_rows(self):
-        for i in range(log.KEEP + 5):
-            log.info('X', f'riga {i}')
+        with redirect_stdout(io.StringIO()):
+            for i in range(log.KEEP + 5):
+                log.info('X', f'riga {i}')
         self.assertEqual(len(log.recent()), log.KEEP)
         self.assertEqual(log.recent()[0]['text'], f'riga {log.KEEP + 4}')
+
+    def test_old_rows_dropped(self):
+        log.info('SESSIONE', 'Sessione aperta')
+        self.assertNotIn('scaduta', [r['text'] for r in log.recent()])
+
+    def test_error_has_where_and_context(self):
+        def boom():
+            raise KeyError('kind')
+        try:
+            boom()
+        except KeyError as exc:
+            with redirect_stdout(io.StringIO()):
+                log.error('RICHIESTA', 'non riuscita', exc, {'azione': 'submit', 'grafica': 'Gol'})
+        row = log.recent()[0]
+        self.assertIn('azione: submit · grafica: Gol', row['detail'])
+        self.assertIn("KeyError: 'kind'", row['detail'])
+        self.assertIn('test_log_page.py', row['detail'])
+        self.assertIn('boom', row['detail'])
+        self.assertEqual(self.saved[-1][-1]['level'], 'ERROR')
 
 
 class EmojiLogTest(unittest.TestCase):

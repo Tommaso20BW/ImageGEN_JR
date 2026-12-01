@@ -247,8 +247,31 @@ function cheAct(act, btn) {
 
 /* ---------- Impostazioni › Log ----------
    Stato ed errori di ImageGEN (sessione aperta, salvataggi, invii, avvisi), anche delle sessioni
-   passate (imagegen/log.json). Nella chat del bot restano solo grafiche e testi. */
-let logRows = null, logOnlyWarn = false;
+   passate (imagegen/log.json, ultimi 30 giorni). Nella chat del bot restano solo grafiche e testi.
+   Tocchi una riga con dettagli: dove è nato l'errore, cosa si stava facendo, il run di GitHub. */
+let logRows = null, logOnlyWarn = false, logOpen = -1;
+
+// Errori JavaScript della mini app: nel Log anche loro (al massimo 20 per sessione, li limita il servizio).
+(() => {
+  let sent = 0;
+  const report = (text, where) => {
+    if (sent >= 20 || typeof session === 'undefined' || !session) return;
+    sent += 1;
+    const page = (typeof setStack !== 'undefined' && setStack.length) ? setStack[setStack.length - 1] : (document.body.dataset.view || '');
+    setPost({action:'log_client', error:{text:String(text || '').slice(0, 300), where:String(where || '').slice(0, 200),
+      page:String(page || ''), ua:navigator.userAgent}}).catch(() => {});
+  };
+  window.addEventListener('error', e => {
+    if (!e.message) return;                       // immagine che non carica: non è un errore del codice
+    report(e.message, `${String(e.filename || '').split('/').pop()}:${e.lineno || 0}:${e.colno || 0}`);
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const r = e.reason;
+    const text = r && r.message ? r.message : String(r);
+    if (/fetch|network|load failed|abort/i.test(text)) return;   // rete o tunnel: lo dice già il messaggio a schermo
+    report(text, r && r.stack ? String(r.stack).split('\n').slice(0, 3).join(' · ') : '');
+  });
+})();
 
 async function openLog() {
   haptic('select');
@@ -271,16 +294,20 @@ function logList() {
   const rows = (logRows || []).filter(r => !logOnlyWarn || r.level !== 'INFO');
   if (!rows.length) return xtraEmpty(logOnlyWarn ? 'Nessun avviso. Tutto a posto.' : 'Ancora niente nel log.');
   let html = '', day = null;
-  rows.forEach(r => {
+  rows.forEach((r, i) => {
     const d = logDay(r.t);
     if (d !== day) {
       if (day !== null) html += '</div>';
       day = d;
       html += `<div class="sp-lbl">${setEsc(d)}</div><div class="sp-list log-list">`;
     }
-    const time = String(r.t || '').slice(11, 16);
-    html += `<div class="log-row log-${setEsc(String(r.level || '').toLowerCase())}"><span class="log-t">${setEsc(time)}</span>
-      <span class="log-b"><b>${setEsc(r.area || '')}</b>${setEsc(r.text || '')}</span></div>`;
+    const time = String(r.t || '').slice(11, 16), more = r.detail || r.run, open = more && logOpen === i;
+    html += `<div class="log-row log-${setEsc(String(r.level || '').toLowerCase())}${more ? ' log-more' : ''}"${more ? ` data-sp="log-x" data-i="${i}"` : ''}>
+      <span class="log-t">${setEsc(time)}</span>
+      <span class="log-b"><b>${setEsc(r.area || '')}</b>${setEsc(r.text || '')}${more && !open ? ' <i>›</i>' : ''}
+      ${open ? `<pre class="log-d">${setEsc(r.detail || '')}</pre><span class="log-acts">
+        <button type="button" class="ig-seg" data-sp="log-copy" data-i="${i}">Copia</button>
+        ${r.run ? `<button type="button" class="ig-seg" data-sp="log-run" data-i="${i}">Apri run</button>` : ''}</span>` : ''}</span></div>`;
   });
   return html + '</div>';
 }
@@ -289,12 +316,23 @@ function logRender() {
   const box = $('setPage');
   const warns = (logRows || []).filter(r => r.level !== 'INFO').length;
   box.innerHTML = spNav('Log') + `<div class="sp-body">
-    <p class="sp-note">Cosa è successo in ImageGEN, anche nelle sessioni passate: errori, avvisi, salvataggi, invii.</p>
+    <p class="sp-note">Cosa è successo in ImageGEN negli ultimi 30 giorni: errori, avvisi, salvataggi, invii. Tocca una riga con › per i dettagli.</p>
     <div class="ig-labels">${[[false, 'Tutto'], [true, `Avvisi ed errori${warns ? ` (${warns})` : ''}`]].map(([v, l]) =>
       `<button type="button" class="ig-seg${logOnlyWarn === v ? ' selected' : ''}" data-sp="log-f" data-v="${v ? 1 : 0}">${l}</button>`).join('')}</div>
     <div id="logRows">${logRows ? logList() : xtraEmpty('Carico…')}</div></div>`;
 }
 
-function logAct(act, btn) {
-  if (act === 'log-f') { logOnlyWarn = btn.dataset.v === '1'; haptic('select'); renderSetPage(); }
+function logShown() { return (logRows || []).filter(r => !logOnlyWarn || r.level !== 'INFO'); }
+
+async function logAct(act, btn) {
+  const r = logShown()[Number(btn.dataset.i)];
+  if (act === 'log-f') { logOnlyWarn = btn.dataset.v === '1'; logOpen = -1; haptic('select'); renderSetPage(); }
+  else if (act === 'log-x') { const i = Number(btn.dataset.i); logOpen = logOpen === i ? -1 : i; haptic('select'); renderSetPage(); }
+  else if (act === 'log-copy' && r) {
+    // Riga completa da incollare a chi deve sistemare il problema.
+    const text = [`${r.t} ${r.level} ${r.area} | ${r.text}`, r.detail, r.run].filter(Boolean).join('\n');
+    try { await navigator.clipboard.writeText(text); setToast('Copiato.'); haptic('success'); }
+    catch (_) { setToast('Copia non riuscita.', true); }
+  }
+  else if (act === 'log-run' && r && r.run) { if (tg && tg.openLink) tg.openLink(r.run); else window.open(r.run, '_blank', 'noopener'); }
 }

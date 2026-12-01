@@ -332,12 +332,16 @@ def add_log(assets, lines, level='INFO', area='EMOJI'):
     from datetime import datetime
     from zoneinfo import ZoneInfo
     path = Path(assets) / 'imagegen' / 'log.json'
+    from datetime import timedelta
     rows = read_json(path, [])
     rows = rows if isinstance(rows, list) else []
-    t = datetime.now(ZoneInfo('Europe/Rome')).isoformat(timespec='seconds')
+    now = datetime.now(ZoneInfo('Europe/Rome'))
+    t = now.isoformat(timespec='seconds')
+    old = (now - timedelta(days=30)).isoformat(timespec='seconds')
+    rows = [r for r in rows if isinstance(r, dict) and str(r.get('t', '')) >= old]    # 30 giorni, come app/log.py
     rows += [{'t': t, 'level': 'WARN' if text.startswith(('❌', '⚠')) else level, 'area': area, 'text': text}
              for text in lines if text]
-    write_json(path, rows[-400:])
+    write_json(path, rows[-3000:])
 
 
 def refresh_own_pack(base, bot):

@@ -9,11 +9,18 @@ italiano. Alla fine della sessione un riepilogo (grafiche inviate, avvisi) va ne
 Gli stessi eventi vanno anche in Impostazioni › Log della mini app (recent()): restano tra una
 sessione e l'altra in imagegen/log.json (repo degli asset). Un avviso o un errore si salva subito,
 il resto alla chiusura della sessione. Nella chat del bot finiscono solo grafiche e testi.
+
+Per capire un problema dopo, una riga può avere anche:
+- detail: dove è successo (file:riga funzione, solo codice di ImageGEN) e cosa si stava facendo;
+- run:    il run di GitHub Actions, con il log completo di quella sessione.
+Le righe più vecchie di 30 giorni si tolgono da sole.
 """
 import os
 import re
+import sys
 import threading
-from datetime import datetime
+import traceback
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 ITALY_TZ = ZoneInfo('Europe/Rome')
@@ -31,7 +38,8 @@ KIND_NAMES = {
 _lock = threading.Lock()
 _sent = []        # (ora, grafica, dettagli) inviate in questa sessione
 _warnings = 0
-KEEP = 400                      # righe tenute in imagegen/log.json
+KEEP = 3000                     # tetto di righe in imagegen/log.json (oltre ai 30 giorni)
+DAYS = 30                       # righe più vecchie: tolte da sole
 LOG_SAVE_MESSAGE = 'ImageGen: log'
 _recent = None                  # righe del log (le più vecchie prima), caricate alla prima riga
 _saving = threading.local()     # salvataggio del log in corso: un suo avviso non lo fa ripartire
@@ -61,16 +69,54 @@ def redact(message):
     return _BOT_TOKEN_RE.sub('***', message)
 
 
-def line(level, area, message):
+def run_url():
+    """Run di GitHub Actions di questa sessione (log completo), se c'è."""
+    run = os.getenv('GITHUB_RUN_ID')
+    repo = os.getenv('GITHUB_REPOSITORY')
+    if not (run and repo):
+        return ''
+    return f"{os.getenv('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/actions/runs/{run}"
+
+
+def where(exc):
+    """Dove è nato l'errore: ultimi passaggi nel codice di ImageGEN (file:riga funzione)."""
+    frames = traceback.extract_tb(exc.__traceback__) if exc is not None and exc.__traceback__ else []
+    own = [f for f in frames if 'site-packages' not in f.filename and 'Python3' not in f.filename
+           and os.sep + 'lib' + os.sep not in f.filename.lower()] or frames
+    return [f'{os.path.basename(f.filename)}:{f.lineno} {f.name}' + (f' · {f.line.strip()}' if f.line else '')
+            for f in own[-5:]]
+
+
+def _detail(exc, context):
+    rows = []
+    if context:
+        rows.append(' · '.join(f'{k}: {v}' for k, v in context.items() if v not in (None, '')))
+    if exc is not None:
+        rows.append(exc_text(exc))
+        cause = exc.__cause__ or exc.__context__
+        if cause is not None and cause is not exc:
+            rows.append(f'causa: {exc_text(cause)}')
+        rows += where(exc)
+    return redact('\n'.join(r for r in rows if r))[:2000]
+
+
+def line(level, area, message, exc=None, context=None):
     global _warnings
     level = level.upper()
     if level in ('WARN', 'ERROR'):
         _warnings += 1
     text = redact(str(message)).replace('\n', ' · ')
+    row = {'t': datetime.now(ITALY_TZ).isoformat(timespec='seconds'), 'level': level, 'area': area.upper(), 'text': text}
+    detail = _detail(exc, context) if (exc is not None or context) else ''
+    if detail:
+        row['detail'] = detail
+    if level != 'INFO' and run_url():
+        row['run'] = run_url()
     with _lock:
         print(f'[{now()}] {level:<6} {area.upper():<10} | {text}', flush=True)
-        _remember({'t': datetime.now(ITALY_TZ).isoformat(timespec='seconds'), 'level': level,
-                   'area': area.upper(), 'text': text})
+        if detail and level == 'ERROR':
+            print('    ' + detail.replace('\n', '\n    '), flush=True)
+        _remember(row)
     if level in ('WARN', 'ERROR') and not getattr(_saving, 'on', False):
         save()
 
@@ -80,7 +126,20 @@ def _remember(row):
     if _recent is None:
         _recent = _load()
     _recent.append(row)
-    del _recent[:-KEEP]
+    del _recent[:-KEEP]              # i 30 giorni si controllano a caricamento, lettura e salvataggio
+
+
+def fresh(rows, today=None):
+    """Solo le righe degli ultimi 30 giorni (al massimo KEEP)."""
+    limit = ((today or datetime.now(ITALY_TZ)) - timedelta(days=DAYS)).isoformat(timespec='seconds')
+    out = []
+    for r in rows:
+        try:
+            if datetime.fromisoformat(str(r.get('t'))).isoformat(timespec='seconds') >= limit:
+                out.append(r)
+        except (TypeError, ValueError):
+            continue                     # riga senza ora valida: non si sa quando, via
+    return out[-KEEP:]
 
 
 def _load():
@@ -89,7 +148,7 @@ def _load():
         rows = sent_store.load_log()
     except Exception:  # noqa: BLE001 - senza asset (test, avvio): si parte vuoti
         rows = []
-    return [r for r in rows if isinstance(r, dict) and r.get('text')][-KEEP:]
+    return fresh([r for r in rows if isinstance(r, dict) and r.get('text')])
 
 
 def recent():
@@ -97,13 +156,13 @@ def recent():
     with _lock:
         if _recent is None:
             return list(reversed(_load()))
-        return list(reversed(_recent))
+        return list(reversed(fresh(_recent)))
 
 
 def save():
     """imagegen/log.json nel repo degli asset (in coda con gli altri salvataggi)."""
     with _lock:
-        rows = list(_recent or [])
+        rows = fresh(list(_recent or []))
     if not rows:
         return
     _saving.on = True
@@ -116,16 +175,33 @@ def save():
         _saving.on = False
 
 
-def info(area, message):
-    line('INFO', area, message)
+def info(area, message, context=None):
+    line('INFO', area, message, context=context)
 
 
-def warn(area, message):
-    line('WARN', area, message)
+def warn(area, message, exc=None, context=None):
+    line('WARN', area, message, exc, context)
 
 
-def error(area, message):
-    line('ERROR', area, message)
+def error(area, message, exc=None, context=None):
+    line('ERROR', area, message, exc, context)
+
+
+def catch_crashes():
+    """Un errore che ferma un thread o il servizio finisce nel log con il punto in cui è nato."""
+    def thread_hook(args):
+        if args.exc_type is SystemExit:
+            return
+        name = getattr(args.thread, 'name', '') or 'thread'
+        error('ERRORE', f'Errore non gestito in {name}: {exc_text(args.exc_value)}', args.exc_value)
+
+    def main_hook(kind, value, tb):
+        if not issubclass(kind, (SystemExit, KeyboardInterrupt)):
+            error('ERRORE', f'Errore non gestito: {exc_text(value)}', value)
+        sys.__excepthook__(kind, value, tb)
+
+    threading.excepthook = thread_hook
+    sys.excepthook = main_hook
 
 
 def exc_text(exc):
