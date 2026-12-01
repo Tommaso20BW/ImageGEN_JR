@@ -326,6 +326,29 @@ class Bot:
         return self.http.get(self.files + path, timeout=30).content
 
 
+def refresh_own_pack(base, bot):
+    """Ogni giorno: il JR Pack (facce dei giornalisti, loghi dei giornali...) cambia spesso. Se ci sono
+    emoji nuove o tolte rifà solo la sua griglia e la sua voce in packs.json (le squadre restano com'erano)."""
+    index = read_json(base / 'packs.json', {})
+    info = bot.call('getStickerSet', name=OWN_PACK)
+    items, thumbs = [], {}
+    for n, st in enumerate(info['stickers']):
+        i = st.get('custom_emoji_id')
+        if i:
+            items.append({'id': i, 'emoji': st.get('emoji') or '', 'index': n})
+            thumbs[i] = (st.get('thumbnail') or {}).get('file_id') or st['file_id']
+    old = index.get(OWN_PACK, {}).get('items', [])
+    if [(e['id'], e.get('index')) for e in old] == [(e['id'], e['index']) for e in items]             and (base / f'packs/{OWN_PACK}.webp').is_file():
+        print(f'{pack_name(OWN_PACK)}: nessuna novità.')
+        return False
+    (base / 'packs').mkdir(parents=True, exist_ok=True)
+    (base / f'packs/{OWN_PACK}.webp').write_bytes(build_sprite([bot.download(thumbs[e['id']]) for e in items]))
+    index.update(pack_index({OWN_PACK: items}))
+    write_json(base / 'packs.json', index)
+    print(f'{pack_name(OWN_PACK)}: {len(items)} emoji (prima {len(old)}).')
+    return True
+
+
 def season_of(manifest_path):
     return str(read_json(Path(manifest_path), {}).get('season') or '')
 
@@ -338,7 +361,8 @@ def main(assets, manifest_path, extra_packs=(), force=True):
     state = read_json(base / 'auto.json', {'packs': {}, 'teams': {}})
     season = season_of(manifest_path)
     if not force and not extra_packs and season and state.get('season') == season:
-        print(f'Stagione {season} già controllata: niente da fare.')
+        print(f'Stagione {season} già controllata: rileggo solo il JR Pack.')
+        refresh_own_pack(base, Bot(os.environ['TOKEN']))
         return
     index = read_json(base / 'packs.json', {})
     overrides_path = assets / 'team_overrides' / 'emoji.json'

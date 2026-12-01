@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 import _percorsi  # noqa: F401
@@ -167,17 +168,48 @@ class MonthlyCheckTest(unittest.TestCase):
         self.run_update(self.state(), packs, images, old={'gone': GREEN_TRI}, overrides=overrides, teams=teams)
         self.assertNotIn('ghost', overrides)
 
+    class FakeBot:
+        """JR Pack finto: getStickerSet e download delle miniature."""
+        def __init__(self, stickers, images):
+            self.stickers, self.images = stickers, images
+
+        def call(self, method, **params):
+            assert method == 'getStickerSet' and params['name'] == es.OWN_PACK, method
+            return {'stickers': self.stickers}
+
+        def download(self, file_id):
+            return self.images[file_id]
+
     def test_runs_only_on_new_season(self):
+        from contextlib import redirect_stdout
+        from unittest import mock
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             es.write_json(tmp / 'team_emoji/auto.json', {'season': '2026-27', 'packs': {}, 'teams': {}})
             es.write_json(tmp / 'manifest.json', {'season': '2026-27', 'teams': []})
+            bot = self.FakeBot([{'custom_emoji_id': 'a', 'emoji': '📰', 'file_id': 'fa'}], {'fa': RED_CIRCLE})
             out = io.StringIO()
-            from contextlib import redirect_stdout
-            with redirect_stdout(out):
-                es.main(tmp, tmp / 'manifest.json', force=False)   # niente token: se andasse avanti fallirebbe
+            with redirect_stdout(out), mock.patch.dict(os.environ, {'TOKEN': 'x'}),                     mock.patch.object(es, 'Bot', lambda token: bot),                     mock.patch.object(es, 'update', side_effect=AssertionError('squadre non da rifare')):
+                es.main(tmp, tmp / 'manifest.json', force=False)
             self.assertIn('2026-27', out.getvalue())
             self.assertEqual(es.season_of(tmp / 'manifest.json'), '2026-27')
+
+    def test_jr_pack_reread_every_day(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / 'team_emoji'
+            es.write_json(base / 'packs.json', es.pack_index({es.OWN_PACK: [{'id': 'a', 'index': 0}],
+                                                              'ItalianFootballEmoji': [{'id': 'i', 'index': 0}]}))
+            bot = self.FakeBot([{'custom_emoji_id': 'a', 'emoji': '📰', 'file_id': 'fa'},
+                                {'custom_emoji_id': 'b', 'emoji': '📰', 'thumbnail': {'file_id': 'tb'}, 'file_id': 'fb'}],
+                               {'fa': BLUE_SQUARE, 'tb': RED_CIRCLE})
+            with redirect_stdout(io.StringIO()):
+                self.assertTrue(es.refresh_own_pack(base, bot))
+                self.assertFalse(es.refresh_own_pack(base, bot))           # uguale: niente da rifare
+            index = es.read_json(base / 'packs.json', {})
+            self.assertEqual([e['id'] for e in index[es.OWN_PACK]['items']], ['a', 'b'])
+            self.assertIn('ItalianFootballEmoji', index)                    # gli altri pack restano
+            sheet = Image.open(base / f'packs/{es.OWN_PACK}.webp')
+            self.assertGreaterEqual(es.similarity(es.feature(es.sprite_cell(sheet, 1)), es.feature(RED_CIRCLE)), 0.9)
 
     def test_new_team_matched(self):
         state = {'packs': {'ItalianFootballEmoji': ['e1', 'e2']}, 'teams': {}}
