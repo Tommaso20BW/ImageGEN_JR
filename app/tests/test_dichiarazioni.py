@@ -36,7 +36,7 @@ class BlocchiTest(unittest.TestCase):
         self.assertIn('<b>PARTITA</b> – <i>“Cambiaso ha rimesso a posto le cose con un grande gol”.</i>\n', tg)
         self.assertNotIn('Ekhator merita', tg)                          # il 280 non va su Telegram
         self.assertTrue(tg.endswith('@Juventus_Reborn'))
-        self.assertEqual(p['x'], '🇮🇹🗣️ Luciano #Spalletti a @SkySport post #JuveOmonia: '
+        self.assertEqual(p['x'], '👨🏻‍🦲🗣️ Luciano #Spalletti a @SkySport post #JuveOmonia: '
                                  '“Cambiaso ha rimesso a posto le cose. Ekhator merita i complimenti”.')
         self.assertEqual((p['x_len'], p['over']), (d.x_length(p['x']), False))
 
@@ -44,7 +44,7 @@ class BlocchiTest(unittest.TestCase):
         p = d.convert(TEXT.split('280\n\n')[1])['post']
         self.assertIn('<b>Luciano Spalletti</b> a <i>Sky Sport</i> post #JuveOmonia: <i>“Cambiaso', p['tg'])
         self.assertIn('complimenti”.</i>\n\n', p['tg'])
-        self.assertTrue(p['x'].startswith('🇮🇹🗣️ Luciano #Spalletti a @SkySport'))
+        self.assertTrue(p['x'].startswith('👨🏻‍🦲🗣️ Luciano #Spalletti a @SkySport'))
         self.assertEqual(p['limit'], 280)                              # senza etichetta: il limite di X
         only_full = d.convert(TEXT.split('\n\n280')[0])['post']        # solo COMPLETO: solo Telegram
         self.assertIn('<b>PARTITA</b>', only_full['tg'])
@@ -58,20 +58,20 @@ class BlocchiTest(unittest.TestCase):
             p = d.convert(text)['post']
             self.assertIn('<b>PARTITA</b>', p['tg'])
             self.assertNotIn('Ekhator merita', p['tg'])
-            self.assertTrue(p['x'].startswith('🇮🇹🗣️ Luciano #Spalletti'))
+            self.assertTrue(p['x'].startswith('👨🏻‍🦲🗣️ Luciano #Spalletti'))
         self.assertEqual(len(d.blocks(TEXT.split('\n\n280')[0].replace('COMPLETO\n\n', ''))), 1)
 
     def test_over_limit_and_outlets_only_outside_quotes(self):
         p = d.convert('280\n\n⚪🗣️ Kenan Yildiz a DAZN: “Guardo Sky Sport. ' + 'parola ' * 40 + '”.')['post']
         self.assertTrue(p['over'])
-        self.assertTrue(p['x'].startswith('⚪🗣️ Kenan #Yildiz a @DAZN_IT: “Guardo Sky Sport.'))
+        self.assertTrue(p['x'].startswith('🇹🇷🗣️ Kenan #Yildiz a @DAZN_IT: “Guardo Sky Sport.'))
 
     def test_full_name_and_pre_post(self):
         x = lambda t: d.convert(t)['post']['x']     # noqa: E731
         self.assertEqual(x('🗣 Kolo Muani prima di #ComoJuve: “Dopo #ComoJuve vediamo”.'),
-                         '🗣 Randal #KoloMuani pre #ComoJuve: “Dopo #ComoJuve vediamo”.')   # dentro le virgolette nulla
-        self.assertEqual(x('🗣 Carnevali dopo la partita #JuveOmonia: “Ok”.'), '🗣 Giovanni #Carnevali post #JuveOmonia: “Ok”.')
-        self.assertEqual(x('🗣 Gatti dopo l’allenamento: “Ok”.'), '🗣 Federico #Gatti dopo l’allenamento: “Ok”.')  # senza partita
+                         '🇫🇷🗣 Randal #KoloMuani pre #ComoJuve: “Dopo #ComoJuve vediamo”.')   # dentro le virgolette nulla
+        self.assertEqual(x('🗣 Carnevali dopo la partita #JuveOmonia: “Ok”.'), '🇮🇹🗣 Giovanni #Carnevali post #JuveOmonia: “Ok”.')
+        self.assertEqual(x('🗣 Gatti dopo l’allenamento: “Ok”.'), '🇮🇹🗣 Federico #Gatti dopo l’allenamento: “Ok”.')  # senza partita
         self.assertEqual(x('🗣 Mario Rossi: “Ok”.'), '🗣 Mario #Rossi: “Ok”.')            # sconosciuto: com'è
 
     def test_x_length(self):
@@ -139,7 +139,15 @@ class ComeIlCanaleTest(unittest.TestCase):
         self.assertEqual((p['tg_label'], p['x_label']), ('COMPLETO', '280'))
         self.assertIn('5382013970905309819', p['tg'])                     # completo: 🎙
         self.assertIn('<b>INFORTUNATI</b>\n<i>“Recuperati”.</i>', p['tg'])
-        self.assertTrue(p['x'].startswith('🇮🇹🗣️'))                          # su X resta com'è scritto
+        self.assertTrue(p['x'].startswith('👨🏻‍🦲🗣️'))                         # su X: Spalletti pelato, 🗣 com'è scritto
+
+
+    def test_x_lead_emoji(self):
+        x = lambda t: d.convert(t)['post']['x']                             # noqa: E731
+        self.assertTrue(x('🇮🇹🗣️ Spalletti a DAZN: “Bene”.').startswith('👨🏻‍🦲🗣️ Luciano #Spalletti'))
+        self.assertTrue(x('🗣️ Bremer a DAZN: “Bene”.').startswith('🇧🇷🗣️ Gleison #Bremer'))
+        self.assertTrue(x('🤵‍♂️🗣️ Carnevali a Sky Sport: “Bene”.').startswith('🇮🇹🗣️ Giovanni #Carnevali'))
+        self.assertTrue(x('🇦🇷🗣️ Carlos Tevez a TyC: “Bene”.').startswith('🇦🇷🗣️ Carlos'))
 
 
 if __name__ == '__main__':

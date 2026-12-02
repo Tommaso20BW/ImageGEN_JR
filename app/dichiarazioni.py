@@ -308,6 +308,40 @@ def _head_emoji(lead, who, rest, has_themes):
     return ''.join(out)
 
 
+BALD = '👨🏻‍🦲'                               # su X Spalletti è l'emoji pelato chiara
+STAFF_X = '🇮🇹'                               # su X i dirigenti hanno la bandiera (sono tutti italiani)
+
+
+def _is_flag(g):
+    cps = [ord(c) for c in g]
+    return (len(cps) == 2 and all(0x1F1E6 <= c <= 0x1F1FF for c in cps)) or (cps[:1] == [0x1F3F4] and len(cps) > 2)
+
+
+def _x_lead(lead, who):
+    """Emoji d'apertura su X (emoji normali): Spalletti 👨🏻‍🦲, giocatori la bandiera della loro nazione,
+    dirigenti 🇮🇹; al posto della prima emoji che non è 🗣/🎙 (o davanti). Chi non si conosce: com'è scritto."""
+    face = _face(who)
+    if not face:
+        return lead
+    fb = face[1]
+    bare_fb = fb.replace('️', '')
+    if bare_fb == '👨‍🦲':
+        mine = BALD
+    elif bare_fb == '🤵‍♂':
+        mine = STAFF_X
+    elif _is_flag(fb):
+        mine = fb
+    else:
+        return lead
+    gs = graphemes(lead)
+    pos = next((i for i, g in enumerate(gs) if g.replace('️', '') not in (SPEAK, MIC)), None)
+    if pos is None:
+        gs.insert(0, mine)
+    else:
+        gs[pos] = mine
+    return ''.join(gs)
+
+
 def telegram_version(block, sign=True):
     """HTML di Telegram: emoji del canale, chi parla e i temi in grassetto, parlato in corsivo, firma in fondo."""
     import caption
@@ -339,7 +373,7 @@ def x_version(block):
             _, lead, gap, who, rest = p
             rest = _outside_quotes(rest, lambda s: _OUTLET_RE.sub(
                 lambda m: next(v for k, v in OUTLETS.items() if k.lower() == m.group(1).lower()), s))
-            lines.append(lead + gap + (caption.x_person(who) if who else '') + rest)
+            lines.append(_x_lead(lead, who) + gap + (caption.x_person(who) if who else '') + rest)
         elif p[0] == 'theme':
             lines.append(f'{p[1]}: {p[2]}' if p[3] == ':' else f'{p[1]} {p[3]} {p[2]}')
         else:
