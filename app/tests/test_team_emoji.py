@@ -194,23 +194,6 @@ class MonthlyCheckTest(unittest.TestCase):
             self.assertIn('2026-27', out.getvalue())
             self.assertEqual(es.season_of(tmp / 'manifest.json'), '2026-27')
 
-    def test_jr_pack_reread_every_day(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp) / 'team_emoji'
-            es.write_json(base / 'packs.json', es.pack_index({es.OWN_PACK: [{'id': 'a', 'index': 0}],
-                                                              'ItalianFootballEmoji': [{'id': 'i', 'index': 0}]}))
-            bot = self.FakeBot([{'custom_emoji_id': 'a', 'emoji': '📰', 'file_id': 'fa'},
-                                {'custom_emoji_id': 'b', 'emoji': '📰', 'thumbnail': {'file_id': 'tb'}, 'file_id': 'fb'}],
-                               {'fa': BLUE_SQUARE, 'tb': RED_CIRCLE})
-            with redirect_stdout(io.StringIO()):
-                self.assertTrue(es.refresh_own_pack(base, bot))
-                self.assertFalse(es.refresh_own_pack(base, bot))           # uguale: niente da rifare
-            index = es.read_json(base / 'packs.json', {})
-            self.assertEqual([e['id'] for e in index[es.OWN_PACK]['items']], ['a', 'b'])
-            self.assertIn('ItalianFootballEmoji', index)                    # gli altri pack restano
-            sheet = Image.open(base / f'packs/{es.OWN_PACK}.webp')
-            self.assertGreaterEqual(es.similarity(es.feature(es.sprite_cell(sheet, 1)), es.feature(RED_CIRCLE)), 0.9)
-
     def test_new_team_matched(self):
         state = {'packs': {'ItalianFootballEmoji': ['e1', 'e2']}, 'teams': {}}
         packs = {'ItalianFootballEmoji': [{'id': 'e1', 'index': 0}, {'id': 'e2', 'index': 1}]}

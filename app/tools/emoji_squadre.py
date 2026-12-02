@@ -346,20 +346,6 @@ def add_log(assets, lines, level='INFO', area='EMOJI'):
     write_json(path, rows[-3000:])
 
 
-def refresh_own_pack(base, bot):
-    """Ogni giorno: il JR Pack (facce dei giornalisti, loghi dei giornali...) cambia spesso. Se ci sono
-    emoji nuove o tolte rifà solo la sua griglia e la sua voce in packs.json (le squadre restano com'erano).
-    Stessa funzione del tasto Impostazioni › Emoji del canale › Aggiorna JR Pack (app/team_emoji.py)."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    import team_emoji
-    result = team_emoji.refresh_pack(Path(base).parent, bot.call('getStickerSet', name=OWN_PACK), bot.download)
-    text = f"{pack_name(OWN_PACK)} aggiornato: {result['count']} emoji (prima {result['before']})."
-    print(text if result['changed'] else f'{pack_name(OWN_PACK)}: nessuna novità.')
-    if result['changed']:
-        add_log(Path(base).parent, [text])
-    return result['changed']
-
-
 def season_of(manifest_path):
     return str(read_json(Path(manifest_path), {}).get('season') or '')
 
@@ -372,8 +358,7 @@ def main(assets, manifest_path, extra_packs=(), force=True):
     state = read_json(base / 'auto.json', {'packs': {}, 'teams': {}})
     season = season_of(manifest_path)
     if not force and not extra_packs and season and state.get('season') == season:
-        print(f'Stagione {season} già controllata: rileggo solo il JR Pack.')
-        refresh_own_pack(base, Bot(os.environ['TOKEN']))
+        print(f'Stagione {season} già controllata: niente da fare.')
         return
     index = read_json(base / 'packs.json', {})
     overrides_path = assets / 'team_overrides' / 'emoji.json'

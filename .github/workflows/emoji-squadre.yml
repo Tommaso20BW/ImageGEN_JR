@@ -1,6 +1,6 @@
 # A ogni nuova stagione FCLogo (come i loghi) rilegge i pack di emoji delle squadre (JR Pack e
-# pack @footyemoji). Ogni mattina guarda se data/fclogo_manifest.json di LiveScore JR ha cambiato
-# stagione: se no rilegge solo il JR Pack (fonti delle News, emoji del canale) e si ferma. Emoji tolte o nuove: abbinamenti rifatti (solo con compatibilita'
+# pack @footyemoji). Il lunedi' guarda solo se data/fclogo_manifest.json di LiveScore JR ha cambiato
+# stagione: se no si ferma subito. Il JR Pack si aggiorna anche dal tasto in Impostazioni › Emoji del canale. Emoji tolte o nuove: abbinamenti rifatti (solo con compatibilita'
 # >= 90%), miniature e mappa aggiornate nel repo degli asset (team_emoji/, team_overrides/emoji.json).
 # Avviato a mano controlla sempre.
 # Se c'è qualcosa di nuovo il riepilogo va in Impostazioni › Log della mini app (imagegen/log_workflow.json).
@@ -8,7 +8,7 @@ name: Emoji squadre
 
 on:
   schedule:
-    - cron: '0 7 * * *'
+    - cron: '0 7 * * 1'
   workflow_dispatch:
     inputs:
       packs:
