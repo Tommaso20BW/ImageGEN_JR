@@ -568,11 +568,10 @@ def story_jr_alpha():
         return a.crop(a.getbbox())
 
 
-# Timbro chiaro (bianco su blu, rosso, blu notte): sbiadito e consumato si perdeva nello sfondo,
-# quindi inchiostro pieno e consumato poco. Il timbro scuro su carta resta sbiadito.
-STAMP_DARK = (.78, .55)     # forza dell'inchiostro, quanto è consumato
-STAMP_LIGHT = (.97, .55)    # stesse chiazze del timbro scuro, inchiostro più pieno
-STAMP_LIGHT_LIFT = .6       # schiarisce le zone consumate: su fondo colorato devono restare visibili
+# Timbro chiaro (bianco su blu, rosso, blu notte): pressione minima più alta e inchiostro più pieno,
+# altrimenti le zone scariche si perdono nello sfondo colorato.
+STAMP_PRESS = (.5, .72)     # pressione minima (scuro, chiaro): il lato meno premuto
+STAMP_INK = (.9, .97)       # forza dell'inchiostro (scuro, chiaro)
 
 
 def _light(color):
@@ -585,21 +584,30 @@ def _light(color):
 
 @lru_cache(maxsize=2)
 def story_jr_stamp_alpha(light=False):
-    """Logo JR a timbro come nelle Storie IG normali (ig_story._logo_stamp): bordo morbido,
-    inchiostro sbiadito (78%) e consumato a chiazze; chiaro: stesse chiazze, ma più pieno.
-    Misura del logo su una storia 1080x1920."""
+    """Logo JR a timbro di gomma vero: contorno un po' frastagliato (l'inchiostro entra nella carta),
+    inchiostro più carico sui bordi del rilievo e più chiaro dentro, pressione non uniforme (un angolo
+    più pieno, l'altro più scarico) e puntini vuoti dove la grana della carta non prende l'inchiostro.
+    Sempre uguale (seed fisso). Misura del logo su una storia 1080x1920."""
     import numpy as np
-    from PIL import Image, ImageFilter
+    from PIL import Image
     from graphics import compleanno as cp
     a = story_jr_alpha()
     h = STORY_JR_H
     w = round(a.width * h / a.height)
-    m = np.asarray(a.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(.6)), np.float32) / 255
-    x, y = (1080 - w) // 2, STORY_JR_TOP
-    strength, wear = STAMP_LIGHT if light else STAMP_DARK
-    ink = cp._ink_breakup((1080, STORY_H), 11, wear)[y:y + h, x:x + w]
-    m *= (ink ** STAMP_LIGHT_LIFT if light else ink) * strength
-    return Image.fromarray(np.uint8(np.clip(m, 0, 1) * 255 + .5))
+    m0 = np.asarray(a.resize((w, h), Image.LANCZOS), np.float32) / 255
+    seed = 11
+    fine = cp._fbm((w, h), seed + 1, octaves=3, base=max(8, w // 5), persist=.6)
+    edge = np.clip((cp._blur(m0, 1.0) - .4 + (fine - .5) * .45) * 5 + .5, 0, 1)
+    rim = np.clip(edge - cp._blur(edge, 3.5), 0, 1)
+    gx = np.linspace(0, 1, w, dtype=np.float32)[None, :]
+    gy = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    low = cp._fbm((w, h), seed + 2, octaves=2, base=3)
+    lo = STAMP_PRESS[light]
+    press = lo + (1 - lo) * np.clip(1 - (.55 * gx + .45 * gy) * .9 + (low - .5) * .5, 0, 1)
+    grain = cp._fbm((w, h), seed + 3, octaves=2, base=max(40, w // 2), persist=.5)
+    voids = np.clip((grain - (.62 + .18 * press)) * 7, 0, 1)
+    ink = edge * np.clip(.8 * press + .35 * rim, 0, 1) * (1 - .9 * voids) * STAMP_INK[light]
+    return Image.fromarray(np.uint8(np.clip(ink, 0, 1) * 255 + .5))
 
 
 @lru_cache(maxsize=2)
