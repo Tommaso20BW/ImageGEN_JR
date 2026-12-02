@@ -18,6 +18,11 @@ from graphics.uefa import ALL as KITS, base_kit, is_theme, meta_for, probabili_b
 PHOTO_KIT = {'home': ('', 'keeper_blue'), 'away': ('away_pink', 'keeper_green'),
              'third': ('third_black', 'keeper_orange')}
 HEAD_CROP = (303, 2, 953, 652)     # stesso ritaglio usato su Canva (foto 1254x1254)
+# Lastre sfumate: fascia di luce interna (più chiara) fra le colonne 41 e 375 dell'immagine larga 416
+# (uguale per le 3 maglie), fascia esterna ai lati. La lastra si disegna in 3 pezzi: la fascia esterna
+# resta allineata ai bordi dell'etichetta nera, quella interna cade esattamente sul taglio della foto
+# (spalle del giocatore), invece di 5 px più dentro.
+PLATE_INNER = (41, 375, 416)
 NAME_FONT, NAME_SIZE, NAME_SPACING = 'Poppins', 26.17, 1.26
 NAME_MAX_W = 214                   # oltre questa larghezza il nome si stringe
 
@@ -173,6 +178,21 @@ def head_photo(player, kit, shirt=None):
     return path
 
 
+def _plate_slices(px, py, pw, ph, hx, hw):
+    """Lastra in 3 pezzi (immagine nella regola .plate): lato sinistro da px al taglio della foto,
+    fascia interna larga come la foto (hx, hw), lato destro fino a px+pw."""
+    left, right, full = PLATE_INNER
+    out = []
+    for x0, x1, a, b in ((px, hx, 0, left), (hx, hx + hw, left, right), (hx + hw, px + pw, right, full)):
+        w = x1 - x0
+        if w <= 0:
+            continue
+        size = w * full / (b - a)                  # larghezza dell'immagine intera a questa scala
+        out.append(f'<div class="abs plate" style="left:{x0:.2f}px;top:{py}px;width:{w:.2f}px;height:{ph}px;'
+                   f'background-position:{-a * size / full:.2f}px 0;background-size:{size:.2f}px {ph}px"></div>')
+    return ''.join(out)
+
+
 def _rect(base, rel, s=1.0):
     """Riquadro relativo alla carta; s = scala della carta (1 = misura Canva)."""
     return base[0] + rel[0] * s, base[1] + rel[1] * s, rel[2] * s, rel[3] * s
@@ -297,7 +317,7 @@ def build_html(*, kit, module, players, shirt=None, home_name, home_id, away_nam
         lx, ly, lw, lh = _rect((cx, top), meta['label_rect'], s)
         if not names_only:
             cards.append(
-                f'<img class="abs" src="{plates}" style="left:{px}px;top:{py}px;width:{pw}px;height:{ph}px">'
+                _plate_slices(px, py, pw, ph, hx, hw) +
                 f'<div class="head" style="left:{hx}px;top:{hy}px;width:{hw}px;height:{hh}px">'
                 f'<img src="{data_uri(head_photo(player, kit, shirt))}" style="left:{-HEAD_CROP[0] * k}px;'
                 f'top:{-HEAD_CROP[1] * k}px;width:{1254 * k}px;height:{1254 * k}px"></div>'
@@ -334,6 +354,7 @@ def build_html(*, kit, module, players, shirt=None, home_name, home_id, away_nam
 *{{margin:0;padding:0;box-sizing:border-box}}
 html,body{{width:{DESIGN_W}px;height:{page_h}px;overflow:hidden;background:#fff}}
 .abs{{position:absolute}}
+.plate{{background-image:url({plates});background-repeat:no-repeat}}
 .head{{position:absolute;overflow:hidden}} .head img{{position:absolute}}
 .logo{{position:absolute;-webkit-mask:var(--m) center/100% 100% no-repeat;mask:var(--m) center/100% 100% no-repeat}}
 @font-face{{font-family:'Poppins';font-weight:500;src:url({poppins})}}
