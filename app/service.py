@@ -63,6 +63,52 @@ TUNNEL_READY_STREAK = 2       # risposte buone di fila
 TUNNEL_NOT_READY_EXIT = 75    # codice d'uscita: "tunnel non pronto, riprova"
 
 
+# Avvio in anticipo (workflow): Python parte mentre si scaricano le foto. Aspetta questi file
+# prima di leggerli: il tunnel (indirizzo nel log di cloudflared), le foto, la Mini App su Pages.
+TUNNEL_LOG_ENV = 'IMAGEGEN_TUNNEL_LOG'           # log di cloudflared con l'indirizzo trycloudflare
+TUNNEL_FAILED_ENV = 'IMAGEGEN_TUNNEL_FAILED'     # file scritto se il tunnel non è partito
+ASSETS_READY_ENV = 'IMAGEGEN_ASSETS_READY'       # file scritto quando le foto sono al loro posto
+LAUNCH_READY_ENV = 'IMAGEGEN_LAUNCH_READY'       # file scritto quando la Mini App è su Pages
+READY_TIMEOUT = 300
+CATALOG_WAIT_SECONDS = 30                        # /catalog aspetta il pacchetto loghi al massimo così
+
+
+def _wait_file(env, what, timeout=READY_TIMEOUT):
+    """Aspetta il file indicato nella variabile env (se non c'è la variabile, niente da aspettare)."""
+    path = os.environ.get(env, '').strip()
+    if not path:
+        return
+    start = time.monotonic()
+    while not os.path.exists(path):
+        if time.monotonic() - start > timeout:
+            raise RuntimeError(f'{what}: niente dopo {timeout} s')
+        time.sleep(0.1)
+    waited = time.monotonic() - start
+    if waited >= 0.5:
+        log.info('AVVIO', f'{what} pronti dopo {waited:.1f} s di attesa')
+
+
+def _tunnel_url_from_log(timeout=READY_TIMEOUT):
+    """Indirizzo del tunnel aperto all'inizio del workflow, letto dal log di cloudflared."""
+    path = os.environ.get(TUNNEL_LOG_ENV, '').strip()
+    failed = os.environ.get(TUNNEL_FAILED_ENV, '').strip()
+    if not path:
+        return ''
+    start = time.monotonic()
+    while time.monotonic() - start < timeout:
+        try:
+            with open(path, encoding='utf-8', errors='replace') as fh:
+                found = re.search(r'https://[A-Za-z0-9-]+\.trycloudflare\.com', fh.read())
+            if found:
+                return found.group(0)
+        except OSError:
+            pass
+        if failed and os.path.exists(failed):
+            break
+        time.sleep(0.1)
+    raise TunnelNotReady('tunnel aperto in anticipo senza indirizzo')
+
+
 class TunnelNotReady(RuntimeError):
     """Il tunnel non risponde da internet: il workflow ne apre uno nuovo."""
 
@@ -344,6 +390,7 @@ class _DirectHandler(BaseHTTPRequestHandler):
         if token != self.service.session:
             self._json(403, {'ok': False, 'error': 'Sessione non valida.'})
             return
+        self.service.catalog_ready.wait(CATALOG_WAIT_SECONDS)   # preparato mentre si apre la sessione
         body = self.service.catalog_bundle
         if not body:
             self._json(503, {'ok': False, 'error': 'Catalogo non pronto.'})
@@ -543,6 +590,7 @@ class Service:
         self.bot_message_ids = []
         self.launcher_message_id = None
         self.catalog_bundle = None
+        self.catalog_ready = threading.Event()     # pacchetto loghi pronto (o non riuscito)
 
         self.http_server = None
         self.http_thread = None
@@ -2044,20 +2092,27 @@ class Service:
         log.warn('TUNNEL', f'Tunnel non raggiungibile dopo {time.monotonic() - start:.0f} s ({attempts} prove) · {last}')
         return False
 
+    def _build_catalog(self):
+        """Catalogo fresco + loghi incorporati (circa 3 s): si prepara mentre si controlla il tunnel,
+        la Mini App lo chiede solo quando si apre (/catalog aspetta che sia pronto)."""
+        try:
+            self.catalog_bundle = build_team_bundle()
+        except Exception as exc:
+            log.warn('AVVIO', f'Pacchetto loghi non disponibile: {type(exc).__name__}: {exc}', exc)
+        finally:
+            self.catalog_ready.set()
+
     def run(self, duration=SESSION_DURATION_SECONDS):
         webapp_url = os.environ.get('MANUAL_GRAPHICS_WEBAPP_URL', '').strip()
-        direct_url = os.environ.get('MANUAL_GRAPHICS_DIRECT_URL', '').strip()
+        direct_url = os.environ.get('MANUAL_GRAPHICS_DIRECT_URL', '').strip() or _tunnel_url_from_log()
 
         if not webapp_url:
             raise RuntimeError('MANUAL_GRAPHICS_WEBAPP_URL mancante')
         if not direct_url.startswith('https://'):
             raise RuntimeError('MANUAL_GRAPHICS_DIRECT_URL mancante o non HTTPS')
 
-        # Catalogo fresco + loghi incorporati, pronto prima che la Mini App si apra.
-        try:
-            self.catalog_bundle = build_team_bundle()
-        except Exception as exc:
-            log.warn('AVVIO', f'Pacchetto loghi non disponibile: {type(exc).__name__}: {exc}', exc)
+        _wait_file(ASSETS_READY_ENV, 'Foto e asset')
+        threading.Thread(target=self._build_catalog, daemon=True).start()
 
         # Ultimi invii delle sessioni passate e frasi pronte della Storia IG (repo degli asset).
         with self.history_lock:
@@ -2079,6 +2134,7 @@ class Service:
             if self.stopped:          # run annullato mentre si aspettava: si esce e basta
                 return
             raise TunnelNotReady(f'tunnel senza risposta dopo {TUNNEL_READY_SECONDS} s')
+        _wait_file(LAUNCH_READY_ENV, 'Mini App su GitHub Pages')
 
         parts = urlsplit(webapp_url)
         query = dict(parse_qsl(parts.query, keep_blank_values=True))

@@ -23,6 +23,9 @@ jobs:
       # Provato birefnet-portrait: 30-45 s a foto ma il server finisce la memoria (servizio "Killed").
       PHASE_FINE_MODEL: birefnet-general-lite
       PHASE_FINE_WAIT: '20'
+      # cloudflared dalle release di GitHub, versione fissata e verificata (SHA-256): da aggiornare a mano ogni tanto.
+      CLOUDFLARED_VERSION: '2026.10.7'
+      CLOUDFLARED_SHA256: 1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872
 
     steps:
       - name: Checkout ImageGEN JR
@@ -58,6 +61,37 @@ jobs:
             nohup bash "${RUNNER_TEMP}/assets_dl.sh" $spec >/dev/null 2>&1 &
           done
           set +f
+
+      # Tunnel Cloudflare aperto subito (non ha bisogno delle foto): quando il servizio parte l'indirizzo
+      # c'è già (prima si apriva dopo le foto, ~4 s in fila). Il servizio lo legge dal log; se Cloudflare
+      # non lo dà (es. 429) scrive tunnel.failed e "Avvia tunnel e servizio" ne apre un altro con i tentativi.
+      - name: Apri tunnel in background
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat >"${RUNNER_TEMP}/tunnel_early.sh" <<'EOF'
+          CLOUDFLARED="$RUNNER_TEMP/cloudflared"
+          LOG="$RUNNER_TEMP/cloudflared.log"
+          PID="$RUNNER_TEMP/tunnel.pid"
+          if ! { curl -fsSL --retry 2 --retry-all-errors --retry-delay 2 \
+                   "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64" \
+                   -o "$CLOUDFLARED.part" &&
+                 echo "${CLOUDFLARED_SHA256}  $CLOUDFLARED.part" | sha256sum -c - >/dev/null; }; then
+            echo download >"$RUNNER_TEMP/tunnel.failed"
+            exit 0
+          fi
+          chmod +x "$CLOUDFLARED.part" && mv "$CLOUDFLARED.part" "$CLOUDFLARED"
+          "$CLOUDFLARED" tunnel --url http://127.0.0.1:8765 --no-autoupdate >"$LOG" 2>&1 &
+          echo $! >"$PID"
+          for _ in $(seq 1 75); do
+            grep -Eq 'https://[A-Za-z0-9-]+\.trycloudflare\.com' "$LOG" && exit 0
+            kill -0 "$(cat "$PID")" 2>/dev/null || break
+            sleep 0.4
+          done
+          kill "$(cat "$PID")" 2>/dev/null || true
+          echo indirizzo >"$RUNNER_TEMP/tunnel.failed"
+          EOF
+          nohup bash "${RUNNER_TEMP}/tunnel_early.sh" >/dev/null 2>&1 &
 
       - name: Checkout motore grafico LiveScore JR
         uses: actions/checkout@v6
@@ -109,6 +143,54 @@ jobs:
           path: ~/.cache/jr_lama
           key: lama-fp32-v1
 
+      - name: Prepara Chrome per le grafiche
+        shell: bash
+        run: |
+          set -euo pipefail
+          log() { printf '[%s] %-6s %-10s | %s\n' "$(TZ=Europe/Rome date +%H:%M:%S)" "$1" "$2" "$3"; }
+
+          CHROME="$(command -v google-chrome || command -v google-chrome-stable || true)"
+
+          if [ -n "$CHROME" ]; then
+            log INFO CHROME "Chrome di sistema: $CHROME"
+            echo "IMAGEGEN_CHROME=$CHROME" >> "$GITHUB_ENV"
+            # Le Statistiche (motore LiveScore) leggono IMAGEGEN_CHROME da sole.
+          else
+            log WARN CHROME "Chrome di sistema non trovato: installo Chromium (Playwright)"
+            playwright install --with-deps chromium
+          fi
+
+      # Python parte qui, mentre le foto si scaricano ancora (import e controllo della chat, ~2 s, non
+      # più in fila). Il servizio aspetta da solo: indirizzo del tunnel (log di cloudflared), foto al loro
+      # posto (assets.ready, da "Installa asset privati") e Mini App su Pages (pages.ready) prima del pulsante.
+      - name: Avvia servizio in anticipo
+        shell: bash
+        env:
+          MANUAL_GRAPHICS_TELEGRAM_TOKEN: ${{ secrets.MANUAL_GRAPHICS_TELEGRAM_TOKEN }}
+          MANUAL_GRAPHICS_TELEGRAM_CHAT_ID: ${{ secrets.MANUAL_GRAPHICS_TELEGRAM_CHAT_ID }}
+          MANUAL_GRAPHICS_WEBAPP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/?v=${{ github.sha }}
+          # Token del workflow (contents: write): il secret IMAGEGEN_GH_PAT poteva solo leggere
+          # (403 in scrittura), quindi posizioni e numeri di maglia non venivano mai salvati.
+          IMAGEGEN_GH_PAT: ${{ github.token }}
+          # Impostazioni › Squadre e loghi: le correzioni vanno nel repo degli asset (serve scrittura).
+          IMAGEGEN_ASSETS_PAT: ${{ secrets.ASSETS_PAT }}
+          IMAGEGEN_ASSETS_REPO: Tommaso20BW/LiveScore_Assets_JR
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PYTHONPATH: ${{ github.workspace }}/app:${{ github.workspace }}/_graphics_core
+          IMAGEGEN_DIRECT_PORT: '8765'
+          IMAGEGEN_TUNNEL_LOG: ${{ runner.temp }}/cloudflared.log
+          IMAGEGEN_TUNNEL_FAILED: ${{ runner.temp }}/tunnel.failed
+          IMAGEGEN_ASSETS_READY: ${{ runner.temp }}/assets.ready
+          IMAGEGEN_LAUNCH_READY: ${{ runner.temp }}/pages.ready
+        run: |
+          set -euo pipefail
+          # Il riepilogo finale lo scrive Python a sessione chiusa: lo raccoglie "Sessione ImageGen".
+          export GITHUB_STEP_SUMMARY="${RUNNER_TEMP}/summary.md"
+          : >"${RUNNER_TEMP}/service.log"
+          rm -f "${RUNNER_TEMP}/service.pid" "${RUNNER_TEMP}/service.status"
+          nohup bash -c 'python -u app/service.py >>"$0" 2>&1 & echo $! >"$1"; wait $!; echo $? >"$2"' \
+            "${RUNNER_TEMP}/service.log" "${RUNNER_TEMP}/service.pid" "${RUNNER_TEMP}/service.status" >/dev/null 2>&1 &
+
       - name: Installa asset privati
         shell: bash
         run: |
@@ -142,23 +224,7 @@ jobs:
           for d in team_overrides team_emoji flags flags_round players_lega players_matchday imagegen; do
             if [ -d "_private_assets/$d" ]; then cp -a "_private_assets/$d" _graphics_core/assets/goal_graphics/; fi
           done
-
-      - name: Prepara Chrome per le grafiche
-        shell: bash
-        run: |
-          set -euo pipefail
-          log() { printf '[%s] %-6s %-10s | %s\n' "$(TZ=Europe/Rome date +%H:%M:%S)" "$1" "$2" "$3"; }
-
-          CHROME="$(command -v google-chrome || command -v google-chrome-stable || true)"
-
-          if [ -n "$CHROME" ]; then
-            log INFO CHROME "Chrome di sistema: $CHROME"
-            echo "IMAGEGEN_CHROME=$CHROME" >> "$GITHUB_ENV"
-            # Le Statistiche (motore LiveScore) leggono IMAGEGEN_CHROME da sole.
-          else
-            log WARN CHROME "Chrome di sistema non trovato: installo Chromium (Playwright)"
-            playwright install --with-deps chromium
-          fi
+          touch "${RUNNER_TEMP}/assets.ready"          # il servizio partito in anticipo può leggerli
 
       - name: Attendi aggiornamento GitHub Pages
         shell: bash
@@ -186,6 +252,7 @@ jobs:
 
               if [ "$ACTUAL" = "$EXPECTED" ]; then
                 log INFO PAGES "Mini App aggiornata (prova ${ATTEMPT})"
+                touch "${RUNNER_TEMP}/pages.ready"       # il servizio può mandare il pulsante
                 exit 0
               fi
             fi
@@ -225,12 +292,12 @@ jobs:
           PID_FILE="${RUNNER_TEMP}/service.pid"
           STATUS_FILE="${RUNNER_TEMP}/service.status"
 
-          # cloudflared dalle release di GitHub; se GitHub non le serve (es. 504 per tutte le
-          # versioni) si installa dal repository ufficiale di Cloudflare (pkg.cloudflare.com).
-          # Versione fissata e verificata (SHA-256): da aggiornare a mano ogni tanto.
-          CLOUDFLARED_VERSION="2026.10.7"
-          CLOUDFLARED_SHA256="1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872"
-          if curl -fsSL --retry 2 --retry-all-errors --retry-delay 3 \
+          # cloudflared: di solito già scaricato da "Apri tunnel in background". Se no dalle release di
+          # GitHub; se GitHub non le serve (es. 504 per tutte le versioni) dal repository ufficiale di
+          # Cloudflare (pkg.cloudflare.com). Versione e SHA-256 in env del job.
+          if [ -x "$CLOUDFLARED" ]; then
+            :
+          elif curl -fsSL --retry 2 --retry-all-errors --retry-delay 3 \
             "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64" \
             -o "$CLOUDFLARED" && echo "${CLOUDFLARED_SHA256}  ${CLOUDFLARED}" | sha256sum -c - >/dev/null; then
             chmod +x "$CLOUDFLARED"
@@ -248,7 +315,7 @@ jobs:
           fi
           "$CLOUDFLARED" --version
 
-          TUNNEL_PID=""
+          TUNNEL_PID="$(cat "${RUNNER_TEMP}/tunnel.pid" 2>/dev/null || true)"
           cleanup_tunnel() {
             if [ -n "$TUNNEL_PID" ]; then
               kill "$TUNNEL_PID" 2>/dev/null || true
@@ -304,12 +371,39 @@ jobs:
           # Il riepilogo finale lo scrive Python a sessione chiusa: lo raccoglie lo step dopo.
           export GITHUB_STEP_SUMMARY="${RUNNER_TEMP}/summary.md"
 
-          : >"$SLOG"
+          [ -f "$PID_FILE" ] || : >"$SLOG"       # servizio avviato in anticipo: il suo log resta
           tail -n +1 -F "$SLOG" &
           TAIL_PID=$!
           trap 'kill "$TAIL_PID" 2>/dev/null || true' EXIT
           # Se il run viene annullato qui, lo stop arriva comunque a Python.
           trap 'kill -TERM "$(cat "$PID_FILE" 2>/dev/null)" 2>/dev/null || true' INT TERM
+
+          # Lo step finisce quando il pulsante è davvero su Telegram: il comando rapido
+          # su iPhone aspetta che parta lo step dopo (l'unico con "Telegram" nel nome).
+          # Se il servizio si ferma prima, STATUS è il suo codice d'uscita.
+          wait_button() {
+            while [ ! -f "$STATUS_FILE" ]; do
+              if grep -q 'Pulsante inviato su Telegram' "$SLOG"; then
+                echo "$TUNNEL_PID" >"${RUNNER_TEMP}/tunnel.pid"
+                sleep 0.5
+                exit 0
+              fi
+              sleep 0.5
+            done
+            STATUS="$(cat "$STATUS_FILE")"
+            # 75 = tunnel mai raggiungibile da internet: se ne apre uno nuovo.
+            if [ "$STATUS" -ne 75 ]; then
+              cleanup_tunnel
+              sleep 0.5
+              exit "$STATUS"
+            fi
+          }
+
+          # Di solito il servizio è già partito ("Avvia servizio in anticipo") con il tunnel aperto all'inizio.
+          if [ -f "$PID_FILE" ]; then
+            wait_button
+            log WARN TUNNEL "Tunnel aperto all'inizio non disponibile o non raggiungibile · ne apro uno nuovo"
+          fi
 
           REFUSED=""
           for ATTEMPT in 1 2 3; do
@@ -325,24 +419,7 @@ jobs:
             nohup bash -c 'python -u app/service.py >>"$0" 2>&1 & echo $! >"$1"; wait $!; echo $? >"$2"' \
               "$SLOG" "$PID_FILE" "$STATUS_FILE" >/dev/null 2>&1 &
 
-            # Lo step finisce quando il pulsante è davvero su Telegram: il comando rapido
-            # su iPhone aspetta che parta lo step dopo (l'unico con "Telegram" nel nome).
-            while [ ! -f "$STATUS_FILE" ]; do
-              if grep -q 'Pulsante inviato su Telegram' "$SLOG"; then
-                echo "$TUNNEL_PID" >"${RUNNER_TEMP}/tunnel.pid"
-                sleep 0.5
-                exit 0
-              fi
-              sleep 0.5
-            done
-
-            STATUS="$(cat "$STATUS_FILE")"
-            # 75 = tunnel mai raggiungibile da internet: se ne apre uno nuovo.
-            if [ "$STATUS" -ne 75 ]; then
-              cleanup_tunnel
-              sleep 0.5
-              exit "$STATUS"
-            fi
+            wait_button
             log WARN TUNNEL "Tunnel $ATTEMPT/3 non raggiungibile · ne apro uno nuovo"
           done
           cleanup_tunnel
