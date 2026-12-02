@@ -30,7 +30,7 @@ class BlocchiTest(unittest.TestCase):
         p = d.convert(TEXT)['post']
         self.assertEqual((p['tg_label'], p['x_label'], p['limit']), ('COMPLETO', '280', 280))
         tg = p['tg']
-        self.assertIn('5370765563226236970', tg)                       # 🗣 del canale
+        self.assertIn('5382013970905309819', tg)                       # 🎙 del canale (versione completa)
         self.assertIn('</tg-emoji> <b>Luciano Spalletti</b> a <i>Sky Sport</i> post #JuveOmonia:\n', tg)   # ":" aggiunti
         # parlato in corsivo col punto, nomi nelle virgolette normali
         self.assertIn('<b>PARTITA</b> – <i>“Cambiaso ha rimesso a posto le cose con un grande gol”.</i>\n', tg)
@@ -110,6 +110,36 @@ class TestateSenzaArticoloTest(unittest.TestCase):
         self.assertIn('a <i>Gazzetta dello Sport</i>:', p['tg'])
         self.assertIn('“Bene La Gazzetta”', p['tg'])                    # dentro le virgolette non si tocca
         self.assertIn('a @Gazzetta_it:', p['x'])
+
+
+
+class ComeIlCanaleTest(unittest.TestCase):
+    """Come i post veri del canale: faccia di chi parla, 🎙 in conferenza, titoli in grassetto."""
+
+    def test_face_instead_of_flag_and_mic_in_press_conference(self):
+        tg = d.convert('🇮🇹🗣️ Spalletti in conferenza stampa prima di #JuveSassuolo:\n\n'
+                       'INFORTUNATI: “Abbiamo recuperato Nico”.\n\nKOLO MUANI – “Ci ho parlato”.')['post']['tg']
+        self.assertTrue(tg.startswith('<tg-emoji emoji-id="5785405760431207322">👨‍🦲</tg-emoji>'
+                                      '<tg-emoji emoji-id="5382013970905309819">🎙</tg-emoji> <b>Luciano Spalletti</b>'), tg)
+        self.assertIn('<b>INFORTUNATI</b>: <i>“Abbiamo recuperato Nico”.</i>', tg)
+        self.assertIn('<b>KOLO MUANI</b> – <i>“Ci ho parlato”.</i>', tg)
+
+    def test_interview_keeps_speech_and_player_face(self):
+        tg = d.convert('🇧🇷🗣️ Bremer a DAZN post #ComoJuve: “Siamo tutti responsabili”.')['post']['tg']
+        self.assertTrue(tg.startswith('<tg-emoji emoji-id="5789828275370992311">🇧🇷</tg-emoji>'
+                                      '<tg-emoji emoji-id="5370765563226236970">'), tg)
+
+    def test_manager_face_added_in_front(self):
+        tg = d.convert('🗣️ Carnevali al Sole 24 Ore: “La Juventus è l’unico club”.')['post']['tg']
+        self.assertTrue(tg.startswith('<tg-emoji emoji-id="5940305400933917185">'), tg)
+
+    def test_complete_version_with_titles_alone(self):
+        p = d.convert('COMPLETO\n\n🇮🇹🗣️ Spalletti a Sky Sport:\n\nINFORTUNATI\n“Recuperati”.\n\n'
+                      '280\n\n🇮🇹🗣️ Spalletti a Sky Sport: “Recuperati”.')['post']
+        self.assertEqual((p['tg_label'], p['x_label']), ('COMPLETO', '280'))
+        self.assertIn('5382013970905309819', p['tg'])                     # completo: 🎙
+        self.assertIn('<b>INFORTUNATI</b>\n<i>“Recuperati”.</i>', p['tg'])
+        self.assertTrue(p['x'].startswith('🇮🇹🗣️'))                          # su X resta com'è scritto
 
 
 if __name__ == '__main__':

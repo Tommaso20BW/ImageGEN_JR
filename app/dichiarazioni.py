@@ -3,7 +3,9 @@
 Si incolla il testo così come va pubblicato, anche diviso in blocchi con un'etichetta da sola sulla
 riga (COMPLETO, 280...): il completo va su Telegram, il 280 su X; con un blocco solo, il 280 va su tutti e due e il completo solo su Telegram.
   Telegram: emoji del canale, chi parla in grassetto, temi in grassetto, parlato e testata in corsivo
-            (<b>PARTITA</b> – <i>“…”.</i>),
+            (<b>PARTITA</b> – <i>“…”.</i> o <b>PARTITA</b>: <i>“…”.</i>, anche col titolo da solo sulla riga),
+            all'inizio la faccia di chi parla (giocatore, Spalletti 👨‍🦲, dirigenti 🤵) al posto della bandiera
+            e 🎙 al posto di 🗣 in conferenza stampa e nella versione completa con i temi,
             firma 👉 @Juventus_Reborn in fondo, come i post del canale;
   X:        chi parla con l'hashtag sul cognome e la testata con la sua pagina, come il profilo:
             🇮🇹🗣️ Luciano #Spalletti a @SkySport post #JuveOmonia: “…”.
@@ -33,8 +35,9 @@ _OUTLET_RE = re.compile(r'(?<![\w@#])(' + '|'.join(re.escape(k) for k in sorted(
 # Emoji personalizzate usate dal canale nelle dichiarazioni (le bandiere arrivano da caption.flag).
 CUSTOM_EMOJI = {
     '🗣': '5370765563226236970', '👨‍🦲': '5785405760431207322', '🤵‍♂': '5940305400933917185',
-    '👀': '5424885441100782420',
+    '👀': '5424885441100782420', '🎙': '5382013970905309819',
 }
+SPEAK, MIC = '🗣', '🎙'                      # intervista / conferenza stampa e versione completa con i temi
 # Bandiere per le nazioni che caption.FLAGS non ha: ora arrivano da RestrictedEmoji (caption.flag).
 # Quelle prese dai post erano facce di giocatori (🇩🇪 Woltemade, 🇺🇸 McKennie...): tolte.
 CHANNEL_FLAGS = {}
@@ -45,7 +48,10 @@ STAFF = ['Luciano Spalletti', 'Giovanni Carnevali', 'Frederic Massara', 'Giorgio
 
 _UP = 'A-ZÀ-ÖØ-Þ'
 _LABEL = re.compile(rf'^[{_UP}0-9][{_UP}0-9 ]{{0,24}}$')                     # COMPLETO, 280 (da sola sulla riga)
-_THEME = re.compile(rf'^([{_UP}0-9][{_UP}0-9’\'.,&/ ]{{0,60}}?)\s+[–—-]\s+(.*)$')  # PARTITA – “…”
+# Etichette dei blocchi: le altre righe in maiuscolo da sole sono titoli dei temi (INFORTUNATI).
+_BLOCK_LABELS = {'COMPLETO', 'COMPLETA', 'VERSIONE COMPLETA', 'BREVE', 'CORTO', 'CORTA', 'TELEGRAM', 'X'}
+_THEME = re.compile(rf'^([{_UP}0-9][{_UP}0-9’\'.,&/?! ]{{0,60}}?)(\s+[–—-]\s+|:\s+)(.*)$')  # PARTITA – “…” / PARTITA: “…”
+_TITLE = re.compile(rf'^[{_UP}0-9][{_UP}0-9’\'.,&/?! ]{{1,60}}:?$')            # INFORTUNATI (da solo sulla riga)
 _NAME_WORD = rf"[{_UP}][\w’'.\-]*"
 _SPEAKER = re.compile(rf"{_NAME_WORD}(?:\s+(?:(?:de|da|di|del|dos|van|der|von)\s+)*{_NAME_WORD})*")
 
@@ -118,7 +124,7 @@ def blocks(text):
     """[(etichetta, testo)]: le righe COMPLETO / 280 da sole dividono i blocchi ('' se non ce ne sono)."""
     out, label, lines = [], '', []
     for line in _clean(text).split('\n'):
-        if _LABEL.match(line) and not _THEME.match(line):
+        if _LABEL.match(line) and (line.strip().isdigit() or line.strip() in _BLOCK_LABELS):
             if '\n'.join(lines).strip():
                 out.append((label, '\n'.join(lines).strip()))
             label, lines = line.strip(), []
@@ -163,11 +169,11 @@ def _lead(line):
 def _parts(block):
     """Righe del blocco come pezzi: ('head', emoji, spazio, chi parla, resto) / ('theme', tema, resto) / ('text', riga)."""
     lines = block.split('\n')
-    has_themes = any(_THEME.match(line) for line in lines)
+    has_themes = any(_THEME.match(line) or _is_title(line) for line in lines[1:])
     out = []
     for n, line in enumerate(lines):
         lead, rest = _lead(line)
-        theme = _THEME.match(line)
+        theme = _THEME.match(line) if n else None
         if lead and n == 0:
             gap = rest[:len(rest) - len(rest.lstrip())]
             rest = rest.lstrip()
@@ -178,10 +184,18 @@ def _parts(block):
                 rest = rest.rstrip() + ':'
             out.append(('head', lead, gap, who, rest))
         elif theme:
-            out.append(('theme', theme.group(1).strip(), theme.group(2)))
+            out.append(('theme', theme.group(1).strip(), theme.group(3), theme.group(2).strip() or '–'))
+        elif n and _is_title(line):
+            out.append(('title', line.strip()))
         else:
             out.append(('text', line))
     return out
+
+
+def _is_title(line):
+    """Titolo di un tema da solo sulla riga (INFORTUNATI, KOLO MUANI:), con almeno due lettere."""
+    line = line.strip()
+    return bool(_TITLE.match(line) and re.search(rf'[{_UP}]{{2}}', line))
 
 
 def _key(text):
@@ -263,17 +277,53 @@ def _tg_text(text, outlets=False):
     return ''.join(out)
 
 
+def _face(who):
+    """(id, riserva) della faccia di chi parla nel JR Pack (giocatori, Spalletti, dirigenti) o None."""
+    if not who:
+        return None
+    try:
+        import player_emoji
+        return player_emoji.find(who)
+    except Exception:  # noqa: BLE001 - senza pack resta l'emoji scritta
+        return None
+
+
+def _head_emoji(lead, who, rest, has_themes):
+    """Emoji d'apertura come il canale: la faccia di chi parla al posto della bandiera (o davanti) e
+    🎙 al posto di 🗣 in conferenza stampa o nella versione completa con i temi."""
+    import caption
+    gs = graphemes(lead)
+    bare = [g.replace('️', '') for g in gs]
+    if (has_themes or re.search(r'conferenza', rest, re.I)) and SPEAK in bare:
+        gs[bare.index(SPEAK)] = MIC
+    out = [_premium(g) for g in gs]
+    face = _face(who)
+    if face:
+        eid, fb = face
+        pos = next((i for i, g in enumerate(bare) if g not in (SPEAK, MIC)), None)
+        if pos is None:
+            out.insert(0, caption.emoji(eid, fb))
+        else:
+            out[pos] = caption.emoji(eid, fb)
+    return ''.join(out)
+
+
 def telegram_version(block, sign=True):
     """HTML di Telegram: emoji del canale, chi parla e i temi in grassetto, parlato in corsivo, firma in fondo."""
     import caption
     lines = []
-    for p in _parts(block):
+    parts = _parts(block)
+    has_themes = any(p[0] in ('theme', 'title') for p in parts)
+    for p in parts:
         if p[0] == 'head':
             _, lead, gap, who, rest = p
-            lines.append(''.join(_premium(g) for g in graphemes(lead)) + gap
+            lines.append(_head_emoji(lead, who, rest, has_themes) + gap
                          + (f'<b>{html.escape(who, quote=False)}</b>' if who else '') + _tg_text(rest, outlets=True))
         elif p[0] == 'theme':
-            lines.append(f'<b>{html.escape(p[1], quote=False)}</b> – {_tg_text(p[2])}')
+            sep = ': ' if p[3] == ':' else f' {p[3]} '
+            lines.append(f'<b>{html.escape(p[1], quote=False)}</b>{sep}{_tg_text(p[2])}')
+        elif p[0] == 'title':
+            lines.append(f'<b>{html.escape(p[1], quote=False)}</b>')
         else:
             lines.append(_tg_text(p[1]))
     body = '\n'.join(lines)
@@ -291,7 +341,7 @@ def x_version(block):
                 lambda m: next(v for k, v in OUTLETS.items() if k.lower() == m.group(1).lower()), s))
             lines.append(lead + gap + (caption.x_person(who) if who else '') + rest)
         elif p[0] == 'theme':
-            lines.append(f'{p[1]} – {p[2]}')
+            lines.append(f'{p[1]}: {p[2]}' if p[3] == ':' else f'{p[1]} {p[3]} {p[2]}')
         else:
             lines.append(p[1])
     return '\n'.join(lines)

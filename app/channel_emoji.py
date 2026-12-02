@@ -38,7 +38,8 @@ CAPTION_LABELS = {
     'E_EYES': ('Grafiche e didascalie', 'Occhi'), 'E_SIGNED': ('Grafiche e didascalie', 'Firma del contratto'),
 }
 SOURCE_KIND_LABELS = {'📲': 'Fonte senza emoji (social)', '📰': 'Fonte senza emoji (giornale)', '🖥': 'Video'}
-DICH_LABELS = {'🗣': 'Dichiarazione', '👨‍🦲': 'Allenatore', '🤵‍♂': 'Dirigente', '👀': 'Occhi'}
+DICH_LABELS = {'🗣': 'Dichiarazione', '🎙': 'Conferenza stampa', '👨‍🦲': 'Allenatore', '🤵‍♂': 'Dirigente',
+               '👀': 'Occhi'}
 COUNTRIES = {
     'IT': 'Italia', 'AR': 'Argentina', 'BR': 'Brasile', 'FR': 'Francia', 'PT': 'Portogallo', 'NL': 'Olanda',
     'NO': 'Norvegia', 'DK': 'Danimarca', 'CA': 'Canada', 'DE': 'Germania', 'ES': 'Spagna', 'BE': 'Belgio',
