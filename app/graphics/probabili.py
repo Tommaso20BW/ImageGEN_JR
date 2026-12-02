@@ -322,7 +322,12 @@ def build_html(*, kit, module, players, shirt=None, home_name, home_id, away_nam
                 f'<img src="{data_uri(head_photo(player, kit, shirt))}" style="left:{-HEAD_CROP[0] * k}px;'
                 f'top:{-HEAD_CROP[1] * k}px;width:{1254 * k}px;height:{1254 * k}px"></div>'
             )
-        labels.append(f'<img class="abs" src="{label}" style="left:{lx}px;top:{ly}px;width:{lw}px;height:{lh}px">')
+        # Etichetta: solo il blocco colorato (l'alone dell'immagine Canva resta fuori), con l'ombra vera
+        # della regola .lab sotto: sembra appoggiata sul campo invece che incollata.
+        bx, by, bw, bh = _rect((cx, top), meta['box'], s)
+        labels.append(f'<div class="lab" style="left:{bx:.2f}px;top:{by:.2f}px;width:{bw:.2f}px;height:{bh:.2f}px">'
+                      f'<img src="{label}" style="left:{lx - bx:.2f}px;top:{ly - by:.2f}px;width:{lw}px;height:{lh}px">'
+                      f'</div>')
         x, base = cx + text['cx'] * s, top + text['base'] * s
         t = (f'<text x="{x}" y="{base}" text-anchor="middle" font-family="{NAME_FONT}" font-weight="500" '
              f'font-size="{NAME_SIZE * s}" letter-spacing="{NAME_SPACING * s}" data-fit="{NAME_MAX_W * s}">'
@@ -356,6 +361,8 @@ html,body{{width:{DESIGN_W}px;height:{page_h}px;overflow:hidden;background:#fff}
 .abs{{position:absolute}}
 .plate{{background-image:url({plates});background-repeat:no-repeat}}
 .head{{position:absolute;overflow:hidden}} .head img{{position:absolute}}
+.lab{{position:absolute;overflow:hidden;box-shadow:0 1px 1px rgba(0,0,0,.40),0 3px 5px rgba(0,0,0,.26),
+0 10px 16px -2px rgba(0,0,0,.24),0 22px 34px -6px rgba(0,0,0,.20)}} .lab img{{position:absolute}}
 .logo{{position:absolute;-webkit-mask:var(--m) center/100% 100% no-repeat;mask:var(--m) center/100% 100% no-repeat}}
 @font-face{{font-family:'Poppins';font-weight:500;src:url({poppins})}}
 svg{{position:absolute;left:0;top:0}}
