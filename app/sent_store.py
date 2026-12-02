@@ -10,6 +10,7 @@
 - imagegen/md_tv.json     Impostazioni › Matchday: canale TV cambiato ({competizione: canale}).
 - imagegen/news_sources.json  Impostazioni › Fonti delle News: fonti aggiunte o cambiate.
 - imagegen/log.json       Impostazioni › Log: stato ed errori delle ultime sessioni (log.py).
+- imagegen/log_workflow.json  Impostazioni › Log: righe dei workflow (Emoji squadre); qui solo lette.
 
 Il workflow copia la cartella imagegen/ nella cartella asset all'avvio (lettura subito, senza
 rete); ogni modifica si scrive in locale e poi con un commit (team_settings._commit), in un
@@ -33,6 +34,7 @@ CAPTIONS = 'captions.json'
 TV = 'md_tv.json'
 SOURCES = 'news_sources.json'   # News: fonti aggiunte o cambiate ({nome: {x, kind, id}})
 LOG = 'log.json'                 # Impostazioni › Log: righe del log (log.py)
+WORKFLOW_LOG = 'log_workflow.json'   # Impostazioni › Log: righe dei workflow (Emoji squadre), solo lettura
 NAMES = 'ig_names.json'          # Citazione IG: nome scritto a mano per ogni account ({username: nome})
 HISTORY_KEEP = 20
 PHRASES_KEEP = 40
@@ -197,6 +199,10 @@ def save_sources(rows):
 
 def load_log():
     return _read(LOG, [])
+
+
+def load_workflow_log():
+    return _read(WORKFLOW_LOG, [])
 
 
 def save_log(rows):

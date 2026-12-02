@@ -22,9 +22,11 @@ class LogPageTest(unittest.TestCase):
         self.saved = []
         self.patches = [
             mock.patch.object(sent_store, 'load_log', return_value=[{'t': (datetime.now(log.ITALY_TZ) - timedelta(days=40)).isoformat(), 'level': 'INFO', 'area': 'A', 'text': 'scaduta'},
-                                                                 {'t': datetime.now(log.ITALY_TZ).isoformat(), 'level': 'INFO', 'area': 'A', 'text': 'vecchia'}]),
+                                                                 {'t': (datetime.now(log.ITALY_TZ) - timedelta(minutes=2)).isoformat(timespec='seconds'), 'level': 'INFO', 'area': 'A', 'text': 'vecchia'}]),
             mock.patch.object(sent_store, 'save_log', side_effect=lambda rows: self.saved.append(list(rows))),
+            mock.patch.object(sent_store, 'load_workflow_log', return_value=[{'t': (datetime.now(log.ITALY_TZ) - timedelta(minutes=1)).isoformat(timespec='seconds'), 'level': 'INFO', 'area': 'EMOJI', 'text': 'dal workflow'}]),
             mock.patch.object(log, '_recent', None),
+            mock.patch.object(log, 'PERSIST', True),
         ]
         for p in self.patches:
             p.start()
@@ -36,7 +38,7 @@ class LogPageTest(unittest.TestCase):
     def test_recent_newest_first_with_past_sessions(self):
         log.info('SESSIONE', 'Sessione aperta')
         rows = log.recent()
-        self.assertEqual([r['text'] for r in rows], ['Sessione aperta', 'vecchia'])
+        self.assertEqual([r['text'] for r in rows], ['Sessione aperta', 'dal workflow', 'vecchia'])
         self.assertEqual(rows[0]['area'], 'SESSIONE')
         self.assertEqual(self.saved, [])          # INFO: si salva a fine sessione
 
@@ -49,6 +51,7 @@ class LogPageTest(unittest.TestCase):
             for i in range(log.KEEP + 5):
                 log.info('X', f'riga {i}')
         self.assertEqual(len(log.recent()), log.KEEP)
+        self.assertNotIn('vecchia', [r['text'] for r in log.recent()])   # oltre KEEP: via le più vecchie
         self.assertEqual(log.recent()[0]['text'], f'riga {log.KEEP + 4}')
 
     def test_old_rows_dropped(self):
@@ -70,12 +73,17 @@ class LogPageTest(unittest.TestCase):
         self.assertIn('boom', row['detail'])
         self.assertEqual(self.saved[-1][-1]['level'], 'ERROR')
 
+    def test_tests_and_tools_never_write(self):
+        with mock.patch.object(log, 'PERSIST', False), redirect_stdout(io.StringIO()):
+            log.warn('INVIO', 'prova')
+        self.assertEqual(self.saved, [])
+
 
 class EmojiLogTest(unittest.TestCase):
     def test_add_log_appends_and_marks_warnings(self):
         with tempfile.TemporaryDirectory() as tmp:
             es.add_log(tmp, ['Emoji squadre: controllo dei pack', '❌ Pack sparito', ''])
-            rows = json.loads((Path(tmp) / 'imagegen' / 'log.json').read_text(encoding='utf-8'))
+            rows = json.loads((Path(tmp) / 'imagegen' / 'log_workflow.json').read_text(encoding='utf-8'))
         self.assertEqual([r['level'] for r in rows], ['INFO', 'WARN'])
         self.assertEqual(rows[0]['area'], 'EMOJI')
 

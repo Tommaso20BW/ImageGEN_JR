@@ -189,7 +189,7 @@ class Renderer:
         try:              # mai bloccare: senza scontorno fine si usa quello veloce
             phase_layers.start_fine_cutout(photo_id, phase_layers.open_photo(raw))
         except Exception as exc:  # noqa: BLE001
-            log.warn('FOTO', f'Scontorno fine non avviato: {type(exc).__name__}: {exc}')
+            log.warn('FOTO', f'Scontorno fine non avviato: {type(exc).__name__}: {exc}', exc)
 
     def final_cutout(self, photo_id):
         """Persona per la grafica vera: scontorno fine se pronto (aspetta fino a 20 s),
@@ -230,7 +230,7 @@ class Renderer:
             try:
                 photo = motion_trail.apply(photo, self.cutout(key))
             except Exception as exc:  # noqa: BLE001 - meglio la foto senza scia che nessuna grafica
-                log.warn('GRAFICA', f'Effetto movimento non riuscito: {type(exc).__name__}: {exc}')
+                log.warn('GRAFICA', f'Effetto movimento non riuscito: {type(exc).__name__}: {exc}', exc)
                 return photo
         with self.cutout_lock:
             self.trails[(key, trail)] = photo

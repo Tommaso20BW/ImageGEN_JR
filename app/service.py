@@ -786,14 +786,14 @@ class Service:
                 log.info('SALVATAGGIO', f"Posizioni {data['module']} nuove dall'anteprima: le salvo")
                 threading.Thread(target=self._save_layout, args=(data['module'], data['layout']), daemon=True).start()
         except Exception as exc:
-            log.warn('SALVATAGGIO', f'Posizioni non controllate: {type(exc).__name__}: {exc}')
+            log.warn('SALVATAGGIO', f'Posizioni non controllate: {type(exc).__name__}: {exc}', exc)
 
     def _save_layout(self, module, layout):
         try:
             import layouts
             layouts.save(module, layout)
         except Exception as exc:
-            log.warn('SALVATAGGIO', f'Posizioni non salvate: {type(exc).__name__}: {exc}')
+            log.warn('SALVATAGGIO', f'Posizioni non salvate: {type(exc).__name__}: {exc}', exc)
 
     def page_background(self, kit, graphic=''):
         """Sfondo di pagina della maglia/competizione, ridotto (540x720), per l'editor foto."""
@@ -860,7 +860,7 @@ class Service:
         except Exception as exc:  # noqa: BLE001 - l'errore va alla Mini App, non al server
             job['error'] = str(exc) if isinstance(exc, ValueError) else 'Scontorno non riuscito.'
             job['state'] = 'error'
-            log.warn('FOTO', f'Scontorno non riuscito: {type(exc).__name__}: {exc}')
+            log.warn('FOTO', f'Scontorno non riuscito: {type(exc).__name__}: {exc}', exc)
 
     def cutout_preview(self, photo_id):
         """Persona scontornata, ridotta per l'editor (l'invio usa quella piena)."""
@@ -1074,7 +1074,7 @@ class Service:
             if updates and shirt_numbers.save(updates):
                 logo_bundle.SHIRT_NUMBERS.update(updates)
         except Exception as exc:
-            log.warn('SALVATAGGIO', f'Numeri di maglia non salvati: {type(exc).__name__}: {exc}')
+            log.warn('SALVATAGGIO', f'Numeri di maglia non salvati: {type(exc).__name__}: {exc}', exc)
 
     def _remember_names(self, players):
         """Nome/cognome scelti per i convocati inviati -> repository (data/name_splits.json)."""
@@ -1087,7 +1087,7 @@ class Service:
                 logo_bundle.NAME_SPLITS.update(updates)
                 name_splits.save(updates)
         except Exception as exc:
-            log.warn('SALVATAGGIO', f'Nome e cognome non salvati: {type(exc).__name__}: {exc}')
+            log.warn('SALVATAGGIO', f'Nome e cognome non salvati: {type(exc).__name__}: {exc}', exc)
 
     def fixtures(self, start, end):
         """Partite Juventus fra due date (AAAA-MM-GG, ora italiana), dal calendario ESPN."""
@@ -1102,7 +1102,7 @@ class Service:
             stop = datetime.fromisoformat(end).replace(tzinfo=rome) + timedelta(days=1) if end else None
             return fixtures.matches(_logo_rows(str(asset_dir())), begin, stop)
         except Exception as exc:
-            log.warn('DATI', f'Calendario ESPN non disponibile: {type(exc).__name__}: {exc}')
+            log.warn('DATI', f'Calendario ESPN non disponibile: {type(exc).__name__}: {exc}', exc)
             return []
 
     def settings(self, envelope):
@@ -1236,7 +1236,7 @@ class Service:
         try:
             self.catalog_bundle = build_team_bundle()
         except Exception as exc:
-            log.warn('AVVIO', f'Pacchetto loghi non rifatto: {type(exc).__name__}: {exc}')
+            log.warn('AVVIO', f'Pacchetto loghi non rifatto: {type(exc).__name__}: {exc}', exc)
 
     def espn_teams(self):
         """Squadre del calendario Juventus su ESPN (stagione in corso e precedente, prossime partite)."""
@@ -1250,7 +1250,7 @@ class Service:
             if last.ok:
                 events += last.json().get('events', [])
         except Exception as exc:
-            log.warn('DATI', f'Squadre ESPN non disponibili: {type(exc).__name__}: {exc}')
+            log.warn('DATI', f'Squadre ESPN non disponibili: {type(exc).__name__}: {exc}', exc)
             return []
         for e in events:
             league = (e.get('league') or {}).get('name') or ''
@@ -1267,7 +1267,7 @@ class Service:
             import fixtures
             return fixtures.kit(event_id, league)
         except Exception as exc:
-            log.warn('DATI', f'Maglia non trovata su ESPN: {type(exc).__name__}: {exc}')
+            log.warn('DATI', f'Maglia non trovata su ESPN: {type(exc).__name__}: {exc}', exc)
             return ''
 
     def fixture(self, opponent, side):
@@ -1282,7 +1282,7 @@ class Service:
             home = {'home': True, 'away': False}.get(side)
             return fixtures.find(names, home=home)
         except Exception as exc:
-            log.warn('DATI', f'Partita non trovata su ESPN: {type(exc).__name__}: {exc}')
+            log.warn('DATI', f'Partita non trovata su ESPN: {type(exc).__name__}: {exc}', exc)
             return None
 
     def preview_jpeg(self, png):
@@ -1531,7 +1531,7 @@ class Service:
             try:
                 post = instagram.fetch_story(url)
             except Exception as exc:  # storia scaduta o Instagram che non risponde: l'account c'è nel link
-                log.warn('INSTAGRAM', f'Storia non letta, uso solo l\'account: {log.exc_text(exc)}')
+                log.warn('INSTAGRAM', f'Storia non letta, uso solo l\'account: {log.exc_text(exc)}', exc)
                 handle = instagram.story_user(url)
                 post = {'code': '', 'user': handle, 'name': handle, 'verified': False, 'text': '',
                         'avatar': None, 'photos': [], 'story': True}
@@ -1696,7 +1696,7 @@ class Service:
         except Exception as exc:  # noqa: BLE001 - l'errore va alla Mini App, non al server
             job['error'] = str(exc) if isinstance(exc, ValueError) else 'Cancellazione non riuscita.'
             job['state'] = 'error'
-            log.warn('FOTO', f'Gomma non riuscita: {type(exc).__name__}: {exc}')
+            log.warn('FOTO', f'Gomma non riuscita: {type(exc).__name__}: {exc}', exc)
 
     def erase_image(self, envelope):
         """Editor libero, gomma: cancella dalla foto la zona dipinta col dito e ricostruisce
@@ -2043,7 +2043,7 @@ class Service:
         try:
             self.catalog_bundle = build_team_bundle()
         except Exception as exc:
-            log.warn('AVVIO', f'Pacchetto loghi non disponibile: {type(exc).__name__}: {exc}')
+            log.warn('AVVIO', f'Pacchetto loghi non disponibile: {type(exc).__name__}: {exc}', exc)
 
         # Ultimi invii delle sessioni passate e frasi pronte della Storia IG (repo degli asset).
         with self.history_lock:
@@ -2219,18 +2219,18 @@ def _warm_up_renderer():
         warm_up()
         log.info('AVVIO', 'Browser grafiche pronto')
     except Exception as exc:
-        log.warn('AVVIO', f'Browser grafiche non avviato: {type(exc).__name__}: {exc}')
+        log.warn('AVVIO', f'Browser grafiche non avviato: {type(exc).__name__}: {exc}', exc)
     try:
         from graphics.classifica import warm_up_fonts
         warm_up_fonts()
     except Exception as exc:  # noqa: BLE001 - si riprova alla prima classifica
-        log.warn('AVVIO', f'Font della classifica non preparati: {type(exc).__name__}: {exc}')
+        log.warn('AVVIO', f'Font della classifica non preparati: {type(exc).__name__}: {exc}', exc)
     try:
         from graphics.squad_list import warm_up as squad_warm_up
         squad_warm_up()          # geometria della foto della rivista, 3:4 e storia (circa 1 minuto, una volta sola)
         log.info('AVVIO', 'Squad List pronta')
     except Exception as exc:  # noqa: BLE001 - si calcola alla prima Squad List
-        log.warn('AVVIO', f'Squad List non preparata: {type(exc).__name__}: {exc}')
+        log.warn('AVVIO', f'Squad List non preparata: {type(exc).__name__}: {exc}', exc)
 
 
 def _lower_priority():
@@ -2252,17 +2252,18 @@ def _warm_up_cutout():
         phase_layers.cutout(Image.new('RGB', (64, 64)))
         log.info('AVVIO', 'Scontorno veloce pronto (ISNet, editor)')
     except Exception as exc:
-        log.warn('AVVIO', f'Scontorno non avviato: {type(exc).__name__}: {exc}')
+        log.warn('AVVIO', f'Scontorno non avviato: {type(exc).__name__}: {exc}', exc)
         return
     try:
         if phase_layers.FINE_MODEL:
             phase_layers.warm_up_fine()
             log.info('AVVIO', f'Scontorno fine pronto ({phase_layers.FINE_MODEL}, grafica finale)')
     except Exception as exc:
-        log.warn('AVVIO', f'Scontorno fine non avviato, uso solo quello veloce: {type(exc).__name__}: {exc}')
+        log.warn('AVVIO', f'Scontorno fine non avviato, uso solo quello veloce: {type(exc).__name__}: {exc}', exc)
 
 
 def main():
+    log.PERSIST = True               # Impostazioni › Log: righe salvate negli asset
     token = os.environ.get('MANUAL_GRAPHICS_TELEGRAM_TOKEN', '')
     chat_id = os.environ.get('MANUAL_GRAPHICS_TELEGRAM_CHAT_ID', '')
 

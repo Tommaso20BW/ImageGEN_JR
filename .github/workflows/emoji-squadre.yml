@@ -3,7 +3,7 @@
 # stagione: se no rilegge solo il JR Pack (fonti delle News, emoji del canale) e si ferma. Emoji tolte o nuove: abbinamenti rifatti (solo con compatibilita'
 # >= 90%), miniature e mappa aggiornate nel repo degli asset (team_emoji/, team_overrides/emoji.json).
 # Avviato a mano controlla sempre.
-# Se c'è qualcosa di nuovo il riepilogo va in Impostazioni › Log della mini app (imagegen/log.json).
+# Se c'è qualcosa di nuovo il riepilogo va in Impostazioni › Log della mini app (imagegen/log_workflow.json).
 name: Emoji squadre
 
 on:
@@ -48,7 +48,7 @@ jobs:
           sparse-checkout: |
             /team_emoji/
             /team_overrides/
-            /imagegen/log.json
+            /imagegen/log_workflow.json
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-python@v6
@@ -68,7 +68,8 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A team_emoji team_overrides/emoji.json imagegen/log.json 2>/dev/null || git add -A team_emoji imagegen
+          git add -A team_emoji
+          for f in team_overrides/emoji.json imagegen/log_workflow.json; do [ ! -e "$f" ] || git add -A -- "$f"; done
           if git diff --cached --quiet; then echo 'Nessuna modifica'; exit 0; fi
           git commit -q -m 'Emoji squadre: controllo dei pack'
           git pull --rebase -q && git push -q

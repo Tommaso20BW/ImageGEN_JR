@@ -42,6 +42,7 @@ KEEP = 3000                     # tetto di righe in imagegen/log.json (oltre ai 
 DAYS = 30                       # righe più vecchie: tolte da sole
 LOG_SAVE_MESSAGE = 'ImageGen: log'
 _recent = None                  # righe del log (le più vecchie prima), caricate alla prima riga
+PERSIST = False                 # True solo nel servizio (service.main): i test non scrivono negli asset
 _saving = threading.local()     # salvataggio del log in corso: un suo avviso non lo fa ripartire
 
 
@@ -143,27 +144,42 @@ def fresh(rows, today=None):
 
 
 def _load():
+    """Righe salvate: quelle delle sessioni (log.json) e quelle dei workflow (log_workflow.json)."""
+    if not PERSIST:
+        return []
     try:
         import sent_store
         rows = sent_store.load_log()
-    except Exception:  # noqa: BLE001 - senza asset (test, avvio): si parte vuoti
+    except Exception:  # noqa: BLE001 - senza asset (avvio): si parte vuoti
         rows = []
     return fresh([r for r in rows if isinstance(r, dict) and r.get('text')])
+
+
+def _workflow_rows():
+    """Righe scritte dai workflow (Emoji squadre): file a parte, così nessuno cancella le righe dell'altro."""
+    if not PERSIST:
+        return []
+    try:
+        import sent_store
+        rows = sent_store.load_workflow_log()
+    except Exception:  # noqa: BLE001
+        return []
+    return [r for r in rows if isinstance(r, dict) and r.get('text')]
 
 
 def recent():
     """Righe del log per la mini app, dalla più recente."""
     with _lock:
-        if _recent is None:
-            return list(reversed(_load()))
-        return list(reversed(fresh(_recent)))
+        rows = _load() if _recent is None else list(_recent)
+    rows = fresh(sorted(rows + _workflow_rows(), key=lambda r: str(r.get('t', ''))))
+    return list(reversed(rows))
 
 
 def save():
     """imagegen/log.json nel repo degli asset (in coda con gli altri salvataggi)."""
     with _lock:
         rows = fresh(list(_recent or []))
-    if not rows:
+    if not rows or not PERSIST:
         return
     _saving.on = True
     try:

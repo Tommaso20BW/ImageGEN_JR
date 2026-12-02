@@ -15,7 +15,7 @@ Regole:
   l'emoji somiglia più a quella squadra che a ogni altra).
 - Emoji nuova nel tuo pack (JR Pack) che somiglia >= 90% a una squadra: diventa la sua.
 - Le scelte "manual" non cambiano, finché la loro emoji resta nel pack.
-Il riepilogo va in Impostazioni › Log della mini app (imagegen/log.json), solo se c'è qualcosa di nuovo:
+Il riepilogo va in Impostazioni › Log della mini app (imagegen/log_workflow.json), solo se c'è qualcosa di nuovo:
 nella chat del bot finiscono solo grafiche e testi.
 
 Uso: python emoji_squadre.py <cartella asset> <fclogo_manifest.json> [pack in più ...]
@@ -328,10 +328,12 @@ class Bot:
 
 
 def add_log(assets, lines, level='INFO', area='EMOJI'):
-    """Righe in imagegen/log.json (Impostazioni › Log della mini app), come le scrive app/log.py."""
+    """Righe in imagegen/log_workflow.json (Impostazioni › Log della mini app, insieme a log.json).
+
+    File a parte da log.json: lo riscrive la sessione di ImageGEN aperta, e le righe del workflow si perderebbero."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
-    path = Path(assets) / 'imagegen' / 'log.json'
+    path = Path(assets) / 'imagegen' / 'log_workflow.json'
     from datetime import timedelta
     rows = read_json(path, [])
     rows = rows if isinstance(rows, list) else []

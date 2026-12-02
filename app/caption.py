@@ -570,7 +570,7 @@ def safe_build(data):
         return build(data)
     except Exception as exc:  # noqa: BLE001
         import log
-        log.warn('INVIO', f'Didascalia non creata ({type(exc).__name__}: {exc}): invio la foto senza testo')
+        log.warn('INVIO', f'Didascalia non creata ({type(exc).__name__}: {exc}): invio la foto senza testo', exc)
         return ''
 
 
