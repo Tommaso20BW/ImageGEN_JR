@@ -240,11 +240,19 @@ const chPackNote = () => chPacks.map(p => `${p.name}${p.count ? ` (${p.count})` 
    Le emoji personalizzate dei testi Telegram (non le fonti: quelle stanno in Fonti delle News), divise in
    Competizioni, Grafiche e didascalie, Bandiere (una riga per paese), Dichiarazioni ed Emoji del testo.
    Cambiarne una vale ovunque. "Aggiorna pack" rilegge JR Pack e RestrictedEmoji da Telegram. */
-let cheList = null, cheQ = '', chePick = null, cheBusy = false;
+let cheList = null, cheQ = '', chePick = null, cheBusy = false, cheTab = 'g';
+// Schede della pagina: Grafiche (competizioni, didascalie, dichiarazioni), Bandiere, Testo (emoji delle News).
+const CHE_TABS = [['g', 'Grafiche', ['Competizioni', 'Grafiche e didascalie', 'Dichiarazioni']], ['b', 'Bandiere', ['Bandiere']],
+  ['t', 'Testo', ['Emoji del testo']]];
+
+async function openChannelEmojiAt(i) {
+  await openChannelEmoji();
+  if (cheList && cheList[i]) { chePick = i; setStack.push('che-pick'); renderSetPage(); }
+}
 
 async function openChannelEmoji() {
   haptic('select');
-  setTeam = null; setDraft = null; setStack = ['che']; cheQ = '';
+  setTeam = null; setDraft = null; setStack = ['che']; cheQ = ''; cheTab = 'g';
   renderSetPage();
   await cheLoad();
   if (setStack[setStack.length - 1] === 'che') renderSetPage();
@@ -261,8 +269,9 @@ const cheFace = (r, size) => chFace(r.current, r.thumb, r.fallback, size);
 
 function cheRows() {
   const q = cheQ.trim().toLowerCase();
+  const secs = (CHE_TABS.find(t => t[0] === cheTab) || CHE_TABS[0])[2];
   const rows = (cheList || []).map((r, i) => ({r, i}))
-    .filter(({r}) => !q || (r.label + ' ' + r.fallback + ' ' + r.section).toLowerCase().includes(q));
+    .filter(({r}) => q ? (r.label + ' ' + r.fallback + ' ' + r.section).toLowerCase().includes(q) : secs.includes(r.section));
   if (!rows.length) return xtraEmpty('Nessuna emoji.');
   let html = '', sec = null;
   rows.forEach(({r, i}) => {
@@ -279,7 +288,7 @@ function cheRows() {
       return;
     }
     html += `<button type="button" class="sp-item nsrc-row" data-sp="che-open" data-i="${i}">${cheFace(r, 30)}
-      <span class="sp-two">${setEsc(r.label)}<small>${setEsc(r.fallback)}${r.ids.length > 1 ? ` · ${r.ids.length} versioni` : ''}</small></span>
+      <span class="sp-two">${setEsc(r.label)}${r.section === 'Bandiere' ? '' : `<small>${setEsc(r.fallback)}</small>`}</span>
       ${r.manual ? '<span class="che-mod">cambiata</span>' : ''}<span class="sp-chev">›</span></button>`;
   });
   return html + '</div>';
@@ -289,13 +298,14 @@ function cheRender(page) {
   const box = $('setPage');
   if (page === 'che') {
     const changed = (cheList || []).filter(r => r.manual).length;
-    box.innerHTML = spNav('Emoji del canale') + `<div class="sp-body">
-      <p class="sp-note">Le emoji che ImageGEN mette nei testi Telegram. Cambiane una e cambia in tutti i post. Le emoji delle fonti si scelgono in Fonti delle News.</p>
+    box.innerHTML = spNav('Emoji') + `<div class="sp-body">
+      <div class="ig-labels che-tabs">${CHE_TABS.map(([k, l]) =>
+        `<button type="button" class="ig-seg${cheTab === k ? ' selected' : ''}" data-sp="che-tab" data-k="${k}">${l}</button>`).join('')}</div>
+      <label class="sp-search">${spIco('search', 20)}<input id="cheQ" type="text" placeholder="Cerca in tutte le emoji" autocomplete="off" spellcheck="false" value="${setEsc(cheQ)}"></label>
+      <div id="cheRows">${cheList ? cheRows() : xtraEmpty('Carico…')}</div>
+      <p class="sp-note">Cambiane una e cambia in tutti i post${changed ? ` (${changed} cambiat${changed > 1 ? 'e' : 'a'} da te)` : ''}. Le emoji delle fonti si scelgono dentro ogni fonte.</p>
       <div class="sp-list"><button type="button" class="sp-item" data-sp="che-refresh" ${cheBusy ? 'disabled' : ''}>
-        <span class="sp-two">${cheBusy ? 'Aggiorno i pack…' : 'Aggiorna i pack'}<small>${setEsc(chPackNote())}</small></span><span class="sp-chev">↻</span></button></div>
-      <label class="sp-search">${spIco('search', 20)}<input id="cheQ" type="text" placeholder="Cerca: Serie A, Francia, 🔥…" autocomplete="off" spellcheck="false" value="${setEsc(cheQ)}"></label>
-      ${changed ? `<p class="sp-note">${changed} cambiat${changed > 1 ? 'e' : 'a'} da te.</p>` : ''}
-      <div id="cheRows">${cheList ? cheRows() : xtraEmpty('Carico…')}</div></div>`;
+        <span class="sp-two">${cheBusy ? 'Aggiorno i pack…' : 'Aggiorna i pack da Telegram'}<small>${setEsc(chPackNote())}</small></span><span class="sp-chev">↻</span></button></div></div>`;
     $('cheQ').addEventListener('input', () => { cheQ = $('cheQ').value; $('cheRows').innerHTML = cheRows(); chAnimate($('cheRows')); });
     chAnimate(box);
     return;
@@ -348,6 +358,7 @@ async function cheRefresh() {
 
 function cheAct(act, btn) {
   if (act === 'che-refresh') { haptic('select'); cheRefresh(); return; }
+  if (act === 'che-tab') { haptic('select'); cheTab = btn.dataset.k; cheQ = ''; renderSetPage(); return; }
   if (act === 'che-open') { haptic('select'); chePick = Number(btn.dataset.i); setStack.push('che-pick'); renderSetPage(); return; }
   if (act === 'che-reset') { cheSave({reset:true}); return; }
   if (act === 'che-cell-tab') { haptic('select'); chTab = btn.dataset.pack; chPicker('cheGrid', 'che-cell', cheList[chePick]); return; }
@@ -450,7 +461,7 @@ function logList() {
 
 function logRender() {
   const box = $('setPage');
-  box.innerHTML = spNav('Log') + `<div class="sp-body">
+  box.innerHTML = spNav('Problemi') + `<div class="sp-body">
     <p class="sp-note">Solo errori e avvisi degli ultimi 30 giorni, una sessione per riquadro. Tocca una riga con › per i dettagli da copiare.</p>
     <div id="logRows">${logRows ? logList() : xtraEmpty('Carico…')}</div></div>`;
 }

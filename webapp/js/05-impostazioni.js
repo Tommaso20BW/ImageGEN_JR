@@ -129,45 +129,109 @@ function openSettings() {
 }
 const closeSettings = () => { closeSetSheet(); $('setOv').classList.remove('open'); };
 
-// Prima pagina: elenco semplice delle sezioni; Squadre apre ricerca ed elenco delle squadre.
-let setView = 'menu';
+// Prima pagina: ricerca su tutto, quattro riquadri (Squadre, Fonti, Testi, Emoji) e tre righe sotto.
+let setView = 'menu', setFindQ = '';
+const SET_TILES = [
+  ['Squadre', 'Logo, nome, emoji', 'shield', () => { haptic('select'); showSetView('teams'); }],
+  ['Fonti', 'News e Instagram', 'news', () => hubOpen('hub-src')],
+  ['Testi', 'Messaggi, frasi, TV', 'chat', () => hubOpen('hub-txt')],
+  ['Emoji', 'Canale e bandiere', 'smile', () => openChannelEmoji()],
+];
+// Pagine con dentro più voci: [nome, riga grigia, apri].
+const SET_HUBS = {
+  'hub-src': ['Fonti', [['Fonti delle News', 'Giornalisti e giornali della riga 📲: nome, X, emoji', () => openSources()],
+                        ['Nomi Instagram', 'Profili per le citazioni IG', () => openXtra('ign')]]],
+  'hub-txt': ['Testi', [['Messaggi', 'I testi che partono con ogni grafica', () => openMessages()],
+                        ['Frasi pronte', 'Testi da riusare nelle grafiche', () => openXtra('phr')],
+                        ['Canale TV del Matchday', 'Dove si vede la partita', () => openXtra('tv')]]],
+};
+function hubOpen(hub) {
+  haptic('select');
+  setTeam = null; setDraft = null; setStack = [hub];
+  renderSetPage();
+}
+// Apre una pagina dalla pagina-gruppo: tornando indietro si torna al gruppo.
+function hubGo(hub, n) {
+  SET_HUBS[hub][1][n][2]();
+  setStack.unshift(hub);
+}
+function hubRender(page) {
+  const [title, rows] = SET_HUBS[page];
+  $('setPage').innerHTML = spNav(title) + `<div class="sp-body"><div class="sp-list">${rows.map(([t, sub], n) =>
+    `<button type="button" class="sp-item" data-sp="hub-go" data-n="${n}"><span class="sp-two">${setEsc(t)}<small>${setEsc(sub)}</small></span><span class="sp-chev">›</span></button>`).join('')}</div></div>`;
+}
+
 function renderSetMenu() {
-  // Elenco a gruppi: un riquadro per gruppo; ogni riga con icona, nome e una riga grigia su cosa c'è dentro.
   const box = $('setMenu');
-  box.innerHTML = '';
   const n = unmatchedEspn().length;
-  [[null, [['Ultimi invii', 'Grafiche e testi mandati di recente', 'clock', () => { closeSettings(); openRequest(REQUESTS.find(r => r.id === 'sent')); }]]],
-   ['Canale Telegram', [['Messaggi', 'Testi che partono con le grafiche', 'chat', openMessages],
-                        ['Fonti delle News', 'Giornalisti e giornali: nome, X, emoji', 'news', openSources],
-                        ['Emoji del canale', 'Competizioni, bandiere, simboli', 'smile', openChannelEmoji],
-                        ['Canale TV del Matchday', 'Dove si vede la partita', 'tv', () => openXtra('tv')]]],
-   ['Squadre', [['Loghi, nomi e hashtag', 'Avversarie: logo, nome italiano, emoji', 'shield', () => { haptic('select'); showSetView('teams'); }, n]]],
-   ['Salvati', [['Frasi pronte', 'Testi da riusare', 'quote', () => openXtra('phr')],
-                ['Colori', 'Colori delle grafiche', 'drop', () => openXtra('col')],
-                ['Nomi Instagram', 'Profili per le citazioni IG', 'at', () => openXtra('ign')]]],
-   ['ImageGEN', [['Log', 'Solo errori e avvisi da guardare', 'alert', openLog]]]]
-    .forEach(([head, rows]) => {
-      if (head) {
-        const h = document.createElement('div');
-        h.className = 'set-grp';
-        h.textContent = head;
-        box.appendChild(h);
-      }
-      const card = document.createElement('div');
-      card.className = 'set-card';
-      rows.forEach(([title, sub, icon, open, count]) => {
-        const r = document.createElement('button');
-        r.type = 'button';
-        r.className = 'set-mi';
-        r.innerHTML = `<span class="set-ic">${spIco(icon, 22)}</span><span class="set-mt"><b></b><small></small></span>`
-          + `${count ? `<span class="set-cnt">${count} da sistemare</span>` : ''}<span class="chev">›</span>`;
-        r.querySelector('b').textContent = title;
-        r.querySelector('small').textContent = sub;
-        r.addEventListener('click', open);
-        card.appendChild(r);
-      });
-      box.appendChild(card);
+  box.innerHTML = `<label class="cal-search set-search set-find">${spIco('search', 18)}<input id="setFindQ" type="text" placeholder="Cerca squadra, fonte, emoji…" autocomplete="off" autocapitalize="words" spellcheck="false" value="${setEsc(setFindQ)}"></label>
+    <div id="setFound"></div>
+    <div id="setHome"${setFindQ.trim() ? ' hidden' : ''}>
+      <div class="set-tiles">${SET_TILES.map(([t, sub, ic], k) => `<button type="button" class="set-tile" data-k="${k}">${spIco(ic, 24)}
+        <span><b>${t}${k === 0 && n ? `<i class="set-bdg">${n}</i>` : ''}</b><small>${sub}</small></span></button>`).join('')}</div>
+      <div class="set-card">
+        <button type="button" class="set-mi" data-r="sent"><span class="set-ic">${spIco('clock', 21)}</span><span class="set-mt"><b>Ultimi invii</b></span><span class="chev">›</span></button>
+        <button type="button" class="set-mi" data-r="col"><span class="set-ic">${spIco('drop', 21)}</span><span class="set-mt"><b>Colori delle grafiche</b></span><span class="chev">›</span></button>
+        <button type="button" class="set-mi" data-r="log"><span class="set-ic">${spIco('alert', 21)}</span><span class="set-mt"><b>Problemi</b></span><span class="set-cnt" id="setProbN" hidden></span><span class="chev">›</span></button>
+      </div>
+    </div>`;
+  box.querySelectorAll('.set-tile').forEach(b => b.addEventListener('click', () => SET_TILES[Number(b.dataset.k)][3]()));
+  box.querySelector('[data-r="sent"]').addEventListener('click', () => { closeSettings(); openRequest(REQUESTS.find(r => r.id === 'sent')); });
+  box.querySelector('[data-r="col"]').addEventListener('click', () => openXtra('col'));
+  box.querySelector('[data-r="log"]').addEventListener('click', openLog);
+  const q = $('setFindQ');
+  q.addEventListener('input', () => { setFindQ = q.value; $('setHome').hidden = !!setFindQ.trim(); setFindRender(); });
+  setFindRender();
+  setProbCount();
+}
+
+// Numero dei problemi delle ultime 24 ore accanto a "Problemi".
+function setProbCount() {
+  setPost({action:'log'}).then(b => {
+    logRows = b.rows || [];
+    const day = Date.now() - 864e5;
+    const k = logRows.filter(r => r.level !== 'INFO' && new Date(r.t).getTime() > day).length;
+    const el = $('setProbN');
+    if (el) { el.hidden = !k; el.textContent = k; }
+  }).catch(() => {});
+}
+
+// Ricerca della pagina iniziale: squadre (subito), fonti ed emoji (caricate la prima volta che si cerca).
+let setFindLoading = false;
+function setFindRender() {
+  const box = $('setFound'), q = norm(setFindQ);
+  if (!box) return;
+  box.innerHTML = '';
+  if (!q) return;
+  if ((!srcList || !cheList) && !setFindLoading) {
+    setFindLoading = true;
+    Promise.all([srcList ? null : setPost({action:'news_sources'}).then(b => { srcList = b.sources || []; if (b.packs && b.packs.length) chPacks = b.packs; }),
+                 cheList ? null : setPost({action:'channel_emoji'}).then(b => { cheList = b.emoji || []; if (b.packs && b.packs.length) chPacks = b.packs; })])
+      .catch(() => {}).finally(() => { setFindLoading = false; if (setView === 'menu') setFindRender(); });
+  }
+  const group = (title, items) => {
+    if (!items.length) return;
+    const h = document.createElement('div'); h.className = 'set-grp'; h.textContent = title; box.appendChild(h);
+    const card = document.createElement('div'); card.className = 'set-card'; box.appendChild(card);
+    items.forEach(([face, label, sub, open]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'set-mi';
+      b.innerHTML = `<span class="set-ic"></span><span class="set-mt"><b></b><small></small></span><span class="chev">›</span>`;
+      if (typeof face === 'function') face(b.firstChild); else b.firstChild.innerHTML = face;
+      b.querySelector('b').textContent = label;
+      b.querySelector('small').textContent = sub;
+      b.addEventListener('click', open);
+      card.appendChild(b);
     });
+  };
+  group('Squadre', searchTeams(teams, setFindQ).slice(0, 6).map(t => [el => { el.classList.add('logo'); fillLogo(el, t); },
+    displayTeamName(t.name), changesText(t) || 'Logo, nome, hashtag, emoji', () => openTeamSheet(t)]));
+  group('Fonti', (srcList || []).map((r, i) => ({r, i})).filter(({r}) => norm(r.name + ' ' + r.x).includes(q)).slice(0, 6)
+    .map(({r, i}) => [srcFace(r.thumb, r.kind, 26, r.id), r.name, `${r.kind} ${r.x}`, () => { openSourcesAt(i); }]));
+  group('Emoji', (cheList || []).map((r, i) => ({r, i})).filter(({r}) => norm(r.label + ' ' + r.section).includes(q)).slice(0, 8)
+    .map(({r, i}) => [cheFace(r, 26), r.label, r.section, () => { openChannelEmojiAt(i); }]));
+  if (!box.children.length) box.innerHTML = xtraEmpty(setFindLoading ? 'Cerco…' : 'Niente trovato.');
+  else chAnimate(box);
 }
 function showSetView(view) {
   setView = view;
@@ -452,6 +516,7 @@ function renderSetPage() {
   if (page.startsWith('src')) { srcRender(page); return; }
   if (page.startsWith('che')) { cheRender(page); return; }
   if (page === 'log') { logRender(); return; }
+  if (SET_HUBS[page]) { hubRender(page); return; }
   if (XTRA_PAGES.has(page)) { xtraRender(page); return; }
   const T = setTeam, D = setDraft;
   let html = '';
@@ -461,15 +526,22 @@ function renderSetPage() {
     const nEspn = isNew ? T.aliases.length : T.locked.length + T.aliases.length;
     const sub = isNew ? (T.pending ? 'Pronta da creare' : 'Manca solo il logo')
       : T.manual ? 'Aggiunta da te' : (T.key ? 'Modificata da te' : 'Dal catalogo fclogo');
-    html = spNav(isNew ? 'Nuova squadra' : '') + `<div class="sp-body">
-      <div class="sp-hero">${isNew && T.pending ? `<span class="sp-sq">${frameLogo(T.pending)}</span>` : spLogo(logo, 92)}<h2>${setEsc(setShownName(T))}</h2><p>${sub}</p></div>
+    const F = tfForm(T);
+    html = spNav(isNew ? 'Nuova squadra' : setShownName(T), isNew ? {} : {save:true, saveOff:!tfChanged(T)}) + `<div class="sp-body">
+      <button type="button" class="sp-hero tf-hero" data-go="logo">${isNew && T.pending ? `<span class="sp-sq">${frameLogo(T.pending)}</span>` : spLogo(logo, 92)}
+        <p>${isNew && !T.pending ? '<b class="warn">Tocca qui per aggiungere il logo</b>' : `Tocca il logo per cambiarlo · ${sub}`}</p></button>
       <div class="sp-list">
-        ${spRow('Logo', isNew ? (T.pending ? 'Pronto' : 'Da aggiungere') : (T.hasCustom ? 'Tuo' : 'fclogo'), 'logo', isNew && !T.pending)}
-        ${spRow('Nome', setEsc(setShownName(T)), 'name')}
-        ${spRow('Hashtag', '#' + setEsc(T.tag || T.tagOrig || ''), 'tag')}
-        ${spRow('Nomi ESPN', String(nEspn), 'espn')}
+        <label class="tf-field"><small>Nome</small><input id="tfName" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" value="${setEsc(F.name)}" placeholder="${setEsc(isNew ? T.espn : T.nameOrig)}"></label>
+        <label class="tf-field"><small>Hashtag</small><span class="tf-hash">#<input id="tfTag" type="text" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${setEsc(F.tag)}" placeholder="${setEsc(T.tagOrig || '')}"></span></label>
         ${isNew ? '' : spRow('Emoji', emoRowValue(T), 'emoji')}
       </div>
+      <div class="sp-lbl">Nomi ESPN</div>
+      <div class="sp-list tf-chips">${(T.locked || []).map(a => `<span class="tf-chip">${setEsc(a)}</span>`).join('')}${F.aliases.map((a, i) =>
+        `<span class="tf-chip mine">${setEsc(a)}<button type="button" data-sp="tf-rm" data-i="${i}" aria-label="Togli ${setEsc(a)}">×</button></span>`).join('')}
+        ${F.adding ? `<span class="tf-chip tf-new"><input id="tfAlias" type="text" maxlength="40" placeholder="Nome come lo scrive ESPN" autocomplete="off" spellcheck="false" list="tfAliasList"><button type="button" data-sp="tf-add-ok">Aggiungi</button></span>
+          <datalist id="tfAliasList">${unmatchedEspn().map(x => `<option value="${setEsc(x.name)}">`).join('')}</datalist>`
+          : '<button type="button" class="tf-chip tf-add" data-sp="tf-add">+ Aggiungi</button>'}</div>
+      <p class="sp-note">Se ESPN scrive la squadra con uno di questi nomi, si usano questo logo e questo nome. Hashtag vuoto = quello originale${T.tagOrig ? ` (#${setEsc(T.tagOrig)})` : ''}.</p>
       ${isNew ? `<button type="button" class="sp-cta" data-sp="create" ${T.pending && !setBusy ? '' : 'disabled'}>${setBusy ? 'Creo…' : 'Crea squadra'}</button>`
         : T.key ? `<button type="button" class="sp-danger" data-sp="reset">${T.confirmReset ? 'Tocca di nuovo per confermare' : T.manual ? 'Elimina questa squadra' : 'Cancella tutte le personalizzazioni'}</button>` : ''}
       <div id="setErr" class="sp-err"></div></div>`;
@@ -556,9 +628,44 @@ function renderSetPage() {
     input.addEventListener('paste', () => setTimeout(() => { if (/fclogo\.top\//i.test(input.value)) spUseFclogo(); }, 0));
     input.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); spUseFclogo(); } });
   }
+  if (page === 'team' || page === 'new') tfBind(T);
   if (page === 'name') $('spName').addEventListener('input', ev => { D.name = ev.target.value; });
   if (page === 'tag') $('spTag').addEventListener('input', ev => { D.tag = ev.target.value.replace(/^#+/, ''); });
   if (page === 'espn' && D.adding) setTimeout(() => $('spAlias') && $('spAlias').focus(), 30);
+}
+
+/* Pagina della squadra: nome, hashtag e nomi ESPN si scrivono lì e si salvano insieme con Salva in alto.
+   Logo ed emoji hanno la loro pagina (si aprono toccandoli). La bozza sta in T.form: resta tornando dal logo. */
+function tfForm(T) {
+  if (!T.form) T.form = {name:T.isNew ? (T.custom || '') : setShownName(T), tag:T.tag || '', aliases:(T.aliases || []).slice(), adding:false};
+  return T.form;
+}
+function tfChanged(T) {
+  const F = tfForm(T);
+  return F.name.trim() !== setShownName(T) || F.tag.trim() !== (T.tag || '') || JSON.stringify(F.aliases) !== JSON.stringify(T.aliases || []);
+}
+function tfBind(T) {
+  const F = tfForm(T);
+  const sync = () => { const b = $('setPage').querySelector('[data-sp="save"]'); if (b && !setBusy) b.disabled = !tfChanged(T); };
+  $('tfName').addEventListener('input', ev => { F.name = ev.target.value; sync(); });
+  $('tfTag').addEventListener('input', ev => { F.tag = ev.target.value.replace(/^#+/, ''); sync(); });
+  if (F.adding) setTimeout(() => $('tfAlias') && $('tfAlias').focus(), 30);
+}
+function tfAct(act, btn) {
+  const T = setTeam, F = tfForm(T);
+  if (act === 'tf-add') F.adding = true;
+  else if (act === 'tf-add-ok') {
+    const v = String(($('tfAlias') || {}).value || '').trim();
+    if (v && ![...(T.locked || []), ...F.aliases].some(a => norm(a) === norm(v))) F.aliases.push(v);
+    F.adding = false;
+  } else if (act === 'tf-rm') F.aliases.splice(Number(btn.dataset.i), 1);
+  haptic('select');
+  renderSetPage();
+}
+async function tfSave() {
+  const T = setTeam, F = tfForm(T);
+  const name = F.name.trim();
+  spAfterSave(await spSave({name:!name || norm(name) === norm(T.nameOrig) ? '' : name, tag:F.tag.trim(), aliases:F.aliases}));
 }
 
 // Anteprima dello stemma posizionato (bozza della squadra nuova): stesso calcolo del servizio.
@@ -655,6 +762,7 @@ async function spUpload(file) {
 async function spOnSave() {
   const page = setStack[setStack.length - 1], T = setTeam, D = setDraft;
   if (page === 'nm') { nmSave(false); return; }
+  if (page === 'team') { tfSave(); return; }
   if (page === 'emoji') { emoOnSave(); return; }
   if (page === 'msg-edit') { msgSave(); return; }
   if (page === 'tv-edit' || page === 'ign-edit') { xtraSave(); return; }
@@ -712,14 +820,16 @@ function initSettings() {
       setStack = ['fix', 'new']; renderSetPage();
     }
     else if (act === 'create') {
-      const p = T.pending;
-      const body = await spSave({base:null, key:'', name:T.custom || T.espn, aliases:T.aliases, tag:T.tag || '', logo:p.logo, logo_frame:p.frame});
+      const p = T.pending, F = tfForm(T);
+      const body = await spSave({base:null, key:'', name:F.name.trim() || T.espn, aliases:F.aliases, tag:F.tag || '', logo:p.logo, logo_frame:p.frame});
       if (body) spAfterSave(body);
     }
     else if (act === 'msg-open') msgOpen(btn.dataset.k);
     else if (act === 'x-open') xtraOpen(Number(btn.dataset.i));
     else if (act === 'x-rm') xtraRemove(btn);
     else if (act === 'x-del') { if (!D.confirm) { D.confirm = true; renderSetPage(); } else xtraSave(true); }
+    else if (act === 'hub-go') hubGo(setStack[setStack.length - 1], Number(btn.dataset.n));
+    else if (act.startsWith('tf-')) tfAct(act, btn);
     else if (act.startsWith('src-')) srcAct(act, btn);
     else if (act.startsWith('che-')) cheAct(act, btn);
     else if (act.startsWith('log-')) logAct(act, btn);
@@ -738,6 +848,7 @@ function initSettings() {
   });
   $('setPage').addEventListener('keydown', ev => {
     if (ev.key === 'Enter' && ev.target.id === 'spAlias') { ev.preventDefault(); $('setPage').querySelector('[data-sp="add-ok"]').click(); }
+    if (ev.key === 'Enter' && ev.target.id === 'tfAlias') { ev.preventDefault(); $('setPage').querySelector('[data-sp="tf-add-ok"]').click(); }
   });
 }
 
@@ -1054,6 +1165,11 @@ async function xtraSave(remove = false) {
    faccia o logo nel post Telegram). L'emoji di una fonte di base cambia anche nelle Probabili formazioni.
    Sono le stesse che escono come suggerimenti mentre si scrive la notizia (15-dichiarazioni.js). */
 let srcList = null, srcQ = '', srcOnlyMissing = false;
+
+async function openSourcesAt(i) {
+  await openSources();
+  if (srcList && srcList[i]) srcAct('src-open', {dataset:{i:String(i)}});
+}
 
 async function openSources() {
   haptic('select');

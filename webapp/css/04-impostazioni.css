@@ -398,3 +398,33 @@ body.live .brand-btn{pointer-events:none}
 .log-c-warn .log-dot{background:#ff9f0a}
 .log-c-error .log-dot{background:#ff3b30}
 .log-card .log-list > .log-row:first-child{border-top:1px solid var(--line)}
+
+/* Pagina iniziale: ricerca, quattro riquadri, righe sotto */
+.set-find{margin:0 0 12px}
+.set-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.set-tile{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:14px;min-height:96px;padding:13px 14px;
+  border:0;border-radius:16px;background:var(--surface);box-shadow:var(--shadow-soft);color:var(--text);text-align:left}
+.set-tile:active{transform:scale(.98)}
+.set-tile svg{opacity:.8}
+.set-tile b{display:flex;align-items:center;gap:6px;font-size:16px}
+.set-tile small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.set-bdg{font-style:normal;font-size:11px;font-weight:800;color:#fff;background:#ff3b30;border-radius:99px;padding:1px 7px}
+#setFound .set-ic.logo{width:30px;height:30px}
+/* Squadra in una pagina */
+.tf-hero{display:block;width:100%;border:0;background:none;color:inherit}
+.tf-hero .warn{color:#c77700}
+.tf-field{display:block;padding:9px 14px 10px;border-top:1px solid var(--line)}
+.tf-field:first-child{border-top:0}
+.tf-field small{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.tf-field input{width:100%;border:0;background:none;font:inherit;font-size:16px;color:var(--text);padding:0;outline:0}
+.tf-hash{display:flex;align-items:center;gap:1px;font-size:16px}
+.tf-chips{display:flex;flex-wrap:wrap;gap:7px;padding:11px 12px}
+.tf-chip{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:99px;padding:6px 11px;font:inherit;font-size:13.5px;background:rgba(127,127,127,.12);color:var(--text)}
+.tf-chip.mine{background:rgba(10,132,255,.12)}
+.tf-chip button{border:0;background:none;font-size:16px;line-height:1;color:var(--muted);padding:0 0 0 2px}
+.tf-add{color:var(--accent,#0a84ff);background:rgba(10,132,255,.1)}
+.tf-new{flex:1 1 100%;background:none;padding:0;gap:8px}
+.tf-new input{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:15px;background:var(--surface);color:var(--text)}
+.tf-new button{font-size:14px;font-weight:700;color:var(--accent,#0a84ff)}
+.che-tabs{margin-bottom:10px}
+.tf-field + .sp-item{border-top:1px solid var(--line)}
