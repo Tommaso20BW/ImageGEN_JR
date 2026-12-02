@@ -150,7 +150,7 @@ def animations(ids, telegram=None):
 
 
 def _zoomed(anim):
-    """Aggiunge 'z' (ingrandimento) alle animazioni dei pack con il bordo vuoto (emoji classiche)."""
+    """Aggiunge 'z' (ingrandimento) alle animazioni dei pack con il bordo vuoto (Emoji Animate)."""
     try:
         import team_emoji
         zoom = team_emoji.pack_zoom(list(anim))

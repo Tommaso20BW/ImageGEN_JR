@@ -22,15 +22,17 @@ function emoSheet(pack) {
   // non ripetono l'immagine intera nel loro stile.
   return setPost({action:'emoji_pack', pack}, 90000).then(async s => {
     try { s.sprite = URL.createObjectURL(await (await fetch(s.sprite)).blob()); } catch (_) { /* resta il data URI */ }
-    emoSheets[pack] = s; return s;
+    s.pack = pack; emoSheets[pack] = s; return s;
   });
 }
 
+// Pack con il bordo vuoto attorno alle emoji (come team_emoji.PACK_PAD): si ingrandiscono, così sono grandi come le altre.
+const EMO_ZOOM = {RestrictedEmoji:1.28};
 // Una emoji presa dalla griglia del pack: posizione dentro l'immagine unica.
 function emoCellStyle(sheet, n) {
   const cols = sheet.cols, rows = Math.max(1, Math.ceil(sheet.items.length / cols));
   const x = cols > 1 ? (n % cols) / (cols - 1) * 100 : 0, y = rows > 1 ? Math.floor(n / cols) / (rows - 1) * 100 : 0;
-  return `background-image:url('${sheet.sprite}');background-size:${cols * 100}% ${rows * 100}%;background-position:${x}% ${y}%`;
+  return `background-image:url('${sheet.sprite}');background-size:${cols * 100}% ${rows * 100}%;background-position:${x}% ${y}%${EMO_ZOOM[sheet.pack] ? `;transform:scale(${EMO_ZOOM[sheet.pack]})` : ''}`;
 }
 const emoImg = (cell, size) => cell && (cell.thumb || cell.style)
   ? `<span class="emo-th" style="width:${size}px;height:${size}px;${cell.thumb ? `background-image:url('${cell.thumb}')` : cell.style}"></span>`
@@ -148,7 +150,7 @@ function initEmoji() {
 document.addEventListener('DOMContentLoaded', () => { if ($('setPage')) initEmoji(); });
 
 /* ---------- Emoji dei pack del canale: scelta e animazioni ----------
-   Fonti delle News ed Emoji del canale scelgono da JR Pack ed Emoji classiche (pack RestrictedEmoji, schede sopra la griglia).
+   Fonti delle News ed Emoji del canale scelgono da JR Pack ed Emoji Animate (pack RestrictedEmoji, schede sopra la griglia).
    Le emoji animate si muovono come su Telegram: il servizio dà il Lottie (.tgs) o il video (.webm) e qui
    si animano solo quelle sullo schermo (lottie-web si scarica la prima volta che serve). */
 let chPacks = [{pack:'AroundJuventus', name:'JR Pack'}], chTab = 'AroundJuventus';
@@ -174,7 +176,7 @@ function chLoadLottie() {
 function chPlay(el, a) {
   if (!a || !el.isConnected || el.dataset.playing) return;
   el.dataset.playing = '1';
-  const zoom = box => { if (a.z && box) box.style.transform = `scale(${a.z})`; };   // emoji classiche: via il bordo vuoto
+  const zoom = box => { if (a.z && box) box.style.transform = `scale(${a.z})`; };   // Emoji Animate: via il bordo vuoto
   if (a.t === 'webm') {
     el.innerHTML = `<video src="${a.d}" autoplay loop muted playsinline></video>`;
     zoom(el.firstElementChild);

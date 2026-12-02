@@ -121,9 +121,9 @@ CELL, COLS = 64, 12
 OWN_PACK = 'AroundJuventus'      # JR Pack
 # Pack da cui si scelgono le emoji del canale e delle fonti (tasto Aggiorna pack). RestrictedEmoji non ha
 # squadre: non compare tra i pack delle squadre e il workflow Emoji squadre lo lascia com'è.
-CHANNEL_PACKS = {OWN_PACK: 'JR Pack', 'RestrictedEmoji': 'Emoji classiche'}
+CHANNEL_PACKS = {OWN_PACK: 'JR Pack', 'RestrictedEmoji': 'Emoji Animate'}
 NOT_FOR_TEAMS = {'RestrictedEmoji'}
-# Bordo vuoto attorno alle emoji di un pack (parte della cella): le emoji classiche occupano ~78% della cella,
+# Bordo vuoto attorno alle emoji di un pack (parte della cella): le Emoji Animate (RestrictedEmoji) occupano ~78% della cella,
 # quelle personalizzate quasi tutta. Nelle miniature e nelle animazioni si toglie, così hanno la stessa grandezza.
 PACK_PAD = {'RestrictedEmoji': 7 / 64}
 

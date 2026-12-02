@@ -181,7 +181,7 @@ class FacciaNelleNewsTest(unittest.TestCase):
         self.assertGreater(x1 - x0, 58)
         self.assertEqual(team_emoji.pack_zoom([items[0]['id']]), {items[0]['id']: 1.28})
         self.assertEqual({p['pack']: p['name'] for p in team_emoji.channel_packs(assets)}.get('RestrictedEmoji'),
-                         'Emoji classiche')
+                         'Emoji Animate')
 
     def test_two_players_or_other_flag_keep_the_flag(self):
         face = player_emoji.DEFAULTS['yildiz'][1]
