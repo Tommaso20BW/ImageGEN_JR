@@ -88,7 +88,7 @@ async function loadEspnTeams() {
     .then(r => r.json()).then(body => { if (body && body.ok) espnTeams = body.teams || []; })
     .catch(() => {}).finally(() => {
       espnTeamsJob = null;
-      if ($('setOv').classList.contains('open')) { renderSetList(); renderSetMenu(); markSetSeen(); } else updateSetBadge();
+      if ($('setOv').classList.contains('open')) { renderSetList(); setMenuBadge(); markSetSeen(); } else updateSetBadge();
     });
   return espnTeamsJob;
 }
@@ -120,6 +120,7 @@ function updateSetBadge() {
 function openSettings() {
   haptic('select');
   $('setQ').value = '';
+  setFindQ = '';
   loadTeamNames();
   $('setOv').classList.add('open');
   showSetView('menu');
@@ -183,6 +184,14 @@ function renderSetMenu() {
   q.addEventListener('input', () => { setFindQ = q.value; $('setHome').hidden = !!setFindQ.trim(); setFindRender(); });
   setFindRender();
   setProbCount();
+}
+
+// Numero delle squadre da sistemare sul riquadro Squadre (senza ridisegnare la pagina: la ricerca resta com'è).
+function setMenuBadge() {
+  const b = $('setMenu').querySelector('.set-tile[data-k="0"] b');
+  if (!b) return;
+  const n = unmatchedEspn().length;
+  b.innerHTML = `Squadre${n ? `<i class="set-bdg">${n}</i>` : ''}`;
 }
 
 // Numero dei problemi delle ultime 24 ore accanto a "Problemi".

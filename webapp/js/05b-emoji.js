@@ -369,7 +369,7 @@ function cheAct(act, btn) {
    Cosa è successo in ImageGEN negli ultimi 30 giorni, un riquadro per sessione (e uno per ogni run del
    workflow Emoji squadre): quando, quanti invii, avvisi ed errori. I problemi si vedono subito; tocchi il
    riquadro per tutte le righe e una riga con › per i dettagli (dove è nato l'errore, cosa si faceva, run). */
-let logRows = null, logOnlyWarn = false, logOpen = -1, logShownGroups = new Set();
+let logRows = null, logOpen = -1;
 
 const LOG_AREAS = {SESSIONE:'Sessione', SALVATAGGIO:'Salvato', INVIO:'Invio', INVII:'Invii', AVVIO:'Avvio', DATI:'Dati',
   CLASSIFICA:'Classifica', TABELLONE:'Tabellone', RICHIESTA:'Richiesta', FOTO:'Foto', EMOJI:'Emoji', TUNNEL:'Collegamento',
@@ -400,7 +400,7 @@ const LOG_AREAS = {SESSIONE:'Sessione', SALVATAGGIO:'Salvato', INVIO:'Invio', IN
 
 async function openLog() {
   haptic('select');
-  setTeam = null; setDraft = null; setStack = ['log']; logOpen = -1; logShownGroups = new Set();
+  setTeam = null; setDraft = null; setStack = ['log']; logOpen = -1;
   renderSetPage();
   try { logRows = (await setPost({action:'log'})).rows || []; }
   catch (err) { setToast(err.message || 'Non caricato.', true); }
@@ -468,15 +468,7 @@ function logRender() {
 
 async function logAct(act, btn) {
   const r = (logRows || [])[Number(btn.dataset.i)];
-  if (act === 'log-f') { logOnlyWarn = btn.dataset.v === '1'; logOpen = -1; haptic('select'); renderSetPage(); }
-  else if (act === 'log-g') {
-    const k = btn.dataset.k, first = logGroups()[0];
-    if (!logShownGroups.size && first && !logOnlyWarn) logShownGroups.add(first.key);   // la prima era aperta da sola
-    if (logShownGroups.has(k)) logShownGroups.delete(k); else logShownGroups.add(k);
-    if (!logShownGroups.size) logShownGroups.add('-');                                  // tutte chiuse davvero
-    haptic('select'); renderSetPage();
-  }
-  else if (act === 'log-x') { const i = Number(btn.dataset.i); logOpen = logOpen === i ? -1 : i; haptic('select'); renderSetPage(); }
+  if (act === 'log-x') { const i = Number(btn.dataset.i); logOpen = logOpen === i ? -1 : i; haptic('select'); renderSetPage(); }
   else if (act === 'log-copy' && r) {
     // Riga completa da incollare a chi deve sistemare il problema.
     const text = [`${r.t} ${r.level} ${r.area} | ${r.text}`, r.detail, r.run].filter(Boolean).join('\n');
