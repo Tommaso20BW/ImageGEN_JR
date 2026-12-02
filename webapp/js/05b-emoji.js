@@ -18,7 +18,12 @@ function emoLoadTeam(T, force = false) {
 
 function emoSheet(pack) {
   if (emoSheets[pack]) return Promise.resolve(emoSheets[pack]);
-  return setPost({action:'emoji_pack', pack}).then(s => { emoSheets[pack] = s; return s; });
+  // La griglia arriva come data URI (anche 2 MB): diventa un indirizzo blob: corto, così le 1000 celle
+  // non ripetono l'immagine intera nel loro stile.
+  return setPost({action:'emoji_pack', pack}, 90000).then(async s => {
+    try { s.sprite = URL.createObjectURL(await (await fetch(s.sprite)).blob()); } catch (_) { /* resta il data URI */ }
+    emoSheets[pack] = s; return s;
+  });
 }
 
 // Una emoji presa dalla griglia del pack: posizione dentro l'immagine unica.
@@ -329,7 +334,7 @@ async function cheRefresh() {
   if (cheBusy) return;
   cheBusy = true; renderSetPage();
   try {
-    const body = await setPost({action:'emoji_pack_refresh'});
+    const body = await setPost({action:'emoji_pack_refresh'}, 240000);   // pack grandi: anche qualche minuto
     (body.packs || []).forEach(p => { delete emoSheets[p.pack]; });   // griglie nuove alla prossima apertura
     await cheLoad();
     const bad = (body.packs || []).filter(p => p.error).map(p => p.name);
@@ -424,37 +429,29 @@ function logLine({r, i}) {
 }
 
 function logList() {
-  const groups = logGroups().filter(g => !logOnlyWarn || g.rows.some(x => logBad(x.r)));
-  if (!groups.length) return xtraEmpty(logOnlyWarn ? 'Nessun problema negli ultimi 30 giorni. Tutto a posto.' : 'Ancora niente nel log.');
+  // Solo avvisi ed errori: le righe normali (invii, salvataggi, GitHub) restano nel file ma qui non servono.
+  const groups = logGroups().map(g => ({...g, rows:g.rows.filter(x => logBad(x.r))})).filter(g => g.rows.length);
+  if (!groups.length) return xtraEmpty('Nessun problema negli ultimi 30 giorni. Tutto a posto. ✓');
   let html = '', day = null;
   groups.forEach((g, n) => {
     const last = g.rows[0].r, first = g.rows[g.rows.length - 1].r;
     const d = logDay(last.t);
     if (d !== day) { day = d; html += `<div class="sp-lbl">${setEsc(d)}</div>`; }
-    const errs = g.rows.filter(x => x.r.level === 'ERROR').length, warns = g.rows.filter(x => x.r.level === 'WARN').length;
-    const sent = g.rows.filter(x => x.r.area === 'INVIO' && x.r.level === 'INFO').length;
-    const saved = g.rows.filter(x => x.r.area === 'SALVATAGGIO' && x.r.level === 'INFO').length;
-    const open = logShownGroups.has(g.key) || (n === 0 && !logShownGroups.size && !logOnlyWarn);
-    const title = g.workflow ? 'Emoji squadre (automatico)' : g.key.startsWith('giorno-') ? 'Righe del giorno' : 'Sessione';
-    const stats = [sent && `${sent} invi${sent > 1 ? 'i' : 'o'}`, saved && `${saved} salvat${saved > 1 ? 'aggi' : 'aggio'}`,
-      warns && `${warns} avvis${warns > 1 ? 'i' : 'o'}`, errs && `${errs} error${errs > 1 ? 'i' : 'e'}`].filter(Boolean);
-    const shown = open ? g.rows : g.rows.filter(x => logBad(x.r));
-    html += `<div class="log-card${errs ? ' log-c-error' : warns ? ' log-c-warn' : ''}">
-      <button type="button" class="log-head" data-sp="log-g" data-k="${setEsc(g.key)}">
-        <span class="log-dot"></span><span class="sp-two">${title} · ${setEsc(logTime(first.t))}${first !== last ? '–' + setEsc(logTime(last.t)) : ''}
-        <small>${setEsc(stats.join(' · ') || 'Tutto a posto')}</small></span><span class="sp-chev">${open ? '⌃' : '⌄'}</span></button>
-      ${shown.length ? `<div class="log-list">${shown.map(logLine).join('')}</div>` : ''}</div>`;
+    const errs = g.rows.filter(x => x.r.level === 'ERROR').length, warns = g.rows.length - errs;
+    const title = g.workflow ? 'Emoji squadre (automatico)' : 'Sessione';
+    const stats = [errs && `${errs} error${errs > 1 ? 'i' : 'e'}`, warns && `${warns} avvis${warns > 1 ? 'i' : 'o'}`].filter(Boolean);
+    html += `<div class="log-card${errs ? ' log-c-error' : ' log-c-warn'}">
+      <div class="log-head"><span class="log-dot"></span><span class="sp-two">${title} · ${setEsc(logTime(first.t))}${first !== last ? '–' + setEsc(logTime(last.t)) : ''}
+        <small>${setEsc(stats.join(' · '))}</small></span></div>
+      <div class="log-list">${g.rows.map(logLine).join('')}</div></div>`;
   });
   return html;
 }
 
 function logRender() {
   const box = $('setPage');
-  const bad = logGroups().filter(g => g.rows.some(x => logBad(x.r))).length;
   box.innerHTML = spNav('Log') + `<div class="sp-body">
-    <p class="sp-note">Ultimi 30 giorni, una sessione per riquadro. Avvisi ed errori si vedono subito: tocca il riquadro per tutto, una riga con › per i dettagli da copiare.</p>
-    <div class="ig-labels">${[[false, 'Tutto'], [true, `Solo problemi${bad ? ` (${bad})` : ''}`]].map(([v, l]) =>
-      `<button type="button" class="ig-seg${logOnlyWarn === v ? ' selected' : ''}" data-sp="log-f" data-v="${v ? 1 : 0}">${l}</button>`).join('')}</div>
+    <p class="sp-note">Solo errori e avvisi degli ultimi 30 giorni, una sessione per riquadro. Tocca una riga con › per i dettagli da copiare.</p>
     <div id="logRows">${logRows ? logList() : xtraEmpty('Carico…')}</div></div>`;
 }
 

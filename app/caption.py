@@ -393,7 +393,14 @@ def flag(code):
         plain = ''.join(chr(0x1F1E6 + ord(ch) - ord('A')) for ch in code)
     else:
         return ''
-    return emoji(FLAGS[code], plain) if code in FLAGS else plain
+    if code in FLAGS:
+        return emoji(FLAGS[code], plain)
+    try:
+        import team_emoji
+        eid = team_emoji.pack_flag(plain)          # le altre nazioni: bandiera animata di RestrictedEmoji
+    except Exception:  # noqa: BLE001
+        eid = ''
+    return emoji(eid, plain) if eid else plain
 
 
 def _face(name):

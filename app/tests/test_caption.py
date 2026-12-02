@@ -292,5 +292,8 @@ class BirthdayCaptionTest(unittest.TestCase):
         self.assertEqual(plain(text), '🎂 Tanti auguri a <b>Pavel Nedved!</b>\n\n👉 @Juventus_Reborn')
 
     def test_flag_without_custom_emoji(self):
-        self.assertEqual(caption.flag('JP'), '🇯🇵')
+        with mock.patch('team_emoji.pack_flag', return_value=''):
+            self.assertEqual(caption.flag('JP'), '🇯🇵')
+        with mock.patch('team_emoji.pack_flag', return_value='42'):          # RestrictedEmoji
+            self.assertIn('emoji-id="42"', caption.flag('JP'))
         self.assertEqual(caption.flag(''), '')

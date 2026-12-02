@@ -506,7 +506,7 @@ class _DirectHandler(BaseHTTPRequestHandler):
         except BusyError as exc:
             self._json(409, {'ok': False, 'error': str(exc)})
         except ValueError as exc:
-            log.warn('RICHIESTA', f'{path} respinta: {exc}')
+            log.info('RICHIESTA', f'{path} respinta: {exc}')     # dato sbagliato scritto da te: non è un problema
             self._json(400, {'ok': False, 'error': str(exc)})
         # Niente 502/503: la Mini App li prenderebbe per un problema del tunnel e rimanderebbe da sola.
         except DeliveryUncertain:
@@ -516,6 +516,8 @@ class _DirectHandler(BaseHTTPRequestHandler):
             self._json(424, {'ok': False, 'error': 'Telegram non ha ricevuto la foto dopo 3 tentativi. Riprova tra poco.'})
         except TelegramError:
             self._json(424, {'ok': False, 'error': 'Telegram ha rifiutato la foto. Riapri ImageGEN e riprova.'})
+        except (BrokenPipeError, ConnectionResetError) as exc:     # la mini app ha chiuso prima della risposta
+            log.info('RICHIESTA', f'{path}: la mini app ha chiuso prima della risposta ({type(exc).__name__})')
         except Exception as exc:  # pragma: no cover - defensive fallback
             data = envelope.get('data') if isinstance(envelope.get('data'), dict) else {}
             log.error('RICHIESTA', f'{path} non riuscita: {log.exc_text(exc)}', exc,

@@ -115,10 +115,23 @@ _FACCIA = contextvars.ContextVar('faccia_giocatore', default=None)   # (bandiera
 # --- dati ------------------------------------------------------------------------------------------
 @lru_cache(maxsize=1)
 def _emoji_table():
+    """{emoji: id} dai post del canale, senza bandiere (vanno con caption.flag) e senza facce di giocatori
+    (nei post erano messe al posto di 👩‍🦰 o di una bandiera: qui sarebbero a caso)."""
     try:
-        return json.loads(EMOJI_FILE.read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return {}
+        import team_emoji
+        faces = team_emoji.player_faces()
+    except Exception:  # noqa: BLE001
+        faces = set()
+    if _table_cache.get('faces') is not faces:
+        try:
+            table = json.loads(EMOJI_FILE.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            table = {}
+        _table_cache.update(faces=faces, table={k: v for k, v in table.items() if str(v) not in faces and not _is_flag(k)})
+    return _table_cache['table']
+
+
+_table_cache = {}
 
 
 def _teams():
@@ -510,13 +523,14 @@ def render(text):
 def sources_list(assets=None):
     """Tutte le fonti per la mini app: suggerimenti mentre si scrive e pagina delle Impostazioni."""
     custom = _custom_sources()
-    thumbs = _pack_thumbs(assets)
     try:
         import channel_emoji
         moved = channel_emoji.mapping(assets)          # emoji di una fonte di base cambiata: vale ovunque
     except Exception:  # noqa: BLE001
         moved = {}
-    out, names = [], sources()
+    names = sources()
+    thumbs = _pack_thumbs(assets, {moved.get(e, e) for e, _k, _x in names.values() if e})
+    out = []
     aliases = _aliases(names)
     for name, (eid, kind, x) in sorted(names.items(), key=lambda kv: dich._key(kv[0])):
         if name in aliases:
@@ -531,14 +545,17 @@ def sources_list(assets=None):
     return out
 
 
-def _pack_thumbs(assets=None):
-    """{id emoji: miniatura, ('i', id): (pack, index)} dei pack del canale (JR Pack, RestrictedEmoji)."""
+def _pack_thumbs(assets=None, wanted=None):
+    """{id emoji: miniatura, ('i', id): (pack, index)} dei pack del canale (JR Pack, RestrictedEmoji),
+    solo per gli id `wanted` (ritagliare tutte le 1000 e più emoji dei pack richiede troppo)."""
     try:
         import team_emoji
         assets = Path(assets or team_emoji._assets())
         info = team_emoji.packs_info(assets)
         out = {}
         for i, (pack, index) in team_emoji.channel_where(assets).items():
+            if wanted is not None and i not in wanted:
+                continue
             out[i] = team_emoji._thumb(assets, info, pack, index)
             out[('i', i)] = (pack, index)
         return out
@@ -587,7 +604,9 @@ def save_source(request, assets=None):
         elif not request.get('no_emoji') and (rows.get(old) or rows.get(name) or {}).get('id'):
             prev = rows.get(old) or rows.get(name)          # emoji non toccata: resta quella che aveva
             row.update({'id': prev['id'], 'emoji': prev.get('emoji') or ''})
-        other = next((k for k in sources() if dich._key(k) == dich._key(name) and k not in (name, old)), None)
+        same = {s[2].lower() for k, s in SOURCES.items() if k in (name, old)} | {row['x'].lower()}
+        other = next((k for k, s in sources().items() if dich._key(k) == dich._key(name) and k not in (name, old)
+                      and not (k in SOURCES and SOURCES[k][2].lower() in same)), None)   # altro nome della stessa
         if other:
             raise ValueError(f'C’è già la fonte {other}.')
         if old and old != name:

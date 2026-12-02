@@ -35,12 +35,9 @@ CUSTOM_EMOJI = {
     '🗣': '5370765563226236970', '👨‍🦲': '5785405760431207322', '🤵‍♂': '5940305400933917185',
     '👀': '5424885441100782420',
 }
-# Bandiere animate prese dai post del canale, per le nazioni che caption.FLAGS non ha ancora.
-CHANNEL_FLAGS = {
-    'CI': '5789597223310335831', 'DE': '5816639114795033093', 'US': '5789765362690039962',
-    'TR': '5789644098583404844', 'CO': '5789843990656328355', 'BA': '5789842410108361950',
-    'SN': '5816763346724069174', 'CL': '5222427035023977899', 'GB-ENG': '5789901070771691820',
-}
+# Bandiere per le nazioni che caption.FLAGS non ha: ora arrivano da RestrictedEmoji (caption.flag).
+# Quelle prese dai post erano facce di giocatori (🇩🇪 Woltemade, 🇺🇸 McKennie...): tolte.
+CHANNEL_FLAGS = {}
 
 # Allenatore e dirigenti come li scrive il canale (i giocatori arrivano dalla rosa del motore grafico).
 STAFF = ['Luciano Spalletti', 'Giovanni Carnevali', 'Frederic Massara', 'Giorgio Chiellini', 'Gianluca Ferrero',

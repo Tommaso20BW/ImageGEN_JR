@@ -51,10 +51,9 @@ class ChannelEmojiTest(Base):
         self.assertEqual(len({r['id'] for r in rows}), len(rows))          # ogni emoji una volta sola
 
     def test_one_flag_row_per_country_saved_on_every_id(self):
-        import dichiarazioni as dich
         (row,) = [r for r in ce.rows(self.tmp) if r['section'] == 'Bandiere' and r['label'] == 'Germania']
-        self.assertEqual(set(row['ids']), {caption.FLAGS['DE'], dich.CHANNEL_FLAGS['DE']})
-        ce.save({'ids': row['ids'], 'pack': 'RestrictedEmoji', 'index': 0}, self.tmp)
+        self.assertEqual(row['ids'], [caption.FLAGS['DE']])
+        ce.save({'ids': row['ids'] + ['123'], 'pack': 'RestrictedEmoji', 'index': 0}, self.tmp)
         self.assertEqual(set(ce.mapping(self.tmp).values()), {'777'})
         self.assertEqual(len(ce.mapping(self.tmp)), 2)
         (row,) = [r for r in ce.rows(self.tmp) if r['label'] == 'Germania']
@@ -147,6 +146,18 @@ class FacciaNelleNewsTest(unittest.TestCase):
     def test_flag_becomes_the_face_of_the_only_player(self):
         face = player_emoji.DEFAULTS['yildiz'][1]
         self.assertIn(f'emoji-id="{face}">🇹🇷', n.telegram_version('🇹🇷 Yildiz rinnova con la Juventus.', sign=False))
+
+    def test_flags_and_emoji_never_random_player_faces(self):
+        faces = team_emoji.player_faces()
+        for fb, eid in n._emoji_table().items():
+            self.assertNotIn(str(eid), faces, fb)
+        self.assertNotIn(player_emoji.DEFAULTS['bremer'][1], n.telegram_version('🇧🇷 Bremer e Kalulu convocati.', sign=False))
+
+    def test_rename_to_other_name_of_same_source(self):
+        with mock.patch('sent_store.save_sources'), mock.patch.object(n, '_custom_sources', return_value={}):
+            n.save_source({'name': 'CM•COM', 'x': 'cmdotcom', 'kind': '📰', 'old_name': 'Calciomercato.com'})
+            with self.assertRaises(ValueError):
+                n.save_source({'name': 'Sky sport', 'x': 'altro', 'kind': '📰'})
 
     def test_two_players_or_other_flag_keep_the_flag(self):
         face = player_emoji.DEFAULTS['yildiz'][1]

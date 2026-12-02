@@ -138,6 +138,53 @@ def channel_item(pack, index, assets=None):
     return item
 
 
+_faces_cache = {}
+
+
+def player_faces(assets=None):
+    """Id delle facce dei giocatori nel JR Pack (quelle con una bandiera o una persona come simbolo, prime 35)
+    e quelle di player_emoji: si usano solo per il giocatore giusto, mai come emoji qualsiasi."""
+    try:
+        stamp = (Path(assets or _assets()) / PACKS).stat().st_mtime
+    except Exception:  # noqa: BLE001
+        stamp = None
+    if _faces_cache.get('stamp') == stamp and 'ids' in _faces_cache:
+        return _faces_cache['ids']
+    out = set()
+    try:
+        import player_emoji
+        out.update(str(v[1]) for v in player_emoji.DEFAULTS.values() if v and v[1])
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for e in (packs_info(assets).get(OWN_PACK) or {}).get('items', []):
+            if 1 <= (e.get('index') or 0) <= 34:
+                out.add(str(e.get('id')))
+    except Exception:  # noqa: BLE001
+        pass
+    _faces_cache.update(stamp=stamp, ids=out)
+    return out
+
+
+_flag_cache = {}
+
+
+def pack_flag(char, assets=None):
+    """Id della bandiera `char` (🇫🇷) nel pack RestrictedEmoji, '' se non c'è."""
+    try:
+        path = Path(assets or _assets()) / PACKS
+        stamp = path.stat().st_mtime
+    except Exception:  # noqa: BLE001
+        return ''
+    hit = _flag_cache.get(str(path))
+    if not hit or hit[0] != stamp:
+        flags = {}
+        for e in (packs_info(assets).get('RestrictedEmoji') or {}).get('items', []):
+            flags.setdefault(str(e.get('emoji') or '').replace('\ufe0f', ''), str(e.get('id')))
+        hit = _flag_cache[str(path)] = (stamp, flags)
+    return hit[1].get(str(char or '').replace('\ufe0f', ''), '')
+
+
 def channel_where(assets=None):
     """{id emoji: (pack, index)} dei pack del canale (prima il JR Pack)."""
     info = packs_info(assets)
@@ -193,7 +240,9 @@ def refresh_pack(assets, sticker_set, download, pack=OWN_PACK, name='JR Pack'):
         except Exception:  # noqa: BLE001 - miniatura non scaricata: cella vuota
             return None
 
-    sprite = build_sprite([raw(e['id']) for e in items])
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        sprite = build_sprite(list(pool.map(raw, [e['id'] for e in items])))
     index[pack] = {'name': (index.get(pack) or {}).get('name') or name, 'cell': CELL, 'cols': COLS,
                    'file': f'packs/{pack}.webp', 'items': items}
     text = (json.dumps(index, ensure_ascii=False, indent=1) + '\n').encode('utf-8')

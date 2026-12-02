@@ -136,16 +136,16 @@ function renderSetMenu() {
   const box = $('setMenu');
   box.innerHTML = '';
   const n = unmatchedEspn().length;
-  [[null, [['Ultimi invii', 'Grafiche e testi mandati di recente', '🕘', '#8e8e93', () => { closeSettings(); openRequest(REQUESTS.find(r => r.id === 'sent')); }]]],
-   ['Canale Telegram', [['Messaggi', 'Testi che partono con le grafiche', '💬', '#34c759', openMessages],
-                        ['Fonti delle News', 'Giornalisti e giornali: nome, X, emoji', '📲', '#0a84ff', openSources],
-                        ['Emoji del canale', 'Competizioni, bandiere, simboli', '✨', '#ff9f0a', openChannelEmoji],
-                        ['Canale TV del Matchday', 'Dove si vede la partita', '📺', '#5e5ce6', () => openXtra('tv')]]],
-   ['Squadre', [['Loghi, nomi e hashtag', 'Avversarie: logo, nome italiano, emoji', '🛡', '#ff375f', () => { haptic('select'); showSetView('teams'); }, n]]],
-   ['Salvati', [['Frasi pronte', 'Testi da riusare', '📝', '#64d2ff', () => openXtra('phr')],
-                ['Colori', 'Colori delle grafiche', '🎨', '#bf5af2', () => openXtra('col')],
-                ['Nomi Instagram', 'Profili per le citazioni IG', '📸', '#ff6482', () => openXtra('ign')]]],
-   ['ImageGEN', [['Log', 'Errori e avvisi degli ultimi 30 giorni', '🩺', '#8e8e93', openLog]]]]
+  [[null, [['Ultimi invii', 'Grafiche e testi mandati di recente', 'clock', () => { closeSettings(); openRequest(REQUESTS.find(r => r.id === 'sent')); }]]],
+   ['Canale Telegram', [['Messaggi', 'Testi che partono con le grafiche', 'chat', openMessages],
+                        ['Fonti delle News', 'Giornalisti e giornali: nome, X, emoji', 'news', openSources],
+                        ['Emoji del canale', 'Competizioni, bandiere, simboli', 'smile', openChannelEmoji],
+                        ['Canale TV del Matchday', 'Dove si vede la partita', 'tv', () => openXtra('tv')]]],
+   ['Squadre', [['Loghi, nomi e hashtag', 'Avversarie: logo, nome italiano, emoji', 'shield', () => { haptic('select'); showSetView('teams'); }, n]]],
+   ['Salvati', [['Frasi pronte', 'Testi da riusare', 'quote', () => openXtra('phr')],
+                ['Colori', 'Colori delle grafiche', 'drop', () => openXtra('col')],
+                ['Nomi Instagram', 'Profili per le citazioni IG', 'at', () => openXtra('ign')]]],
+   ['ImageGEN', [['Log', 'Solo errori e avvisi da guardare', 'alert', openLog]]]]
     .forEach(([head, rows]) => {
       if (head) {
         const h = document.createElement('div');
@@ -155,11 +155,11 @@ function renderSetMenu() {
       }
       const card = document.createElement('div');
       card.className = 'set-card';
-      rows.forEach(([title, sub, icon, color, open, count]) => {
+      rows.forEach(([title, sub, icon, open, count]) => {
         const r = document.createElement('button');
         r.type = 'button';
         r.className = 'set-mi';
-        r.innerHTML = `<span class="set-ic" style="background:${color}">${icon}</span><span class="set-mt"><b></b><small></small></span>`
+        r.innerHTML = `<span class="set-ic">${spIco(icon, 22)}</span><span class="set-mt"><b></b><small></small></span>`
           + `${count ? `<span class="set-cnt">${count} da sistemare</span>` : ''}<span class="chev">›</span>`;
         r.querySelector('b').textContent = title;
         r.querySelector('small').textContent = sub;
@@ -312,11 +312,11 @@ function bindEditor(e) {
 // Nome ESPN senza squadra: selettore piccolo "Nuova squadra | Già nel catalogo".
 
 
-async function setPost(payload) {
+async function setPost(payload, timeout = 45000) {
   const r = await netFetch(`${directBase}/settings`, {
     method:'POST', headers:{'Content-Type':'application/json','X-ImageGEN-Session':session},
     body:JSON.stringify({v:1, session, ...payload})
-  }, 45000);
+  }, timeout);
   const body = await r.json().catch(() => ({}));
   if (!r.ok || !body.ok) throw new Error(body.error || 'Operazione non riuscita.');
   return body;
@@ -353,7 +353,17 @@ const SP_ICONS = {
   plus:'<path d="M12 5v14M5 12h14"/>',
   target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
   move:'<path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/>',
-  chev:'<path d="M15 5l-7 7 7 7"/>'
+  chev:'<path d="M15 5l-7 7 7 7"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  news:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+  smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>',
+  tv:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M12 18v3"/>',
+  shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/>',
+  quote:'<path d="M7 7h4v4c0 3-1.5 5-4 6M15 7h4v4c0 3-1.5 5-4 6"/>',
+  drop:'<path d="M12 3s7 7.5 7 12a7 7 0 0 1-14 0c0-4.5 7-12 7-12z"/>',
+  at:'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+  alert:'<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5h.01"/>'
 };
 const spIco = (name, size=24) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SP_ICONS[name]}</svg>`;
 function setEsc(text) { const d = document.createElement('div'); d.textContent = String(text ?? ''); return d.innerHTML; }

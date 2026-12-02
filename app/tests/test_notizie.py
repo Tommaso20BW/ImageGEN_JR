@@ -26,7 +26,7 @@ class NotizieTest(unittest.TestCase):
         self.assertTrue(p['x'].startswith('⚠️🇬🇧 #BrunoFernandes resta al'))
         self.assertTrue(p['x'].endswith('📲 @David_Ornstein 🇬🇧'))
         self.assertNotIn('#Ornstein', p['x'])
-        self.assertIn('David Ornstein 🇬🇧</i>', p['tg'])               # cognome -> nome completo e bandiera
+        self.assertRegex(p['tg'], r'David Ornstein (<tg-emoji[^>]*>)?🇬🇧(</tg-emoji>)?</i>')   # cognome -> nome e bandiera
 
     def test_moretto_youtube_photo_and_flag_after_tone_on_x(self):
         p = n.render('👀🇮🇹 Scamacca piace alla Juventus.\n\n📲 Matteo Moretto - YouTube')
