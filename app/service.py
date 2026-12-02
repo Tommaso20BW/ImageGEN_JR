@@ -106,7 +106,14 @@ def _tunnel_url_from_log(timeout=READY_TIMEOUT):
         if failed and os.path.exists(failed):
             break
         time.sleep(0.1)
-    raise TunnelNotReady('tunnel aperto in anticipo senza indirizzo')
+    why = ''
+    try:
+        why = open(failed, encoding='utf-8').read().strip() if failed and os.path.exists(failed) else 'tempo scaduto'
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            why += ' · ' + ' | '.join(line.strip() for line in fh.read().splitlines()[-3:])[:300]
+    except OSError:
+        pass
+    raise TunnelNotReady(f'tunnel aperto in anticipo senza indirizzo ({why})')
 
 
 class TunnelNotReady(RuntimeError):
@@ -2363,7 +2370,7 @@ if __name__ == '__main__':
     try:
         main()
     except TunnelNotReady as exc:
-        log.warn('TUNNEL', 'Tunnel non raggiungibile: il workflow ne apre uno nuovo')
+        log.warn('TUNNEL', f'Tunnel non raggiungibile ({exc}): il workflow ne apre uno nuovo')
         raise SystemExit(TUNNEL_NOT_READY_EXIT)
     except Exception as exc:
         log.error('AVVIO', f'Servizio fermato: {log.exc_text(exc)}', exc)

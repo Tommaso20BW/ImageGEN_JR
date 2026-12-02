@@ -91,7 +91,7 @@ jobs:
           kill "$(cat "$PID")" 2>/dev/null || true
           echo indirizzo >"$RUNNER_TEMP/tunnel.failed"
           EOF
-          nohup bash "${RUNNER_TEMP}/tunnel_early.sh" >/dev/null 2>&1 &
+          nohup bash -x "${RUNNER_TEMP}/tunnel_early.sh" >"${RUNNER_TEMP}/tunnel_early.log" 2>&1 &
 
       - name: Checkout motore grafico LiveScore JR
         uses: actions/checkout@v6
@@ -403,6 +403,7 @@ jobs:
           if [ -f "$PID_FILE" ]; then
             wait_button
             log WARN TUNNEL "Tunnel aperto all'inizio non disponibile o non raggiungibile · ne apro uno nuovo"
+            sed 's/^/    /' "${RUNNER_TEMP}/tunnel_early.log" 2>/dev/null | tail -n 25 || true
           fi
 
           REFUSED=""
