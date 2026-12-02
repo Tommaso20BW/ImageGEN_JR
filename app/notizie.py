@@ -611,9 +611,9 @@ def save_source(request, assets=None):
             raise ValueError(f'C’è già la fonte {other}.')
         if old and old != name:
             prev = rows.pop(old, None)
-            base = old if old in SOURCES else (prev or {}).get('old')
-            if base and dich._key(base) != dich._key(name):
-                row['old'] = base                       # rinominata: la fonte di base resta nascosta
+            hidden = old if old in SOURCES else (prev or {}).get('old')
+            if hidden and dich._key(hidden) != dich._key(name):
+                row['old'] = hidden                     # rinominata: la fonte di base resta nascosta
         rows[name] = row
         if base and (item or request.get('reset_emoji')):
             import channel_emoji

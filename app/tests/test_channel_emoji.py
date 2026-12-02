@@ -159,6 +159,14 @@ class FacciaNelleNewsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 n.save_source({'name': 'Sky sport', 'x': 'altro', 'kind': '📰'})
 
+    def test_rename_with_new_emoji_of_source_without_base_emoji(self):
+        item = {'id': '5000000000000000001', 'emoji': '🟩', 'index': 7}
+        with mock.patch('sent_store.save_sources') as saved, mock.patch.object(n, '_custom_sources', return_value={}),                 mock.patch.object(team_emoji, 'channel_item', return_value=item),                 mock.patch('channel_emoji.save', side_effect=AssertionError('non deve passare da Emoji del canale')):
+            n.save_source({'name': 'CM•COM', 'x': 'cmdotcom', 'kind': '📰', 'old_name': 'Calciomercato.com',
+                           'pack': 'RestrictedEmoji', 'index': 7})
+        row = saved.call_args[0][0]['CM•COM']
+        self.assertEqual((row['id'], row['old']), (item['id'], 'Calciomercato.com'))
+
     def test_two_players_or_other_flag_keep_the_flag(self):
         face = player_emoji.DEFAULTS['yildiz'][1]
         self.assertNotIn(face, n.telegram_version('🇹🇷 Yildiz e Celik convocati.', sign=False))
