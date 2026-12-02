@@ -572,7 +572,7 @@ def render(*, text='', photo=None, color='black', label=DEFAULT_LABEL, seed=None
         y = content_y(y + h + GAP + (TILT_PAD if photo is not None else 0), lines, size, ph_h, source, link)
 
     # foto inclinata a caso a destra o a sinistra, pochi gradi come le strisce
-    tilt = _tilt(rng, 1.5, 3.5)
+    tilt = _tilt(rng, *LABEL_TILT)       # come i pezzi del titolo: poco storta
     ink = _rgb(TEXT_COLORS[text_color(color)])
     text_x = W / 2
     if photo is not None:     # foto sopra il testo, sempre intera (mai ritagliata)
