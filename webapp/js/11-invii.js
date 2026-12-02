@@ -128,6 +128,83 @@ function renderSentItem() {
   $('sentImage').src = sentUrl('image', item.id);
   $('sentEdit').hidden = !sentSnapshot(item.id);
   $('sentNote').textContent = '';
+  sentShareReady(item);
+}
+
+/* Ripubblica: sotto la grafica gli stessi tasti dell'anteprima (Invia, Post X, Post IG, Storia).
+   Invia la rimanda nel bot; Post e Post IG usano la grafica inviata; Storia la versione 9:16 vera,
+   rifatta dai dati dell'invio (se era già una storia, la grafica stessa). */
+let sentShareId = null, sentShareGen = -1;
+function sentShareOn() { return !LIVE && !previewMode && kind === 'sent' && flow[flowIndex] === 'sentitem' && !!recentPick; }
+const sentIsStory = item => !!(item && (item.story || item.kind === 'igbn'));
+const sentPayload = item => item && item.req ? {v:1, action:'render', session, data:item.req} : null;
+function sentShareKeys() {
+  if (sentIsStory(recentPick)) return ['tg', 'ig'];
+  return ['tg', ...(previewX !== '' ? ['x'] : []), ...(previewIg ? ['igp'] : []), ...(share.jobs.story ? ['ig'] : [])];
+}
+function sentShareReady(item) {
+  if (sentShareId === item.id && sentShareGen === share.gen) return;     // già pronti (o in arrivo)
+  const gen = ++share.gen;
+  sentShareId = item.id;
+  sentShareGen = gen;
+  Object.assign(share, {jobs:{}, files:{}, urls:{}, err:{}, state:{}});
+  previewX = null;
+  previewIg = '';
+  previewTextsKey = '';                                          // la prossima anteprima rilegge i suoi testi
+  $('sentStory').hidden = true;
+  $('sentPair').classList.remove('two');
+  if (LIVE || !directBase) return;
+  const payload = sentPayload(item);
+  if (sentIsStory(item)) share.jobs = {story:{hist:item.id}};
+  else {
+    share.jobs = {post:{hist:item.id}};
+    if (payload && isDualPayload(payload)) share.jobs.story = JSON.stringify(storyPayload(payload));
+  }
+  Object.keys(share.jobs).forEach(need => shareFetch(need, gen).then(() => {
+    if (need !== 'story' || sentIsStory(item) || gen !== share.gen || !share.urls.story) return;
+    $('sentStory').src = share.urls.story[0];                     // la storia accanto al post
+    $('sentStory').hidden = false;
+    $('sentPair').classList.add('two');
+  }));
+  if (payload) {
+    setPost({action:'caption_preview', payload}).then(t => {
+      if (gen !== share.gen) return;
+      previewX = t.x || '';
+      previewIg = t.ig || '';
+      shareRender();
+    }).catch(() => {});                                          // senza testi: X con la sola grafica
+  }
+  shareRender();
+}
+
+// "Invia" degli Ultimi invii: la stessa grafica di nuovo nel bot.
+async function sentResend() {
+  if (share.state.tg || !recentPick) return;
+  clearError();
+  const gen = share.gen;
+  share.state.tg = 'busy';
+  shareRender();
+  try {
+    const response = await netFetch(`${directBase}/resend`, {
+      method:'POST', headers:{'Content-Type':'application/json','X-ImageGEN-Session':session},
+      body:JSON.stringify({v:1, action:'resend', session, id:recentPick.id})
+    }, 90000, 2, true);
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || !body.ok) throw new Error(body.error || `Invio non riuscito (${response.status}).`);
+    if (gen !== share.gen) return;
+    share.state.tg = 'done';
+    haptic('success');
+    shareAfter();
+  } catch (error) {
+    if (gen !== share.gen) return;
+    share.state.tg = '';
+    haptic('error');
+    showError(sessionExpired() ? EXPIRED_MESSAGE : error && error.name === 'AbortError'
+      ? 'ImageGEN non risponde. Controlla la chat del bot: la foto potrebbe essere arrivata.'
+      : (error.message || 'Invio non riuscito.'));
+  } finally {
+    shareRender();
+  }
 }
 
 function sentSnapshot(id) {

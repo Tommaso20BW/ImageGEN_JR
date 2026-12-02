@@ -343,6 +343,10 @@ textarea.field-input{min-height:190px!important;overflow:hidden}
 .hm-thumb{width:39px;height:52px;flex:none;border-radius:5px;object-fit:cover;background:var(--line)}
 .hm-item[data-id="sent"] .hm-ico{background:#48484A}
 .sent-edit{display:block;width:100%;min-height:46px;margin-top:14px}
+/* Ultimi invii: post e storia 9:16 accanto, alti uguali */
+.sent-pair.two{display:flex;gap:8px;align-items:flex-start}
+.sent-pair.two .preview-image{min-width:0;width:100%;max-width:none}
+.sent-pair.two #sentImage{flex:.75 1 0}.sent-pair.two #sentStory{flex:.5625 1 0}
 
 .ia-btns [hidden]{display:none}
 

@@ -128,7 +128,7 @@ const REQUESTS = [
   {id:'thq',    kind:'thq',   icon:'thq', title:'Citazione Threads', desc:'Post Threads: testo, account e foto (o sfondo)'},
   {id:'news',   kind:'dich',  phase:'news', icon:'g-news', title:'News', desc:'Testo semplice: grassetti e fonte per Telegram, hashtag e @fonte per X'},
   {id:'dich',   kind:'dich',  icon:'dich', title:'Dichiarazioni', desc:'Testo già scritto: post per Telegram (grassetto) e X (hashtag)'},
-  {id:'sent',   kind:'sent',  icon:'sent', title:'Ultimi invii', desc:'Rimanda o modifica le grafiche già inviate'},
+  {id:'sent',   kind:'sent',  icon:'sent', title:'Ultimi invii', desc:'Ripubblica o modifica le grafiche già inviate'},
   {id:'ita',    kind:'ita',   icon:'ita', title:'Italia',       desc:'Grafiche della Nazionale'}
 ];
 // In ordine di uso: prima della partita, durante, dopo; poi notizie, social, classifiche.

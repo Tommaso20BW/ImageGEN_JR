@@ -1214,6 +1214,8 @@ class Service:
                 return {'preview': team_settings.preview_uri(mono, 480), 'aspect': w / h, 'frame': frame, 'photo_id': photo_id}
             w, h = Image.open(io.BytesIO(mono)).size
             return {'preview': team_settings.preview_uri(mono, 480), 'aspect': w / h, 'frame': frame}
+        if action == 'history_file':      # Ultimi invii: la grafica per Post e Storia (menu Condividi)
+            return self.history_file((envelope or {}).get('id'))
         if action == 'caption_preview':   # Anteprima: testi Telegram e X che partiranno con la grafica
             texts = caption.preview_texts(self._parse_request(envelope.get('payload') or {})['data'])
             return {**texts, 'emoji': self._emoji_thumbs(texts.get('tg'))}
@@ -1461,7 +1463,7 @@ class Service:
                                               log.graphic_name(data), text)
             self.generated_message_ids.append(int(message_id))
             self.recent_sends[fingerprint] = (int(message_id), time.time())
-            self._remember_send(message_id, data, png, text)
+            self._remember_send(message_id, data, png, text, envelope.get('data'))
             self._remember_ig_name(data)
             if data['kind'] == 'xi':
                 threading.Thread(target=self._remember_shirts, args=(data['lineup'],), daemon=True).start()
@@ -1534,10 +1536,13 @@ class Service:
                                   f'({type(exc).__name__}, {time.time() - started:.1f} s, {log.kb(len(png))})')
                 raise
 
-    def _remember_send(self, message_id, data, png, text=None):
+    def _remember_send(self, message_id, data, png, text=None, req=None):
         """Aggiunge l'invio a "Ultimi invii", con una miniatura per la Mini App, e lo salva nel
-        repo degli asset (con il file_id Telegram: resta anche per le sessioni dopo)."""
+        repo degli asset (con il file_id Telegram: resta anche per le sessioni dopo).
+        req: i dati della richiesta della Mini App, per ripubblicarla (Post, Storia) dagli Ultimi invii."""
+        req = _replay_request(req)
         entry = {'id': int(message_id), 'name': log.graphic_name(data), **_send_detail(data),
+                 'story': bool(is_story_version(data)), **({'req': req} if req else {}),
                  'kind': data.get('kind', ''), 'at': int(time.time() * 1000), 'png': png, 'caption': text or '',
                  'thumb': _jpeg(png, (480, 640), 78),   # riquadri grandi di Ultimi invii
                  **(getattr(self.telegram, 'last_photo', None) or {})}
@@ -1570,7 +1575,20 @@ class Service:
     def history_list(self):
         with self.history_lock:
             return [{k: v for k, v in e.items() if k in ('id', 'name', 'player', 'minute', 'score',
-                                                         'opponent', 'note', 'kind', 'at')} for e in self.history]
+                                                         'opponent', 'note', 'kind', 'at', 'story', 'req')}
+                    for e in self.history]
+
+    def history_file(self, message_id):
+        """Grafica inviata a piena qualità, per il menu Condividi (Post, Storia) dagli Ultimi invii:
+        il PNG di questa sessione o la foto già su Telegram (sessioni passate)."""
+        entry = self._history_entry(message_id)
+        if entry.get('png'):
+            return {'paths': [self._keep_file(entry['png'])]}
+        from PIL import Image
+        with Image.open(io.BytesIO(self._history_bytes(entry, 'full', 'file_id'))) as image:
+            out = io.BytesIO()                         # da Telegram è un JPEG: il menu Condividi vuole il PNG
+            image.convert('RGB').save(out, 'PNG')
+        return {'paths': [self._keep_file(out.getvalue())]}
 
     def history_thumb(self, message_id):
         entry = self._history_entry(message_id)
@@ -2301,6 +2319,20 @@ def _send_detail(data):
         'score': f'{score[0]}-{score[1]}' if isinstance(score, (list, tuple)) and len(score) == 2 else '',
         'opponent': team,
     }
+
+
+REPLAY_MAX_BYTES = 4096                # come il limite delle richieste della Mini App
+
+
+def _replay_request(req):
+    """Dati della richiesta da tenere negli Ultimi invii (senza la scelta dei formati), o None."""
+    if not isinstance(req, dict) or not req.get('kind'):
+        return None
+    req = {k: v for k, v in req.items() if k != 'formats'}
+    try:
+        return req if len(json.dumps(req, ensure_ascii=False).encode('utf-8')) <= REPLAY_MAX_BYTES else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _warm_up_renderer():

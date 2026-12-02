@@ -541,8 +541,11 @@ let previewX = null;
 let previewIg = '';
 const SHARE_BTN = {tg:'shTg', x:'shX', igp:'shIgp', ig:'shIg'};
 const SHARE_LABEL = {tg:'Invia', x:'Post', igp:'Post', ig:'Storia'};
-const shareOn = () => !LIVE && (previewMode || (kind === 'dich' && flow[flowIndex] === 'dichout' && !!dich.post));
+// Ultimi invii: gli stessi tasti sotto la grafica già inviata (11-invii.js).
+const sentOn = () => typeof sentShareOn === 'function' && sentShareOn();
+const shareOn = () => !LIVE && (previewMode || sentOn() || (kind === 'dich' && flow[flowIndex] === 'dichout' && !!dich.post));
 function shareKeys() {
+  if (sentOn()) return sentShareKeys();
   if (!previewMode) return ['tg', ...(dich.post && dich.post.x ? ['x'] : [])];    // News e Dichiarazioni
   if (kind === 'igbn') return ['ig'];
   return ['tg', ...(previewX !== '' ? ['x'] : []), ...(previewIg ? ['igp'] : []), ...(previewStoryUrl ? ['ig'] : [])];
@@ -553,7 +556,7 @@ function shareRender() {
   document.body.classList.toggle('share-mode', on);
   $('shareBar').hidden = !on;
   if (!on) return;
-  const keys = shareKeys(), text = !previewMode;
+  const keys = shareKeys(), text = !previewMode && !sentOn();
   $('shareBar').classList.toggle('four', keys.length > 3);
   for (const [key, id] of Object.entries(SHARE_BTN)) {
     const b = $(id), done = share.state[key] === 'done', busy = share.state[key] === 'busy';
@@ -588,12 +591,19 @@ async function shareFetch(need, gen=share.gen) {
   share.err[need] = '';
   shareRender();
   try {
-    const response = await netFetch(`${directBase}/sharefile`, {
-      method:'POST', headers:{'Content-Type':'application/json','X-ImageGEN-Session':session}, body:share.jobs[need]
-    }, 150000, 2, true);
-    let answer = {};
-    try { answer = await response.json(); } catch (_) {}
-    if (!response.ok || !answer.ok || !Array.isArray(answer.paths)) throw new Error(answer.error || `Grafica finale non pronta (${response.status}).`);
+    const job = share.jobs[need];
+    let answer = {}, status = 200;
+    if (job && typeof job === 'object') {                          // Ultimi invii: la grafica già inviata
+      answer = await setPost({action:'history_file', id:job.hist}, 90000);
+    } else {
+      const response = await netFetch(`${directBase}/sharefile`, {
+        method:'POST', headers:{'Content-Type':'application/json','X-ImageGEN-Session':session}, body:job
+      }, 150000, 2, true);
+      status = response.status;
+      try { answer = await response.json(); } catch (_) {}
+      if (!response.ok) answer.ok = false;
+    }
+    if (!answer.ok || !Array.isArray(answer.paths)) throw new Error(answer.error || `Grafica finale non pronta (${status}).`);
     const names = need === 'story' ? ['storia'] : ['post', 'risultati'];
     const files = [];
     for (let i = 0; i < answer.paths.length; i++) {
@@ -751,8 +761,8 @@ async function shareTelegram() {
 
 document.querySelectorAll('#shareBar [data-share]').forEach(b => b.addEventListener('click', () => {
   const key = b.dataset.share;
-  if (key === 'tg') { haptic('light'); if (previewMode) shareTelegram(); else dichSend(); return; }
-  if (key === 'x' && !previewMode) { shareXText(); return; }
+  if (key === 'tg') { haptic('light'); if (sentOn()) sentResend(); else if (previewMode) shareTelegram(); else dichSend(); return; }
+  if (key === 'x' && !previewMode && !sentOn()) { shareXText(); return; }
   shareOpen(key);
 }));
 
