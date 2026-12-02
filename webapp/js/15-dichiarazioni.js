@@ -32,7 +32,7 @@ function dichTexts() {
   const news = dichNews();
   $('dichTextLead').textContent = news ? 'Notizia' : 'Dichiarazione';
   $('dichText').placeholder = news
-    ? '🆙🇩🇪 Il Newcastle vuole Kenan Yildiz.'
+    ? '🆙 La Juventus ha avviato i contatti con l’entourage di Kenan Yildiz per il rinnovo.'
     : '🗣️ Luciano Spalletti a Sky Sport dopo #JuveOmonia: “…”.';
   const tips = news
     ? [['Aa','Testo semplice: grassetti e hashtag li mette lui'], ['📲','Fonte nel suo campo: vuoto = senza fonte'],
