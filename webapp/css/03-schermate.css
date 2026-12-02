@@ -191,6 +191,7 @@ button.parsed-row{width:100%;text-align:left;color:inherit;font:inherit;font-wei
 .dtg-txt{font-size:15px;line-height:1.38;color:#000;white-space:pre-wrap;word-break:break-word}
 .tg-em{width:1.25em;height:1.25em;vertical-align:-.28em;object-fit:contain}
 .dtg-txt tg-emoji{display:inline}
+.tg-uem{font-size:1.2em;line-height:1}
 .dtg-meta{text-align:right;font-size:11px;color:#8E8E93;margin-top:2px}
 .dx{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
 .dx-who{font-size:15px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

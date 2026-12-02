@@ -112,6 +112,15 @@ function postCards(box, p, noX='') {
       img.alt = el.textContent;
       el.replaceWith(img);
     });
+    // emoji normali del testo: grandi come quelle personalizzate (su Telegram hanno la stessa grandezza)
+    const walk = document.createTreeWalker(tg, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walk.nextNode()) if (DICH_EMOJI.test(walk.currentNode.nodeValue)) texts.push(walk.currentNode);
+    texts.forEach(t => {
+      const span = document.createElement('span');
+      span.innerHTML = esc(t.nodeValue).replace(DICH_EMOJI_ALL, m => `<span class="tg-uem">${m}</span>`);
+      t.replaceWith(...span.childNodes);
+    });
   }
   // testi lunghi (il completo): chiusi, con "Mostra altro" per vederli interi
   box.querySelectorAll('.dtg-txt,.dx-txt').forEach(el => {
@@ -153,6 +162,7 @@ async function previewTextsLoad() {
     postCards(box, {tg:t.tg, x:t.x, ig:t.ig, tg_len:tgLen, emoji:t.emoji});
   } catch (_) { if (previewTextsKey === raw) previewTextsKey = ''; }    // testi non indispensabili: resta la sola immagine
 }
+const DICH_EMOJI_ALL = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?)*/gu, DICH_EMOJI = new RegExp(DICH_EMOJI_ALL.source, 'u');   // emoji normali del testo
 const DICH_FOLD = 210;                                         // px visibili prima di "Mostra altro" (circa 10 righe)
 
 // "Invia": nel bot solo la versione Telegram (una volta sola); X lo apre il tasto "Post".

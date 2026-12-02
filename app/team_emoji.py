@@ -107,8 +107,13 @@ def _thumb(assets, info, pack, index):
     except (OSError, KeyError, ValueError):
         return ''
     x, y = (pos % cols) * cell, (pos // cols) * cell
+    pad = round(cell * PACK_PAD.get(pack, 0))           # bordo vuoto del pack: via, così è grande come le altre
     out = io.BytesIO()
-    sheet.crop((x, y, x + cell, y + cell)).save(out, 'WEBP', quality=85)
+    image = sheet.crop((x + pad, y + pad, x + cell - pad, y + cell - pad))
+    if pad:
+        from PIL import Image
+        image = image.resize((cell, cell), Image.LANCZOS)
+    image.save(out, 'WEBP', quality=85)
     return 'data:image/webp;base64,' + base64.b64encode(out.getvalue()).decode('ascii')
 
 
@@ -116,14 +121,30 @@ CELL, COLS = 64, 12
 OWN_PACK = 'AroundJuventus'      # JR Pack
 # Pack da cui si scelgono le emoji del canale e delle fonti (tasto Aggiorna pack). RestrictedEmoji non ha
 # squadre: non compare tra i pack delle squadre e il workflow Emoji squadre lo lascia com'è.
-CHANNEL_PACKS = {OWN_PACK: 'JR Pack', 'RestrictedEmoji': 'RestrictedEmoji'}
+CHANNEL_PACKS = {OWN_PACK: 'JR Pack', 'RestrictedEmoji': 'Emoji classiche'}
 NOT_FOR_TEAMS = {'RestrictedEmoji'}
+# Bordo vuoto attorno alle emoji di un pack (parte della cella): le emoji classiche occupano ~78% della cella,
+# quelle personalizzate quasi tutta. Nelle miniature e nelle animazioni si toglie, così hanno la stessa grandezza.
+PACK_PAD = {'RestrictedEmoji': 7 / 64}
+
+
+def pack_zoom(ids, assets=None):
+    """{id: ingrandimento} per le emoji di `ids` che stanno in un pack con il bordo vuoto (PACK_PAD)."""
+    wanted, out = set(ids), {}
+    if not wanted:
+        return out
+    info = packs_info(assets)
+    for pack, pad in PACK_PAD.items():
+        for e in (info.get(pack) or {}).get('items', []):
+            if e.get('id') in wanted:
+                out[e['id']] = round(1 / (1 - 2 * pad), 3)
+    return out
 
 
 def channel_packs(assets=None):
     """[{pack, name, count}] dei pack del canale già letti (in packs.json)."""
     info = packs_info(assets)
-    return [{'pack': p, 'name': (info.get(p) or {}).get('name') or n, 'count': len((info.get(p) or {}).get('items', []))}
+    return [{'pack': p, 'name': n, 'count': len((info.get(p) or {}).get('items', []))}
             for p, n in CHANNEL_PACKS.items() if p in info]
 
 

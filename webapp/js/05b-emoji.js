@@ -148,7 +148,7 @@ function initEmoji() {
 document.addEventListener('DOMContentLoaded', () => { if ($('setPage')) initEmoji(); });
 
 /* ---------- Emoji dei pack del canale: scelta e animazioni ----------
-   Fonti delle News ed Emoji del canale scelgono da JR Pack e RestrictedEmoji (schede sopra la griglia).
+   Fonti delle News ed Emoji del canale scelgono da JR Pack ed Emoji classiche (pack RestrictedEmoji, schede sopra la griglia).
    Le emoji animate si muovono come su Telegram: il servizio dà il Lottie (.tgs) o il video (.webm) e qui
    si animano solo quelle sullo schermo (lottie-web si scarica la prima volta che serve). */
 let chPacks = [{pack:'AroundJuventus', name:'JR Pack'}], chTab = 'AroundJuventus';
@@ -174,14 +174,17 @@ function chLoadLottie() {
 function chPlay(el, a) {
   if (!a || !el.isConnected || el.dataset.playing) return;
   el.dataset.playing = '1';
+  const zoom = box => { if (a.z && box) box.style.transform = `scale(${a.z})`; };   // emoji classiche: via il bordo vuoto
   if (a.t === 'webm') {
     el.innerHTML = `<video src="${a.d}" autoplay loop muted playsinline></video>`;
+    zoom(el.firstElementChild);
     el.style.backgroundImage = 'none';
     return;
   }
   chLoadLottie().then(lottie => {
     if (!el.isConnected) return;
     lottie.loadAnimation({container:el, renderer:'svg', loop:true, autoplay:true, animationData:JSON.parse(a.d)});
+    zoom(el.querySelector('svg'));
     el.style.backgroundImage = 'none';
   }).catch(() => { delete el.dataset.playing; });
 }

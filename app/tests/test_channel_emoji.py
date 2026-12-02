@@ -167,6 +167,22 @@ class FacciaNelleNewsTest(unittest.TestCase):
         row = saved.call_args[0][0]['CM•COM']
         self.assertEqual((row['id'], row['old']), (item['id'], 'Calciomercato.com'))
 
+    def test_classic_emoji_same_size_as_custom(self):
+        import base64, io
+        from PIL import Image
+        assets = team_emoji._assets()
+        info = team_emoji.packs_info(assets)
+        items = (info.get('RestrictedEmoji') or {}).get('items') or []
+        if not items:
+            self.skipTest('pack non letto')
+        uri = team_emoji._thumb(assets, info, 'RestrictedEmoji', items[0]['index'])
+        image = Image.open(io.BytesIO(base64.b64decode(uri.split(',')[1]))).convert('RGBA')
+        x0, y0, x1, y1 = image.getchannel('A').getbbox()
+        self.assertGreater(x1 - x0, 58)
+        self.assertEqual(team_emoji.pack_zoom([items[0]['id']]), {items[0]['id']: 1.28})
+        self.assertEqual({p['pack']: p['name'] for p in team_emoji.channel_packs(assets)}.get('RestrictedEmoji'),
+                         'Emoji classiche')
+
     def test_two_players_or_other_flag_keep_the_flag(self):
         face = player_emoji.DEFAULTS['yildiz'][1]
         self.assertNotIn(face, n.telegram_version('🇹🇷 Yildiz e Celik convocati.', sign=False))

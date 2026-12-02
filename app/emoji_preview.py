@@ -114,12 +114,12 @@ def animations(ids, telegram=None):
         elif i not in _anim_failed:
             missing.append(i)
     if not missing or telegram is None:
-        return out
+        return _zoomed(out)
     try:
         stickers = telegram.call('getCustomEmojiStickers', {'custom_emoji_ids': json.dumps(missing[:200])},
                                  timeout=10) or []
     except Exception:  # noqa: BLE001 - rete: si riprova la prossima volta
-        return out
+        return _zoomed(out)
     jobs = {}
     for st in stickers:
         cid = str(st.get('custom_emoji_id') or '')
@@ -146,7 +146,17 @@ def animations(ids, telegram=None):
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         out.update({cid: v for cid, v in pool.map(one, jobs.items()) if v})
-    return out
+    return _zoomed(out)
+
+
+def _zoomed(anim):
+    """Aggiunge 'z' (ingrandimento) alle animazioni dei pack con il bordo vuoto (emoji classiche)."""
+    try:
+        import team_emoji
+        zoom = team_emoji.pack_zoom(list(anim))
+    except Exception:  # noqa: BLE001 - senza packs.json: grandezza com'è
+        zoom = {}
+    return {i: ({**a, 'z': zoom[i]} if i in zoom else a) for i, a in anim.items()}
 
 
 def thumbs(html, telegram=None):
@@ -155,14 +165,14 @@ def thumbs(html, telegram=None):
     with _lock:
         out = {i: _memory[i] for i in wanted if i in _memory}
     missing = [i for i in wanted if i not in out]
+    if missing:                                     # prima i pack (miniature già alla grandezza giusta)
+        out.update(_from_packs(missing))
+        missing = [i for i in missing if i not in out]
     for i in list(missing):
         path = CACHE / f'{i}.webp'
         if path.is_file():
             out[i] = _data_uri(path.read_bytes())
-    missing = [i for i in missing if i not in out]
-    if missing:
-        out.update(_from_packs(missing))
-        missing = [i for i in missing if i not in out and i not in _failed]
+    missing = [i for i in missing if i not in out and i not in _failed]
     if missing and telegram is not None:
         try:
             got = _from_telegram(telegram, missing[:200])
