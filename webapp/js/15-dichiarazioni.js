@@ -5,11 +5,13 @@
    grassetto, parlato in corsivo, firma) e quella per X dal 280 (hashtag, @SkySport); con un blocco
    solo, lo stesso testo per tutti e due. Si vedono le due versioni; in basso "Invia" manda nel bot
    quella Telegram e "Post" apre X con la sua (09-rete.js). Stato in `dich`. */
-const dich = {post:null, busy:false, key:''};
+const dich = {post:null, busy:false, key:'', kind:'📲', photos:[]};   // News: kind della fonte, photos [{id, url, file, wait}]
 
 function dichReset() {
-  Object.assign(dich, {post:null, busy:false, key:''});
+  dich.photos.forEach(p => URL.revokeObjectURL(p.url));
+  Object.assign(dich, {post:null, busy:false, key:'', kind:'📲', photos:[]});
   if ($('dichText')) { $('dichText').value = ''; $('dichHint').textContent = ''; dichCount(); }
+  if ($('dichSrcIn')) { $('dichSrcIn').value = ''; dichSrcShow(); dichPhotosRender(); }
 }
 
 function dichPost(payload, timeout) {
@@ -30,13 +32,16 @@ function dichTexts() {
   const news = dichNews();
   $('dichTextLead').textContent = news ? 'Notizia' : 'Dichiarazione';
   $('dichText').placeholder = news
-    ? '🆙🇩🇪 Il Newcastle vuole Kenan Yildiz.\n\nFabrizio Romano'
+    ? '🆙🇩🇪 Il Newcastle vuole Kenan Yildiz.'
     : '🗣️ Luciano Spalletti a Sky Sport dopo #JuveOmonia: “…”.';
   const tips = news
-    ? [['Aa','Testo semplice: grassetti e hashtag li mette lui'], ['📲','Fonte nell’ultima riga, es. Fabrizio Romano']]
+    ? [['Aa','Testo semplice: grassetti e hashtag li mette lui'], ['📲','Fonte nel suo campo: vuoto = senza fonte'],
+       ['–','Più fonti col trattino: Fabrizio Romano - YouTube']]
     : [['Aa','Testo già scritto, con le virgolette'], ['2×','Due versioni: la lunga su Telegram, la corta su X']];
   $('dichTips').innerHTML = tips.map(([i, t]) => `<div class="dt-tip"><span class="dt-ti">${i}</span><span></span></div>`).join('');
   $('dichTips').querySelectorAll('.dt-tip span:last-child').forEach((el, i) => { el.textContent = tips[i][1]; });
+  $('dichSrcBox').hidden = $('dichPhotoBox').hidden = !news;
+  if (news) { dichSrcShow(); dichPhotosRender(); }
   dichCount();
 }
 
@@ -44,7 +49,11 @@ function dichCount() { $('dichCount').textContent = `${[...$('dichText').value.t
 
 // "Prepara i testi": versioni Telegram e X (una volta per testo). false = resta sulla pagina.
 async function dichConvert() {
-  const text = $('dichText').value.trim();
+  if (dichNews()) {
+    dichSrcPull();
+    if (dich.photos.some(p => p.wait)) { showError('Aspetta: sto caricando le foto.'); return false; }
+  }
+  const text = dichFullText();
   if (text.length < 5) { showError('Incolla il testo da sistemare.'); return false; }
   if (dich.key === text && dich.post) return true;
   if (dich.busy) return false;
@@ -76,7 +85,17 @@ function dichRender() {
   const p = dich.post;
   if (!p) return;
   postCards(box, p, 'Solo il completo: su X non va. Per X aggiungi anche il 280.');
-  $('dichOutLead').textContent = p.x ? 'Così escono i post. “Invia” lo manda nel bot per Telegram, “Post” apre X con il testo.' : 'Così esce il post. “Invia” lo manda nel bot per Telegram.';
+  const photos = dichNews() ? dich.photos.filter(ph => ph.id) : [];
+  const bub = box.querySelector('.dtg-bub');
+  if (photos.length && bub) {                                   // foto sopra il testo, come nel canale
+    const g = document.createElement('div');
+    g.className = `dtg-ph${photos.length === 1 ? ' one' : ''}`;
+    photos.forEach(ph => { const im = document.createElement('img'); im.src = ph.url; im.alt = ''; g.appendChild(im); });
+    bub.prepend(g);
+  }
+  $('dichOutLead').textContent = photos.length
+    ? `Così escono i post. “Invia” manda nel bot ${photos.length === 1 ? 'la foto' : 'le foto'} con il testo sotto${p.x ? ', “Post” le dà a X con il testo (il testo è anche negli appunti)' : ''}.`
+    : p.x ? 'Così escono i post. “Invia” lo manda nel bot per Telegram, “Post” apre X con il testo.' : 'Così esce il post. “Invia” lo manda nel bot per Telegram.';
 }
 
 // Riquadri Telegram e X in `box`. p: {tg (HTML Telegram), x, emoji ({id: miniatura})?, tg_len?, x_len?, tg_label?, x_label?, limit?}.
@@ -172,10 +191,11 @@ async function dichSend() {
   share.state.tg = 'busy';
   shareRender();
   try {
-    await dichPost({post:{raw:dich.post.raw}}, 30000);
+    const photos = dichNews() ? dich.photos.filter(p => p.id).map(p => p.id) : [];
+    await dichPost({post:{raw:dich.post.raw, ...(photos.length ? {photos} : {})}}, photos.length ? 120000 : 30000);
     share.state.tg = 'done';
     haptic('success');
-    showToastSafe('Nel bot: Telegram.');
+    showToastSafe(photos.length ? `Nel bot: Telegram con ${photos.length === 1 ? 'la foto' : `${photos.length} foto`}.` : 'Nel bot: Telegram.');
     shareAfter();                                               // fatti tutti i tasti: si chiude
   } catch (error) {
     share.state.tg = '';
@@ -186,14 +206,49 @@ async function dichSend() {
   }
 }
 
-$('dichText').addEventListener('input', dichCount);
 
-/* ---------- News: suggerimenti della fonte ----------
-   Nella riga che comincia con 📲 / 📰 / 🖥, appena si scrive (S, Ro, Di M…) sotto il testo escono le fonti
-   che iniziano così, con la faccia del JR Pack: un tocco scrive la riga col nome completo. Elenco dal
-   servizio (notizie.sources_list), lo stesso di Impostazioni › Fonti delle News. */
+/* ---------- News: fonte a parte e foto ----------
+   La fonte ha il suo campo sotto il testo: piena va in fondo alla notizia ("📲 Fabrizio Romano"), vuota niente
+   fonte. Il tasto a sinistra cambia 📲 / 📰 / 🖥. Col trattino si aggiunge altro vicino (Fabrizio Romano -
+   YouTube). Se nel testo incollato c'è una riga che comincia con 📲 / 📰 / 🖥, si sposta da sola nel campo.
+   Mentre si scrive escono le fonti che iniziano così (della parte dopo l'ultimo trattino), con la loro faccia:
+   elenco dal servizio (notizie.sources_list), lo stesso di Impostazioni › Fonti delle News.
+   Foto: da 1 a 10, caricate subito (/upload); "Invia" le manda nel bot con il testo sotto, "Post" le dà a X. */
 const dichSrc = {list:null, loading:null};
-const DICH_SRC_LINE = /^(\s*)(📲|📰|🖥)️?\s*(.*)$/u;
+const DICH_KINDS = ['📲', '📰', '🖥'];
+const DICH_SRC_LINE = /^\s*(📲|📰|🖥)️?\s*(.*\S)\s*$/u;
+const DICH_MAX_PHOTOS = 10;
+
+// Testo che va al servizio: la notizia e, se c'è, la fonte come ultima riga.
+function dichFullText() {
+  const text = $('dichText').value.trim();
+  if (!dichNews()) return text;
+  const src = $('dichSrcIn').value.trim().replace(/\s+/g, ' ');
+  return src ? `${text}\n\n${dich.kind} ${src}` : text;
+}
+
+function dichSrcShow() {
+  $('dichSrcKind').textContent = dich.kind;
+  $('dichSrcClear').hidden = !$('dichSrcIn').value;
+}
+
+// Righe del testo che cominciano con 📲 / 📰 / 🖥: l'ultima va nel campo Fonte, tutte escono dal testo.
+function dichSrcPull() {
+  const area = $('dichText');
+  let found = null;
+  const keep = area.value.split('\n').filter(line => {
+    const m = line.match(DICH_SRC_LINE);
+    if (m) found = m;
+    return !m;
+  });
+  if (!found) return false;
+  area.value = keep.join('\n').replace(/\s+$/, '');
+  dich.kind = found[1];
+  $('dichSrcIn').value = found[2].trim();
+  dichSrcShow();
+  dichCount();
+  return true;
+}
 
 function dichSourcesLoad(force) {
   if (force) dichSrc.list = null;
@@ -205,13 +260,10 @@ function dichSourcesLoad(force) {
   return dichSrc.loading;
 }
 
-// Riga dove sta il cursore: {start, end, emoji, query} se è una riga di fonte.
-function dichSrcLine() {
-  const area = $('dichText'), v = area.value, pos = area.selectionStart ?? v.length;
-  const start = v.lastIndexOf('\n', pos - 1) + 1, endAt = v.indexOf('\n', pos);
-  const end = endAt < 0 ? v.length : endAt;
-  const m = v.slice(start, end).match(DICH_SRC_LINE);
-  return m ? {start, end, emoji:m[2], query:m[3].trim()} : null;
+// Parte del campo che si sta scrivendo: quella dopo l'ultimo trattino.
+function dichSrcPart() {
+  const v = $('dichSrcIn').value, m = v.match(/^(.*\s[-–]\s)(.*)$/s);
+  return m ? {head:m[1], query:m[2].trim()} : {head:'', query:v.trim()};
 }
 
 function dichSrcMatches(query) {
@@ -230,14 +282,13 @@ function dichSrcMatches(query) {
 
 function dichSrcRender() {
   const box = $('dichSrcSug');
-  if (!box) return;
-  const line = dichNews() ? dichSrcLine() : null;
-  const found = line ? dichSrcMatches(line.query) : [];
-  // Già scritta per intero: niente da suggerire.
-  const done = found.length === 1 && norm(found[0].name) === norm(line.query);
+  const focused = document.activeElement === $('dichSrcIn');
+  const part = dichSrcPart();
+  const found = focused && dichNews() ? dichSrcMatches(part.query) : [];
+  const done = found.length === 1 && norm(found[0].name) === norm(part.query);   // già scritta per intero
   box.hidden = !found.length || done;
-  if (box.hidden) { box.innerHTML = ''; return; }
   box.innerHTML = '';
+  if (box.hidden) return;
   found.forEach(s => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'dt-src';
@@ -251,21 +302,104 @@ function dichSrcRender() {
 }
 
 function dichSrcPick(s) {
-  const line = dichSrcLine(), area = $('dichText');
-  if (!line) return;
-  const lead = area.value.slice(line.start, line.end).match(/^\s*/)[0];
-  const text = `${lead}${s.kind} ${s.name}${s.flag ? ' ' + s.flag : ''}`;
-  area.value = area.value.slice(0, line.start) + text + area.value.slice(line.end);
-  const at = line.start + text.length;
-  area.setSelectionRange(at, at);
-  area.focus();
-  dichCount();
+  const part = dichSrcPart(), input = $('dichSrcIn');
+  if (!part.head) dich.kind = s.kind || '📲';                     // la prima fonte decide 📲 / 📰
+  input.value = part.head + s.name;                                 // la bandiera la mette il servizio
+  input.setSelectionRange(input.value.length, input.value.length);
+  input.focus();
+  haptic('select');
+  dichSrcShow();
   dichSrcRender();
 }
 
-['input', 'click', 'keyup', 'focus'].forEach(ev => $('dichText').addEventListener(ev, () => {
-  if (!dichNews()) { if ($('dichSrcSug')) $('dichSrcSug').hidden = true; return; }
+function dichSrcSuggest() {
   if (dichSrc.list) dichSrcRender();
   else dichSourcesLoad().then(dichSrcRender);
-}));
-$('dichText').addEventListener('blur', () => setTimeout(() => { if ($('dichSrcSug')) $('dichSrcSug').hidden = true; }, 150));
+}
+
+$('dichText').addEventListener('input', e => {
+  dichCount();
+  // incollato (o dettato) con la riga 📲: la fonte va nel suo campo
+  if (dichNews() && e && /^insert(FromPaste|FromDrop|ReplacementText)/.test(e.inputType || '') && dichSrcPull()) {
+    haptic('select');
+    showToastSafe('Fonte spostata nel suo campo.');
+  }
+});
+$('dichText').addEventListener('blur', () => { if (dichNews()) dichSrcPull(); });
+['input', 'focus', 'click'].forEach(ev => $('dichSrcIn').addEventListener(ev, () => { dichSrcShow(); dichSrcSuggest(); }));
+$('dichSrcIn').addEventListener('blur', () => setTimeout(() => { $('dichSrcSug').hidden = true; }, 150));
+$('dichSrcIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+$('dichSrcKind').addEventListener('click', () => {
+  dich.kind = DICH_KINDS[(DICH_KINDS.indexOf(dich.kind) + 1) % DICH_KINDS.length];
+  haptic('select');
+  dichSrcShow();
+});
+$('dichSrcClear').addEventListener('click', () => {
+  $('dichSrcIn').value = '';
+  dich.kind = '📲';
+  haptic('select');
+  dichSrcShow();
+  dichSrcRender();
+});
+
+// Foto della notizia
+function dichPhotosRender() {
+  const box = $('dichPhotos');
+  if (!box) return;
+  box.innerHTML = '';
+  dich.photos.forEach(p => {
+    const d = document.createElement('div');
+    d.className = `dt-ph${p.wait ? ' wait' : ''}`;
+    d.innerHTML = `<img alt="" src="${p.url}"><button type="button" class="dt-x" aria-label="Togli la foto">×</button>`;
+    d.querySelector('button').addEventListener('click', () => {
+      const at = dich.photos.indexOf(p);
+      if (at < 0) return;
+      URL.revokeObjectURL(p.url);
+      dich.photos.splice(at, 1);
+      haptic('select');
+      dichPhotosRender();
+    });
+    box.appendChild(d);
+  });
+  if (dich.photos.length < DICH_MAX_PHOTOS) {
+    const add = document.createElement('button');
+    add.type = 'button'; add.className = 'dt-add';
+    add.innerHTML = `<b>+</b>${dich.photos.length ? 'Altra' : 'Foto'}`;
+    add.addEventListener('click', () => $('dichPhotoFile').click());
+    box.appendChild(add);
+  }
+  $('dichPhotoN').textContent = dich.photos.length ? `${dich.photos.length}/${DICH_MAX_PHOTOS}` : `facoltative, fino a ${DICH_MAX_PHOTOS}`;
+}
+
+async function dichPhotosAdd(files) {
+  if (!files.length) return;
+  if (!directBase || !session) { showError('Sessione vecchia. Riavvia ImageGen dal workflow.'); return; }
+  const room = DICH_MAX_PHOTOS - dich.photos.length;
+  if (files.length > room) showError(`Massimo ${DICH_MAX_PHOTOS} foto: ho preso le prime ${room}.`);
+  const added = files.slice(0, room).map(file => ({id:'', url:URL.createObjectURL(file), file:null, wait:true}));
+  dich.photos.push(...added);
+  dichPhotosRender();
+  await Promise.all(added.map(async (p, i) => {
+    try {
+      const {blob} = await preparePhoto(files[i]);
+      const response = await netFetch(`${directBase}/upload`, {
+        method:'POST', headers:{'Content-Type':'image/jpeg','X-ImageGEN-Session':session}, body:blob
+      }, 60000);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.ok) throw new Error(body.error || 'Caricamento non riuscito.');
+      URL.revokeObjectURL(p.url);
+      Object.assign(p, {id:body.photo_id, url:URL.createObjectURL(blob), file:new File([blob], `JR-foto-${i + 1}.jpg`, {type:'image/jpeg'}), wait:false});
+    } catch (err) {
+      URL.revokeObjectURL(p.url);
+      const at = dich.photos.indexOf(p);
+      if (at >= 0) dich.photos.splice(at, 1);
+      showError(err && err.message ? err.message : 'Caricamento non riuscito.');
+    }
+    dichPhotosRender();
+  }));
+}
+$('dichPhotoFile').addEventListener('change', e => {
+  const files = [...(e.target.files || [])];
+  e.target.value = '';
+  dichPhotosAdd(files);
+});

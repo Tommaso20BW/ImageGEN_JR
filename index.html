@@ -641,8 +641,21 @@
             <div class="dt-box">
               <div class="dt-head"><span id="dichTextLead" class="dt-lab">Testo</span></div>
               <textarea id="dichText" class="dt-area" spellcheck="true"></textarea>
-              <div id="dichSrcSug" class="dt-sug" hidden></div>
               <div class="dt-foot"><span id="dichCount">0</span></div>
+            </div>
+            <div id="dichSrcBox" class="dt-box dt-small" hidden>
+              <div class="dt-head"><span class="dt-lab">Fonte</span><span class="dt-opt">vuota = senza fonte</span></div>
+              <div class="dt-srow">
+                <button type="button" id="dichSrcKind" class="dt-kind" aria-label="Tipo di fonte">📲</button>
+                <input id="dichSrcIn" class="dt-in" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Fabrizio Romano - YouTube">
+                <button type="button" id="dichSrcClear" class="dt-x" aria-label="Togli la fonte" hidden>×</button>
+              </div>
+              <div id="dichSrcSug" class="dt-sug" hidden></div>
+            </div>
+            <div id="dichPhotoBox" class="dt-box dt-small" hidden>
+              <div class="dt-head"><span class="dt-lab">Foto</span><span id="dichPhotoN" class="dt-opt">facoltative, fino a 10</span></div>
+              <div id="dichPhotos" class="dt-photos"></div>
+              <input id="dichPhotoFile" type="file" accept="image/*" multiple hidden>
             </div>
             <div id="dichTips" class="dt-tips"></div>
             <p id="dichHint" class="note"></p>

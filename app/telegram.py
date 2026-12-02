@@ -40,6 +40,11 @@ def _jpeg(png):
     return out.getvalue()
 
 
+def _as_jpeg(raw):
+    """Foto da mandare: un JPEG (foto caricate dal telefono) parte com'è, un PNG diventa JPEG."""
+    return raw if raw.startswith(b'\xff\xd8') else _jpeg(raw)
+
+
 def authorized(update, chat_id):
     message = update.get('message') or {}
     sender = message.get('from') or {}
@@ -232,9 +237,9 @@ class Telegram:
         """Più foto in un unico messaggio (album), il testo sotto la prima. Come photo():
         se Telegram rifiuta il testo, l'album riparte senza. Restituisce gli id dei messaggi."""
         for png in pngs:
-            if not png.startswith(b'\x89PNG\r\n\x1a\n'):
+            if not png.startswith((b'\x89PNG\r\n\x1a\n', b'\xff\xd8')):
                 raise TelegramError('Il renderer non ha prodotto un PNG')
-        jpegs = [_jpeg(png) for png in pngs]
+        jpegs = [_as_jpeg(png) for png in pngs]
 
         def send(text):
             media = []
@@ -272,9 +277,9 @@ class Telegram:
         caption: testo HTML sotto la foto. Se Telegram lo rifiuta (HTTP 400: la foto non è
         partita) la foto riparte senza testo e self.caption_dropped diventa True.
         In self.last_photo restano i file_id (grande e miniatura) della foto mandata."""
-        if not isinstance(png, str) and not png.startswith(b'\x89PNG\r\n\x1a\n'):
+        if not isinstance(png, str) and not png.startswith((b'\x89PNG\r\n\x1a\n', b'\xff\xd8')):
             raise TelegramError('Il renderer non ha prodotto un PNG')
-        jpeg = None if isinstance(png, str) else _jpeg(png)
+        jpeg = None if isinstance(png, str) else _as_jpeg(png)
 
         def send(text):
             data = {'chat_id': self.chat_id}

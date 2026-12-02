@@ -1658,6 +1658,19 @@ class Service:
         """Testo già scritto (conferenze, interviste) -> versioni Telegram e X (dichiarazioni.py): 'text' le prepara, 'post' manda nel bot quella scelta."""
         import dichiarazioni
         envelope = envelope or {}
+        post = envelope.get('post')
+        raw = post.get('raw') if isinstance(post, dict) else None
+        if post and isinstance(raw, dict) and raw.get('mode') == 'news' and post.get('photos'):
+            import notizie                      # News con le foto: foto (o album) con il testo sotto
+            wanted = [str(i) for i in post['photos']][:notizie.MAX_PHOTOS]
+            if any(i not in self.photos for i in wanted):
+                raise ValueError('Le foto non ci sono più: toglile e ricaricale.')
+            text = dichiarazioni._clean(raw.get('tg'))
+            if not text:
+                raise ValueError('Nessun testo da mandare.')
+            ids = notizie.send(self.telegram, text, [self.photos[i] for i in wanted])
+            self.generated_message_ids.extend(ids)
+            return {'sent': len(ids)}
         if envelope.get('post'):
             ids = dichiarazioni.send(self.telegram, envelope['post'])
             self.generated_message_ids.extend(ids)     # via a fine sessione, come gli altri testi da copiare

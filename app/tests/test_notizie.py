@@ -115,6 +115,31 @@ class SendNewsTest(unittest.TestCase):
         (first,) = tg.copy_text.call_args_list                          # la versione X non va nel bot
         self.assertIn('<b>Newcastle</b>', first.args[0])
 
+    def test_one_photo_with_text_under(self):
+        tg = mock.Mock(caption_dropped=False)
+        tg.photo.return_value = 30
+        self.assertEqual(n.send(tg, TEXT, [b'\xff\xd8foto']), [30])
+        self.assertIn('<b>Newcastle</b>', tg.photo.call_args.kwargs['caption'])
+        tg.copy_text.assert_not_called()
+
+    def test_album_and_long_text_apart(self):
+        tg = mock.Mock(caption_dropped=True)                            # testo troppo lungo sotto le foto
+        tg.album.return_value = [40, 41]
+        tg.copy_text.return_value = 42
+        self.assertEqual(n.send(tg, TEXT, [b'\xff\xd8a', b'\xff\xd8b']), [40, 41, 42])
+
+    def test_source_field_with_dash_and_youtube(self):
+        text = 'Il Newcastle vuole Kenan Yildiz.\n\n📲 Fabrizio Romano - YouTube'
+        tg, x = n.telegram_version(text, sign=False), n.x_version(text)
+        self.assertIn('<i>Fabrizio Romano - YouTube</i>', tg)
+        self.assertTrue(x.endswith('📲 @FabrizioRomano - YouTube'), x)
+
+    def test_long_source_with_emoji_is_still_a_source(self):
+        text = 'Il Newcastle vuole Kenan Yildiz.\n\n📲 Fabrizio Romano - youtube.com/watch?v=abcdefghijk - Here We Go podcast'
+        body, source = n.parse(text)
+        self.assertEqual(body, 'Il Newcastle vuole Kenan Yildiz.')
+        self.assertEqual(len(source['parts']), 3)
+
 
 
 class TestateSenzaArticoloTest(unittest.TestCase):

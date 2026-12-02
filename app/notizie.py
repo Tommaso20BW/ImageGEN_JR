@@ -278,7 +278,8 @@ def _parse_source(line):
     flag = ''
     if gs and _is_flag(gs[-1]):
         flag, rest = gs[-1], ''.join(gs[:-1]).strip()
-    if not rest or len(rest) > 80 or re.search(r'[.!?:;]$', rest):
+    # con 📲 davanti (campo Fonte della Mini App) può essere più lunga: Fabrizio Romano - YouTube, un link...
+    if not rest or len(rest) > (200 if lead in _SOURCE_EMOJI else 80) or re.search(r'[.!?:;]$', rest):
         return None
     pieces = re.split(r'\s+([-–&])\s+', rest)
     parts = [(pieces[i].strip(), pieces[i + 1] if i + 1 < len(pieces) else '') for i in range(0, len(pieces), 2)]
@@ -506,6 +507,25 @@ def x_version(text):
     body, source = parse(text)
     out = _con_nomi(lambda b: '\n'.join(_x_line(line, n == 0) for n, line in enumerate(b.split('\n'))), body)
     return f'{out}\n\n{_x_source(source)}' if source else out
+
+
+MAX_PHOTOS = 10                                             # album di Telegram: al massimo 10 foto
+
+
+def send(telegram, text, photos=None):
+    """Nel bot: senza foto il testo da copiare; con le foto la foto (o l'album) con il testo sotto.
+    Se Telegram rifiuta il testo sotto la foto (più di 1024 caratteri) parte da solo subito dopo. -> [id]."""
+    body = telegram_version(text)
+    photos = list(photos or [])[:MAX_PHOTOS]
+    if not photos:
+        return [int(telegram.copy_text(body))]
+    if len(photos) == 1:
+        ids = [int(telegram.photo(photos[0], 'notizia.jpg', caption=body))]
+    else:
+        ids = [int(i) for i in telegram.album(photos, 'notizia', caption=body)]
+    if getattr(telegram, 'caption_dropped', False):
+        ids.append(int(telegram.copy_text(body)))
+    return ids
 
 
 def render(text):

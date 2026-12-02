@@ -693,6 +693,16 @@ try { if (tg && tg.onEvent) { tg.onEvent('deactivated', shareLeft); tg.onEvent('
 
 // News e Dichiarazioni: X si apre direttamente con il testo (senza foto niente menu Condividi).
 function shareXText() {
+  const files = typeof dichNews === 'function' && dichNews() ? dich.photos.filter(p => p.file).map(p => p.file) : [];
+  if (files.length && navigator.share) {                         // News con le foto: X dal menu Condividi
+    const data = {files, text:dich.post.x};
+    if (!navigator.canShare || navigator.canShare(data)) {
+      try { navigator.clipboard.writeText(dich.post.x).catch(() => {}); } catch (_) {}   // se X non prende il testo: è negli appunti
+      navigator.share(data).then(() => { share.state.x = 'done'; haptic('success'); shareRender(); shareAfter(); })
+        .catch(e => { if (!(e && e.name === 'AbortError')) showError(`Condividi non riuscito (${(e && e.name) || 'errore'}).`); });
+      return;
+    }
+  }
   const url = `https://x.com/intent/post?text=${encodeURIComponent(dich.post.x)}`;
   try { if (tg && typeof tg.openLink === 'function') tg.openLink(url); else window.open(url, '_blank', 'noopener'); }
   catch (_) { window.open(url, '_blank', 'noopener'); }
