@@ -1167,7 +1167,8 @@ class Service:
         if action in ('news_sources', 'news_source_save'):   # News: suggerimenti fonte e Impostazioni › Fonti
             import notizie
             if action == 'news_sources':
-                return {'sources': notizie.sources_list(asset_dir())}
+                import team_emoji
+                return {'sources': notizie.sources_list(asset_dir()), 'packs': team_emoji.channel_packs(asset_dir())}
             with self.history_lock:
                 rows = notizie.save_source(envelope.get('source') or {}, asset_dir())
             log.info('SALVATAGGIO', f"Fonte delle News: {(envelope.get('source') or {}).get('name')}")
@@ -1199,11 +1200,17 @@ class Service:
             import team_emoji
             if action == 'emoji_pack_refresh':
                 out = team_emoji.refresh_own_pack(self.telegram, asset_dir())
-                log.info('SALVATAGGIO', f"JR Pack: {out['count']} emoji (prima {out['before']})")
+                for p in out['packs']:
+                    if p.get('error'):
+                        log.warn('EMOJI', f"Pack {p['name']} non letto: {p['error']}")
+                    else:
+                        log.info('EMOJI', f"Pack {p['name']}: {p['count']} emoji (prima {p['before']})")
                 return out
             if action == 'channel_emoji_save':
                 out = channel_emoji.save(envelope.get('emoji') or {}, asset_dir())
-                log.info('SALVATAGGIO', f"Emoji del canale: {(envelope.get('emoji') or {}).get('id')}")
+                e = envelope.get('emoji') or {}
+                log.info('SALVATAGGIO', f"Emoji del canale: {e.get('label') or e.get('id')}"
+                         + (' (di base)' if e.get('reset') else f" → {e.get('pack') or 'JR Pack'} n. {e.get('index')}"))
             rows = channel_emoji.rows(asset_dir())
             try:
                 thumbs = emoji_preview.thumbs(''.join(f'<tg-emoji emoji-id="{r["current"]}">' for r in rows), self.telegram)
@@ -1211,7 +1218,12 @@ class Service:
                 log.warn('EMOJI', f'Miniature delle emoji non scaricate: {log.exc_text(exc)}', exc)
                 thumbs = {}
             rows = [{**r, 'thumb': thumbs.get(r['current'], '')} for r in rows]
-            return {'emoji': rows, **(out if action == 'channel_emoji_save' else {})}
+            return {'emoji': rows, 'packs': team_emoji.channel_packs(asset_dir()),
+                    **(out if action == 'channel_emoji_save' else {})}
+        if action == 'emoji_anim':       # Impostazioni: emoji animate (Lottie o video) delle righe sullo schermo
+            import emoji_preview
+            ids = [str(i) for i in (envelope.get('ids') or []) if str(i).isdigit()][:60]
+            return {'anim': emoji_preview.animations(ids, self.telegram)}
         if action in ('emoji_team', 'emoji_pack', 'emoji_save'):   # Impostazioni › squadra › Emoji
             import team_emoji
             if action == 'emoji_team':

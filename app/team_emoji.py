@@ -114,6 +114,38 @@ def _thumb(assets, info, pack, index):
 
 CELL, COLS = 64, 12
 OWN_PACK = 'AroundJuventus'      # JR Pack
+# Pack da cui si scelgono le emoji del canale e delle fonti (tasto Aggiorna pack). RestrictedEmoji non ha
+# squadre: non compare tra i pack delle squadre e il workflow Emoji squadre lo lascia com'è.
+CHANNEL_PACKS = {OWN_PACK: 'JR Pack', 'RestrictedEmoji': 'RestrictedEmoji'}
+NOT_FOR_TEAMS = {'RestrictedEmoji'}
+
+
+def channel_packs(assets=None):
+    """[{pack, name, count}] dei pack del canale già letti (in packs.json)."""
+    info = packs_info(assets)
+    return [{'pack': p, 'name': (info.get(p) or {}).get('name') or n, 'count': len((info.get(p) or {}).get('items', []))}
+            for p, n in CHANNEL_PACKS.items() if p in info]
+
+
+def channel_item(pack, index, assets=None):
+    """Emoji `index` del pack del canale `pack` ({id, emoji, index}), o ValueError."""
+    pack = pack or OWN_PACK
+    if pack not in CHANNEL_PACKS:
+        raise ValueError('Pack non valido.')
+    item = next((e for e in (packs_info(assets).get(pack) or {}).get('items', []) if e.get('index') == index), None)
+    if not item:
+        raise ValueError(f'Emoji non trovata nel pack {CHANNEL_PACKS[pack]}.')
+    return item
+
+
+def channel_where(assets=None):
+    """{id emoji: (pack, index)} dei pack del canale (prima il JR Pack)."""
+    info = packs_info(assets)
+    out = {}
+    for p in CHANNEL_PACKS:
+        for e in (info.get(p) or {}).get('items', []):
+            out.setdefault(e.get('id'), (p, e.get('index')))
+    return out
 
 
 def build_sprite(images, cell=CELL, cols=COLS):
@@ -173,18 +205,28 @@ def refresh_pack(assets, sticker_set, download, pack=OWN_PACK, name='JR Pack'):
 
 
 def refresh_own_pack(telegram, assets=None, env=None):
-    """Impostazioni › Aggiorna JR Pack: rilegge il pack subito e lo salva anche nel repo degli asset."""
+    """Impostazioni › Aggiorna pack: rilegge i pack del canale (JR Pack, RestrictedEmoji) e li salva anche
+    nel repo degli asset. Ritorna {changed, packs: [{pack, name, count, before, changed, error?}]}."""
     import team_settings
     env = os.environ if env is None else env
     assets = Path(assets or _assets())
+    rows, files = [], {}
     with _lock:
-        info = telegram.call('getStickerSet', {'name': OWN_PACK})
-        result = refresh_pack(assets, info or {}, telegram.download)
+        for pack, name in CHANNEL_PACKS.items():
+            try:
+                info = telegram.call('getStickerSet', {'name': pack})
+                result = refresh_pack(assets, info or {}, telegram.download, pack, name)
+            except Exception as exc:  # noqa: BLE001 - un pack non letto non ferma l'altro
+                rows.append({'pack': pack, 'name': name, 'changed': False, 'error': str(exc)[:200]})
+                continue
+            files.update(result.pop('files', {}))
+            rows.append({'pack': pack, 'name': name, **result})
+        if all(r.get('error') for r in rows):
+            raise ValueError('Pack non letti: ' + rows[0]['error'])
         ok, why = True, ''
-        if result['changed']:
-            ok, why = team_settings._commit(result.pop('files'), 'Emoji: JR Pack aggiornato (mini app ImageGen)', env)
-        result.pop('files', None)
-    return {**result, 'remote': ok, 'warning': '' if ok else why}
+        if files:
+            ok, why = team_settings._commit(files, 'Emoji: pack del canale aggiornati (mini app ImageGen)', env)
+    return {'changed': bool(files), 'packs': rows, 'remote': ok, 'warning': '' if ok else why}
 
 
 def resolve_key(team, auto, manual):
@@ -220,7 +262,8 @@ def team_detail(team, assets=None):
             'manual': key in manual,
             'auto': cell(base['pack'], base.get('index')) if base.get('id') and base.get('pack') in info else None,
             'suggest': suggest,
-            'packs': [{'pack': p, 'name': m.get('name') or p, 'count': len(m.get('items', []))} for p, m in info.items()]}
+            'packs': [{'pack': p, 'name': m.get('name') or p, 'count': len(m.get('items', []))} for p, m in info.items()
+                      if p not in NOT_FOR_TEAMS]}
 
 
 def pack_sheet(pack, assets=None):

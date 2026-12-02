@@ -132,16 +132,20 @@ const closeSettings = () => { closeSetSheet(); $('setOv').classList.remove('open
 // Prima pagina: elenco semplice delle sezioni; Squadre apre ricerca ed elenco delle squadre.
 let setView = 'menu';
 function renderSetMenu() {
-  // Elenco a gruppi: un riquadro per gruppo, righe corte (solo il nome), titoletto sopra.
+  // Elenco a gruppi: un riquadro per gruppo; ogni riga con icona, nome e una riga grigia su cosa c'è dentro.
   const box = $('setMenu');
   box.innerHTML = '';
   const n = unmatchedEspn().length;
-  [[null, [['Ultimi invii', () => { closeSettings(); openRequest(REQUESTS.find(r => r.id === 'sent')); }]]],
-   ['Testi', [['Messaggi', openMessages], ['Canale TV del Matchday', () => openXtra('tv')], ['Fonti delle News', openSources], ['Emoji del canale', openChannelEmoji]]],
-   ['Squadre', [['Loghi, nomi e hashtag', () => { haptic('select'); showSetView('teams'); }, n]]],
-   ['Salvati', [['Frasi pronte', () => openXtra('phr')], ['Colori', () => openXtra('col')],
-                ['Nomi Instagram', () => openXtra('ign')]]],
-   ['ImageGEN', [['Log', openLog]]]]
+  [[null, [['Ultimi invii', 'Grafiche e testi mandati di recente', '🕘', '#8e8e93', () => { closeSettings(); openRequest(REQUESTS.find(r => r.id === 'sent')); }]]],
+   ['Canale Telegram', [['Messaggi', 'Testi che partono con le grafiche', '💬', '#34c759', openMessages],
+                        ['Fonti delle News', 'Giornalisti e giornali: nome, X, emoji', '📲', '#0a84ff', openSources],
+                        ['Emoji del canale', 'Competizioni, bandiere, simboli', '✨', '#ff9f0a', openChannelEmoji],
+                        ['Canale TV del Matchday', 'Dove si vede la partita', '📺', '#5e5ce6', () => openXtra('tv')]]],
+   ['Squadre', [['Loghi, nomi e hashtag', 'Avversarie: logo, nome italiano, emoji', '🛡', '#ff375f', () => { haptic('select'); showSetView('teams'); }, n]]],
+   ['Salvati', [['Frasi pronte', 'Testi da riusare', '📝', '#64d2ff', () => openXtra('phr')],
+                ['Colori', 'Colori delle grafiche', '🎨', '#bf5af2', () => openXtra('col')],
+                ['Nomi Instagram', 'Profili per le citazioni IG', '📸', '#ff6482', () => openXtra('ign')]]],
+   ['ImageGEN', [['Log', 'Errori e avvisi degli ultimi 30 giorni', '🩺', '#8e8e93', openLog]]]]
     .forEach(([head, rows]) => {
       if (head) {
         const h = document.createElement('div');
@@ -151,12 +155,14 @@ function renderSetMenu() {
       }
       const card = document.createElement('div');
       card.className = 'set-card';
-      rows.forEach(([title, open, count]) => {
+      rows.forEach(([title, sub, icon, color, open, count]) => {
         const r = document.createElement('button');
         r.type = 'button';
         r.className = 'set-mi';
-        r.innerHTML = `<span></span>${count ? `<span class="set-cnt">${count} da sistemare</span>` : ''}<span class="chev">›</span>`;
-        r.firstChild.textContent = title;
+        r.innerHTML = `<span class="set-ic" style="background:${color}">${icon}</span><span class="set-mt"><b></b><small></small></span>`
+          + `${count ? `<span class="set-cnt">${count} da sistemare</span>` : ''}<span class="chev">›</span>`;
+        r.querySelector('b').textContent = title;
+        r.querySelector('small').textContent = sub;
         r.addEventListener('click', open);
         card.appendChild(r);
       });
@@ -1034,65 +1040,87 @@ async function xtraSave(remove = false) {
 
 /* ---------- Impostazioni › Fonti delle News ----------
    Le fonti della riga 📲 delle News: nome completo (Di Marzio -> Gianluca Di Marzio), username X
-   (📲 @DiMarzio nel post X), simbolo 📲/📰 ed emoji del JR Pack (faccia o logo nel post Telegram).
+   (📲 @DiMarzio nel post X), tipo 📲 giornalista / 📰 giornale ed emoji (JR Pack o RestrictedEmoji:
+   faccia o logo nel post Telegram). L'emoji di una fonte di base cambia anche nelle Probabili formazioni.
    Sono le stesse che escono come suggerimenti mentre si scrive la notizia (15-dichiarazioni.js). */
-let srcList = null;
+let srcList = null, srcQ = '', srcOnlyMissing = false;
 
 async function openSources() {
   haptic('select');
-  setTeam = null; setDraft = null; setStack = ['src'];
+  setTeam = null; setDraft = null; setStack = ['src']; srcQ = ''; srcOnlyMissing = false;
   renderSetPage();
-  try { srcList = (await setPost({action:'news_sources'})).sources || []; }
-  catch (err) { setToast(err.message || 'Non caricato.', true); }
+  try {
+    const body = await setPost({action:'news_sources'});
+    srcList = body.sources || [];
+    if (body.packs && body.packs.length) chPacks = body.packs;     // schede della scelta emoji
+  } catch (err) { setToast(err.message || 'Non caricato.', true); }
   if (setStack[setStack.length - 1] === 'src') renderSetPage();
 }
 
-const srcFace = (thumb, kind, size) => thumb
-  ? `<span class="emo-th nsrc-face" style="width:${size}px;height:${size}px;background-image:url('${thumb}')"></span>`
-  : `<span class="nsrc-face nsrc-k" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .6)}px">${kind || '📲'}</span>`;
+const srcFace = (thumb, kind, size, id) => chFace(id, thumb, kind || '📲', size);
 const srcOk = D => D.name.trim().length >= 2 && /^@?\w{1,15}$/.test(D.x.trim());
 
 function srcChanged(D) {
   const R = D.row || {};
   return D.name.trim() !== (R.name || '') || D.x.replace(/^@/, '').trim() !== (R.x || '').replace(/^@/, '')
-    || D.kind !== (R.kind || '📲') || D.index !== (R.index ?? null) || D.flag.trim() !== (R.flag || '');
+    || D.kind !== (R.kind || '📲') || D.index !== (R.index ?? null) || D.pack !== (R.pack || null) || D.reset || D.none
+    || D.flag.trim() !== (R.flag || '');
+}
+
+function srcRows() {
+  const q = srcQ.trim().toLowerCase();
+  const rows = (srcList || []).map((r, i) => ({r, i}))
+    .filter(({r}) => (!srcOnlyMissing || !r.thumb) && (!q || (r.name + ' ' + r.x).toLowerCase().includes(q)));
+  if (!rows.length) return xtraEmpty(srcOnlyMissing ? 'Tutte le fonti hanno la loro emoji.' : 'Nessuna fonte.');
+  return [['📲', 'Giornalisti e profili 📲'], ['📰', 'Giornali, TV e siti 📰']].map(([k, head]) => {
+    const part = rows.filter(({r}) => (r.kind || '📲') === k);
+    if (!part.length) return '';
+    return `<div class="sp-lbl">${head} <span class="che-n">${part.length}</span></div><div class="sp-list nsrc-list">${part.map(({r, i}) =>
+      `<button type="button" class="sp-item nsrc-row" data-sp="src-open" data-i="${i}">${srcFace(r.thumb, r.kind, 30, r.id)}
+        <span class="sp-two">${setEsc(r.name)}<small>${setEsc(r.x + (r.flag ? ' · ' + r.flag : ''))}</small></span>
+        ${!r.thumb ? '<span class="che-mod che-miss">senza emoji</span>' : r.custom && !r.base ? '<span class="che-mod">aggiunta</span>' : ''}<span class="sp-chev">›</span></button>`).join('')}</div>`;
+  }).join('');
 }
 
 function srcRender(page) {
   const box = $('setPage'), D = setDraft;
   if (page === 'src') {
+    const missing = (srcList || []).filter(r => !r.thumb).length;
     box.innerHTML = spNav('Fonti delle News', {plus:'src-new'}) + `<div class="sp-body">
-      <p class="sp-note">Nella notizia scrivi 📲 e le prime lettere: la fonte esce sotto il testo. Basta anche il cognome, il nome completo lo mette lui. Con + ne aggiungi una.</p>
-      ${!srcList ? xtraEmpty('Carico…') : `<div class="sp-list nsrc-list">${srcList.map((r, i) => `<button type="button" class="sp-item nsrc-row" data-sp="src-open" data-i="${i}">
-        ${srcFace(r.thumb, r.kind, 30)}<span class="sp-two">${setEsc(r.name)}<small>${setEsc(r.kind + ' ' + r.x + (r.flag ? ' ' + r.flag : ''))}</small></span><span class="sp-chev">›</span></button>`).join('')}</div>`}</div>`;
+      <p class="sp-note">Nella notizia scrivi 📲 e le prime lettere: la fonte esce sotto il testo (basta il cognome). Con + ne aggiungi una.</p>
+      <label class="sp-search">${spIco('search', 20)}<input id="srcQ" type="text" placeholder="Cerca: Romano, Sky…" autocomplete="off" spellcheck="false" value="${setEsc(srcQ)}"></label>
+      <div class="ig-labels">${[[false, `Tutte${srcList ? ` (${srcList.length})` : ''}`], [true, `Senza emoji${missing ? ` (${missing})` : ''}`]].map(([v, l]) =>
+        `<button type="button" class="ig-seg${srcOnlyMissing === v ? ' selected' : ''}" data-sp="src-f" data-v="${v ? 1 : 0}">${l}</button>`).join('')}</div>
+      <div id="srcRows">${srcList ? srcRows() : xtraEmpty('Carico…')}</div></div>`;
+    $('srcQ').addEventListener('input', () => { srcQ = $('srcQ').value; $('srcRows').innerHTML = srcRows(); chAnimate($('srcRows')); });
+    chAnimate(box);
     return;
   }
   if (page === 'src-emoji') {
-    box.innerHTML = spNav('Emoji del JR Pack') + `<div class="sp-body"><div id="srcGrid" class="emo-grid">${xtraEmpty('Carico…')}</div>
-      ${D.index != null ? '<button type="button" class="sp-danger" data-sp="src-noemo">Nessuna emoji</button>' : ''}</div>`;
-    emoSheet('AroundJuventus').then(sheet => {
-      D.sheet = sheet;
-      const grid = $('srcGrid');
-      if (!grid) return;
-      grid.innerHTML = sheet.items.map((e, n) =>
-        `<button type="button" class="emo-cell${e.index === D.index ? ' on' : ''}" data-sp="src-cell" data-n="${n}" aria-label="Emoji ${e.index}">
-          <span class="emo-th" style="width:38px;height:38px;${emoCellStyle(sheet, n)}"></span></button>`).join('');
-    }).catch(err => { if ($('srcGrid')) $('srcGrid').innerHTML = xtraEmpty(setEsc(err.message || 'Pack non disponibile.')); });
+    const R = D.row || {};
+    box.innerHTML = spNav('Emoji della fonte') + `<div class="sp-body">
+      <p class="sp-note">Faccia del giornalista o logo del giornale: esce prima del nome nel post Telegram.</p>
+      <div id="srcGrid"></div>
+      ${R.moved && !D.reset ? '<button type="button" class="sp-danger" data-sp="src-noemo">Torna a quella di base</button>'
+        : !R.base_id && D.index != null ? '<button type="button" class="sp-danger" data-sp="src-noemo">Nessuna emoji</button>' : ''}</div>`;
+    if (D.pack) chTab = D.pack;
+    chPicker('srcGrid', 'src-cell', D);
     return;
   }
   const R = D.row, isNew = !R;
-  const face = D.style ? `<span class="emo-th nsrc-face" style="width:30px;height:30px;${D.style}"></span>` : srcFace(D.thumb, D.kind, 30);
+  const face = D.style ? `<span class="emo-th nsrc-face" style="width:30px;height:30px;${D.style}"></span>` : srcFace(D.thumb, D.kind, 30, D.id);
   box.innerHTML = spNav(isNew ? 'Nuova fonte' : R.name, {save:true, cancel:true, saveOff:!srcOk(D) || (!isNew && !srcChanged(D))}) + `<div class="sp-body">
+    <div class="sp-list"><button type="button" class="sp-item" data-sp="src-emo"><span class="sp-two">Emoji<small>${D.reset ? 'Torna quella di base' : D.index != null || D.thumb ? 'Tocca per cambiarla' : 'Nessuna: tocca per sceglierla'}</small></span>
+      <span class="sp-v">${D.index != null || D.thumb ? face : ''}</span><span class="sp-chev">›</span></button></div>
     <div class="sp-lbl">Nome completo</div>
     <div class="sp-list"><input id="srcName" class="sp-field" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Gianluca Di Marzio" value="${setEsc(D.name)}"></div>
     <div class="sp-lbl">Username X</div>
     <div class="sp-list"><input id="srcX" class="sp-field" type="text" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@DiMarzio" value="${setEsc(D.x)}"></div>
-    <div class="sp-lbl">Bandiera (fonti estere)</div>
-    <div class="sp-list"><input id="srcFlag" class="sp-field" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="🇬🇧 — vuoto se italiana" value="${setEsc(D.flag)}"></div>
     <div class="sp-lbl">Tipo</div>
     <div class="ig-labels">${[['📲', '📲 Giornalista'], ['📰', '📰 Giornale']].map(([k, l]) =>
       `<button type="button" class="ig-seg${D.kind === k ? ' selected' : ''}" data-sp="src-kind" data-k="${k}">${l}</button>`).join('')}</div>
-    <div class="sp-list"><button type="button" class="sp-item" data-sp="src-emo"><span>Emoji</span><span class="sp-v">${D.index != null ? face : 'Nessuna'}</span><span class="sp-chev">›</span></button></div>
+    <div class="sp-lbl">Bandiera (solo fonti estere)</div>
+    <div class="sp-list"><input id="srcFlag" class="sp-field" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="🇬🇧 — vuoto se italiana" value="${setEsc(D.flag)}"></div>
     <p class="sp-note">Su Telegram: emoji e nome in corsivo. Su X: 📲 e l'username.</p>
     ${R && R.custom ? `<button type="button" class="sp-danger" data-sp="src-del">${D.confirm ? 'Tocca di nuovo per confermare' : R.base ? 'Torna come prima' : 'Elimina questa fonte'}</button>` : ''}
     <div id="setErr" class="sp-err"></div></div>`;
@@ -1101,23 +1129,28 @@ function srcRender(page) {
     const save = box.querySelector('[data-sp="save"]');
     if (save && !setBusy) save.disabled = !srcOk(D) || (!isNew && !srcChanged(D));
   }));
+  chAnimate(box);
 }
 
 function srcAct(act, btn) {
   const D = setDraft;
-  if (act === 'src-new' || act === 'src-open') {
+  if (act === 'src-f') { srcOnlyMissing = btn.dataset.v === '1'; haptic('select'); }
+  else if (act === 'src-new' || act === 'src-open') {
     const R = act === 'src-open' ? srcList[Number(btn.dataset.i)] : null;
     haptic('select');
-    setDraft = R ? {row:R, name:R.name, x:R.x, kind:R.kind, index:R.index ?? null, thumb:R.thumb, flag:R.flag || ''}
-      : {row:null, name:'', x:'', kind:'📲', index:null, thumb:'', flag:''};
+    setDraft = R ? {row:R, name:R.name, x:R.x, kind:R.kind, id:R.id, pack:R.pack || null, index:R.index ?? null, thumb:R.thumb, flag:R.flag || ''}
+      : {row:null, name:'', x:'', kind:'📲', id:'', pack:null, index:null, thumb:'', flag:''};
     setStack.push('src-edit');
   } else if (act === 'src-kind') { D.kind = btn.dataset.k; haptic('select'); }
   else if (act === 'src-emo') { haptic('select'); setStack.push('src-emoji'); }
+  else if (act === 'src-cell-tab') { haptic('select'); chTab = btn.dataset.pack; chPicker('srcGrid', 'src-cell', D); return; }
   else if (act === 'src-cell' || act === 'src-noemo') {
-    const e = act === 'src-cell' && D.sheet ? D.sheet.items[Number(btn.dataset.n)] : null;
-    D.index = e ? e.index : null;
-    D.style = e ? emoCellStyle(D.sheet, Number(btn.dataset.n)) : '';
-    D.thumb = '';
+    const c = act === 'src-cell' ? chCell(btn) : null;
+    if (act === 'src-cell' && !c) return;
+    const back = act === 'src-noemo' && D.row && D.row.moved;      // fonte di base: torna la sua emoji
+    Object.assign(D, {pack:c ? c.pack : null, index:c ? c.index : null, style:c ? c.style : '', id:c ? '' : D.id,
+      thumb:back ? D.row.thumb : '', reset:!!back, none:act === 'src-noemo' && !back});
+    if (back) D.style = '';
     haptic('select'); setStack.pop();
   } else if (act === 'src-del') {
     if (!D.confirm) D.confirm = true; else { srcSave(true); return; }
@@ -1130,14 +1163,17 @@ async function srcSave(remove = false) {
   setBusy = true; renderSetPage();
   try {
     const source = remove ? {name:D.row.name, delete:true}
-      : {name:D.name.trim(), x:D.x.trim(), kind:D.kind, index:D.index, flag:D.flag.trim(), old_name:D.row ? D.row.name : ''};
+      : {name:D.name.trim(), x:D.x.trim(), kind:D.kind, pack:D.pack, index:D.index, reset_emoji:!!D.reset, no_emoji:!!D.none,
+         flag:D.flag.trim(), old_name:D.row ? D.row.name : ''};
     srcList = (await setPost({action:'news_source_save', source})).sources || srcList;
     if (typeof dichSrc !== 'undefined') dichSrc.list = srcList;
     setBusy = false;
+    haptic('success');
     spPop();
     setToast(remove ? 'Tolta' : 'Salvata');
   } catch (err) {
     setBusy = false; renderSetPage();
     $('setErr').textContent = err.message || 'Salvataggio non riuscito.';
+    haptic('error');
   }
 }

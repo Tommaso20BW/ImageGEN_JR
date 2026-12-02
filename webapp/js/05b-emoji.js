@@ -142,39 +142,140 @@ function initEmoji() {
 }
 document.addEventListener('DOMContentLoaded', () => { if ($('setPage')) initEmoji(); });
 
+/* ---------- Emoji dei pack del canale: scelta e animazioni ----------
+   Fonti delle News ed Emoji del canale scelgono da JR Pack e RestrictedEmoji (schede sopra la griglia).
+   Le emoji animate si muovono come su Telegram: il servizio dà il Lottie (.tgs) o il video (.webm) e qui
+   si animano solo quelle sullo schermo (lottie-web si scarica la prima volta che serve). */
+let chPacks = [{pack:'AroundJuventus', name:'JR Pack'}], chTab = 'AroundJuventus';
+const chAnimData = {};        // id -> {t, d} | null (statica)
+let chLottie = null;
+
+// Faccina di una riga: miniatura ferma (che poi si anima) o il simbolo di riserva.
+const chFace = (id, thumb, fallback, size) => thumb
+  ? `<span class="emo-th nsrc-face ch-face" data-anim="${setEsc(id || '')}" style="width:${size}px;height:${size}px;background-image:url('${thumb}')"></span>`
+  : `<span class="nsrc-face nsrc-k" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .6)}px">${setEsc(fallback || '•')}</span>`;
+
+function chLoadLottie() {
+  if (window.lottie) return Promise.resolve(window.lottie);
+  if (!chLottie) chLottie = new Promise((ok, ko) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js';
+    s.onload = () => ok(window.lottie); s.onerror = () => { chLottie = null; ko(new Error('lottie')); };
+    document.head.appendChild(s);
+  });
+  return chLottie;
+}
+
+function chPlay(el, a) {
+  if (!a || !el.isConnected || el.dataset.playing) return;
+  el.dataset.playing = '1';
+  if (a.t === 'webm') {
+    el.innerHTML = `<video src="${a.d}" autoplay loop muted playsinline></video>`;
+    el.style.backgroundImage = 'none';
+    return;
+  }
+  chLoadLottie().then(lottie => {
+    if (!el.isConnected) return;
+    lottie.loadAnimation({container:el, renderer:'svg', loop:true, autoplay:true, animationData:JSON.parse(a.d)});
+    el.style.backgroundImage = 'none';
+  }).catch(() => { delete el.dataset.playing; });
+}
+
+// Anima le faccine di `root` quando entrano nello schermo (richieste a gruppi, una volta per id).
+let chObs = null, chWait = new Map(), chTimer = 0;
+function chAnimate(root) {
+  if (!root || !('IntersectionObserver' in window)) return;
+  if (!chObs) chObs = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    chObs.unobserve(e.target);
+    const id = e.target.dataset.anim;
+    if (id in chAnimData) { chPlay(e.target, chAnimData[id]); return; }
+    if (!chWait.has(id)) chWait.set(id, []);
+    chWait.get(id).push(e.target);
+    clearTimeout(chTimer); chTimer = setTimeout(chFetch, 120);
+  }), {rootMargin:'80px'});
+  root.querySelectorAll('[data-anim]').forEach(el => { if (el.dataset.anim && !el.dataset.playing) chObs.observe(el); });
+}
+async function chFetch() {
+  const wait = chWait; chWait = new Map();
+  const ids = [...wait.keys()];
+  for (let i = 0; i < ids.length; i += 60) {
+    const part = ids.slice(i, i + 60);
+    let anim = {};
+    try { anim = (await setPost({action:'emoji_anim', ids:part})).anim || {}; } catch (_) { continue; }
+    part.forEach(id => { chAnimData[id] = anim[id] || null; (wait.get(id) || []).forEach(el => chPlay(el, chAnimData[id])); });
+  }
+}
+
+// Schede dei pack e griglia: `act` è l'azione delle celle (data-n, data-pack); `cur` = {pack, index} in uso.
+function chPicker(boxId, act, cur) {
+  const box = $(boxId);
+  if (!box) return;
+  if (!chPacks.some(p => p.pack === chTab)) chTab = chPacks[0].pack;
+  const tabs = chPacks.length > 1 ? `<div class="ig-labels ch-tabs">${chPacks.map(p =>
+    `<button type="button" class="ig-seg${p.pack === chTab ? ' selected' : ''}" data-sp="${act}-tab" data-pack="${setEsc(p.pack)}">${setEsc(p.name)}</button>`).join('')}</div>` : '';
+  box.innerHTML = tabs + `<div class="emo-grid">${xtraEmpty('Carico…')}</div>`;
+  const pack = chTab;
+  emoSheet(pack).then(sheet => {
+    const grid = box.querySelector('.emo-grid');
+    if (!grid || pack !== chTab) return;
+    grid.innerHTML = sheet.items.map((e, n) =>
+      `<button type="button" class="emo-cell${cur && cur.pack === pack && e.index === cur.index ? ' on' : ''}" data-sp="${act}" data-pack="${setEsc(pack)}" data-n="${n}" aria-label="Emoji ${e.index}">
+        <span class="emo-th" style="width:38px;height:38px;${emoCellStyle(sheet, n)}"></span></button>`).join('');
+  }).catch(err => { const g = box.querySelector('.emo-grid'); if (g) g.innerHTML = xtraEmpty(setEsc(err.message || 'Pack non disponibile.')); });
+}
+const chCell = btn => {
+  const sheet = emoSheets[btn.dataset.pack], n = Number(btn.dataset.n);
+  return sheet && sheet.items[n] ? {pack:btn.dataset.pack, index:sheet.items[n].index, style:emoCellStyle(sheet, n)} : null;
+};
+const chPackNote = () => chPacks.map(p => `${p.name}${p.count ? ` (${p.count})` : ''}`).join(' · ');
+
+
 /* ---------- Impostazioni › Emoji del canale ----------
-   Tutte le emoji personalizzate dei testi Telegram, una riga per emoji con dove si usa. Se ne cambi una
-   (dal JR Pack) vale ovunque: grafiche, News, fonti, dichiarazioni. In alto "Aggiorna JR Pack" rilegge
-   il pack da Telegram subito (di solito lo fa da solo ogni mattina). */
+   Le emoji personalizzate dei testi Telegram (non le fonti: quelle stanno in Fonti delle News), divise in
+   Competizioni, Grafiche e didascalie, Bandiere (una riga per paese), Dichiarazioni ed Emoji del testo.
+   Cambiarne una vale ovunque. "Aggiorna pack" rilegge JR Pack e RestrictedEmoji da Telegram. */
 let cheList = null, cheQ = '', chePick = null, cheBusy = false;
 
 async function openChannelEmoji() {
   haptic('select');
   setTeam = null; setDraft = null; setStack = ['che']; cheQ = '';
   renderSetPage();
-  try { cheList = (await setPost({action:'channel_emoji'})).emoji || []; }
-  catch (err) { setToast(err.message || 'Non caricato.', true); }
+  await cheLoad();
   if (setStack[setStack.length - 1] === 'che') renderSetPage();
 }
+async function cheLoad() {
+  try {
+    const body = await setPost({action:'channel_emoji'});
+    cheList = body.emoji || [];
+    if (body.packs && body.packs.length) chPacks = body.packs;
+  } catch (err) { setToast(err.message || 'Non caricato.', true); }
+}
 
-const cheFace = (r, size) => r.thumb
-  ? `<span class="emo-th nsrc-face" style="width:${size}px;height:${size}px;background-image:url('${r.thumb}')"></span>`
-  : `<span class="nsrc-face nsrc-k" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .6)}px">${setEsc(r.fallback || '•')}</span>`;
+const cheFace = (r, size) => chFace(r.current, r.thumb, r.fallback, size);
 
 function cheRows() {
   const q = cheQ.trim().toLowerCase();
   const rows = (cheList || []).map((r, i) => ({r, i}))
-    .filter(({r}) => !q || (r.label + ' ' + r.fallback + ' ' + r.uses.join(' ')).toLowerCase().includes(q));
+    .filter(({r}) => !q || (r.label + ' ' + r.fallback + ' ' + r.section).toLowerCase().includes(q));
   if (!rows.length) return xtraEmpty('Nessuna emoji.');
   let html = '', sec = null;
   rows.forEach(({r, i}) => {
     if (r.section !== sec) {
       if (sec !== null) html += '</div>';
       sec = r.section;
-      html += `<div class="sp-lbl">${setEsc(sec)}</div><div class="sp-list nsrc-list">`;
+      const n = rows.filter(x => x.r.section === sec).length;
+      html += `<div class="sp-lbl">${setEsc(sec)} <span class="che-n">${n}</span></div>`
+        + `<div class="${sec === 'Emoji del testo' ? 'che-tiles' : 'sp-list nsrc-list'}">`;
+    }
+    if (sec === 'Emoji del testo') {      // tante e corte: a griglia
+      html += `<button type="button" class="che-tile${r.manual ? ' on' : ''}" data-sp="che-open" data-i="${i}" aria-label="${setEsc(r.label)}">
+        ${cheFace(r, 34)}<small>${setEsc(r.fallback)}</small></button>`;
+      return;
     }
     html += `<button type="button" class="sp-item nsrc-row" data-sp="che-open" data-i="${i}">${cheFace(r, 30)}
-      <span class="sp-two">${setEsc(r.label)}${r.manual ? ' <span class="che-mod">cambiata</span>' : ''}<small>${setEsc(r.uses.join(' · '))}</small></span><span class="sp-chev">›</span></button>`;
+      <span class="sp-two">${setEsc(r.label)}<small>${setEsc(r.fallback)}${r.ids.length > 1 ? ` · ${r.ids.length} versioni` : ''}</small></span>
+      ${r.manual ? '<span class="che-mod">cambiata</span>' : ''}<span class="sp-chev">›</span></button>`;
   });
   return html + '</div>';
 }
@@ -182,42 +283,45 @@ function cheRows() {
 function cheRender(page) {
   const box = $('setPage');
   if (page === 'che') {
+    const changed = (cheList || []).filter(r => r.manual).length;
     box.innerHTML = spNav('Emoji del canale') + `<div class="sp-body">
-      <p class="sp-note">Le emoji che ImageGEN mette nei testi Telegram. Cambiane una e vale in tutti i punti scritti sotto il nome.</p>
-      <div class="sp-list"><button type="button" class="sp-item" data-sp="che-refresh" ${cheBusy ? 'disabled' : ''}><span>${cheBusy ? 'Aggiorno il JR Pack…' : 'Aggiorna JR Pack'}</span><span class="sp-chev">↻</span></button></div>
-      <label class="sp-search">${spIco('search', 20)}<input id="cheQ" type="text" placeholder="Cerca: DAZN, Serie A, 🆙…" autocomplete="off" spellcheck="false" value="${setEsc(cheQ)}"></label>
+      <p class="sp-note">Le emoji che ImageGEN mette nei testi Telegram. Cambiane una e cambia in tutti i post. Le emoji delle fonti si scelgono in Fonti delle News.</p>
+      <div class="sp-list"><button type="button" class="sp-item" data-sp="che-refresh" ${cheBusy ? 'disabled' : ''}>
+        <span class="sp-two">${cheBusy ? 'Aggiorno i pack…' : 'Aggiorna i pack'}<small>${setEsc(chPackNote())}</small></span><span class="sp-chev">↻</span></button></div>
+      <label class="sp-search">${spIco('search', 20)}<input id="cheQ" type="text" placeholder="Cerca: Serie A, Francia, 🔥…" autocomplete="off" spellcheck="false" value="${setEsc(cheQ)}"></label>
+      ${changed ? `<p class="sp-note">${changed} cambiat${changed > 1 ? 'e' : 'a'} da te.</p>` : ''}
       <div id="cheRows">${cheList ? cheRows() : xtraEmpty('Carico…')}</div></div>`;
-    $('cheQ').addEventListener('input', () => { cheQ = $('cheQ').value; $('cheRows').innerHTML = cheRows(); });
+    $('cheQ').addEventListener('input', () => { cheQ = $('cheQ').value; $('cheRows').innerHTML = cheRows(); chAnimate($('cheRows')); });
+    chAnimate(box);
     return;
   }
   const r = cheList[chePick];
+  if (r.pack) chTab = r.pack;
   box.innerHTML = spNav(r.label) + `<div class="sp-body">
-    <div class="sp-list"><div class="sp-item">${cheFace(r, 38)}<span class="sp-two">${r.manual ? 'Cambiata' : 'Quella di base'}<small>Usata in: ${setEsc(r.uses.join(', '))}</small></span></div></div>
-    <div class="sp-lbl">Scegli dal JR Pack</div>
-    <div id="cheGrid" class="emo-grid">${xtraEmpty('Carico…')}</div>
-    ${r.manual ? `<button type="button" class="sp-danger" data-sp="che-reset" ${cheBusy ? 'disabled' : ''}>Torna com’era</button>` : ''}
+    <div class="sp-hero">${cheFace(r, 64)}<p>${r.manual ? 'Cambiata da te' : 'Quella di base'} · ${setEsc(r.section)}${r.ids.length > 1 ? ` · vale per tutte le ${r.ids.length} versioni` : ''}</p></div>
+    <div class="sp-lbl">Scegli un'altra emoji</div>
+    <div id="cheGrid"></div>
+    ${r.manual ? `<button type="button" class="sp-danger" data-sp="che-reset" ${cheBusy ? 'disabled' : ''}>Torna a quella di base</button>` : ''}
     <div id="setErr" class="sp-err"></div></div>`;
-  emoSheet('AroundJuventus').then(sheet => {
-    const grid = $('cheGrid');
-    if (!grid) return;
-    grid.innerHTML = sheet.items.map((e, n) =>
-      `<button type="button" class="emo-cell${e.index === r.index ? ' on' : ''}" data-sp="che-cell" data-n="${n}" aria-label="Emoji ${e.index}">
-        <span class="emo-th" style="width:38px;height:38px;${emoCellStyle(sheet, n)}"></span></button>`).join('');
-  }).catch(err => { if ($('cheGrid')) $('cheGrid').innerHTML = xtraEmpty(setEsc(err.message || 'Pack non disponibile.')); });
+  chPicker('cheGrid', 'che-cell', r);
+  chAnimate(box);
 }
 
 async function cheSave(emoji) {
   if (cheBusy) return;
+  const r = cheList[chePick];
   cheBusy = true; renderSetPage();
   try {
-    const body = await setPost({action:'channel_emoji_save', emoji});
+    const body = await setPost({action:'channel_emoji_save', emoji:{ids:r.ids, label:r.label, ...emoji}});
     cheList = body.emoji || cheList;
     cheBusy = false;
+    haptic('success');
     setStack = ['che']; renderSetPage();
-    setToast(body.warning ? `Salvata solo qui: ${body.warning}` : (emoji.reset ? 'Tornata com’era' : 'Salvata ovunque'), !!body.warning);
+    setToast(body.warning ? `Salvata solo qui: ${body.warning}` : (emoji.reset ? 'Tornata quella di base' : 'Salvata in tutti i post'), !!body.warning);
   } catch (err) {
     cheBusy = false; renderSetPage();
     if ($('setErr')) $('setErr').textContent = err.message || 'Salvataggio non riuscito.';
+    haptic('error');
   }
 }
 
@@ -226,10 +330,12 @@ async function cheRefresh() {
   cheBusy = true; renderSetPage();
   try {
     const body = await setPost({action:'emoji_pack_refresh'});
-    delete emoSheets.AroundJuventus;                       // griglia nuova alla prossima apertura
-    cheList = (await setPost({action:'channel_emoji'})).emoji || cheList;
-    setToast(!body.changed ? `JR Pack già aggiornato (${body.count} emoji)`
-      : body.warning ? `JR Pack aggiornato solo qui: ${body.warning}` : `JR Pack aggiornato: ${body.count} emoji (prima ${body.before})`, !!body.warning);
+    (body.packs || []).forEach(p => { delete emoSheets[p.pack]; });   // griglie nuove alla prossima apertura
+    await cheLoad();
+    const bad = (body.packs || []).filter(p => p.error).map(p => p.name);
+    const txt = (body.packs || []).filter(p => !p.error).map(p => `${p.name} ${p.count}${p.changed ? ` (prima ${p.before || 0})` : ''}`).join(', ');
+    setToast(bad.length ? `Non letto: ${bad.join(', ')}` : body.warning ? `Aggiornati solo qui: ${body.warning}`
+      : `${body.changed ? 'Aggiornati' : 'Già aggiornati'}: ${txt}`, !!(bad.length || body.warning));
   } catch (err) { setToast(err.message || 'Aggiornamento non riuscito.', true); }
   cheBusy = false;
   if (setStack[setStack.length - 1] === 'che') renderSetPage();
@@ -238,18 +344,21 @@ async function cheRefresh() {
 function cheAct(act, btn) {
   if (act === 'che-refresh') { haptic('select'); cheRefresh(); return; }
   if (act === 'che-open') { haptic('select'); chePick = Number(btn.dataset.i); setStack.push('che-pick'); renderSetPage(); return; }
-  if (act === 'che-reset') { cheSave({id:cheList[chePick].id, reset:true}); return; }
-  if (act === 'che-cell') {
-    const sheet = emoSheets.AroundJuventus, e = sheet && sheet.items[Number(btn.dataset.n)];
-    if (e) { haptic('select'); cheSave({id:cheList[chePick].id, index:e.index}); }
-  }
+  if (act === 'che-reset') { cheSave({reset:true}); return; }
+  if (act === 'che-cell-tab') { haptic('select'); chTab = btn.dataset.pack; chPicker('cheGrid', 'che-cell', cheList[chePick]); return; }
+  if (act === 'che-cell') { const c = chCell(btn); if (c) { haptic('select'); cheSave({pack:c.pack, index:c.index}); } }
 }
 
 /* ---------- Impostazioni › Log ----------
-   Stato ed errori di ImageGEN (sessione aperta, salvataggi, invii, avvisi), anche delle sessioni
-   passate (imagegen/log.json, ultimi 30 giorni). Nella chat del bot restano solo grafiche e testi.
-   Tocchi una riga con dettagli: dove è nato l'errore, cosa si stava facendo, il run di GitHub. */
-let logRows = null, logOnlyWarn = false, logOpen = -1;
+   Cosa è successo in ImageGEN negli ultimi 30 giorni, un riquadro per sessione (e uno per ogni run del
+   workflow Emoji squadre): quando, quanti invii, avvisi ed errori. I problemi si vedono subito; tocchi il
+   riquadro per tutte le righe e una riga con › per i dettagli (dove è nato l'errore, cosa si faceva, run). */
+let logRows = null, logOnlyWarn = false, logOpen = -1, logShownGroups = new Set();
+
+const LOG_AREAS = {SESSIONE:'Sessione', SALVATAGGIO:'Salvato', INVIO:'Invio', INVII:'Invii', AVVIO:'Avvio', DATI:'Dati',
+  CLASSIFICA:'Classifica', TABELLONE:'Tabellone', RICHIESTA:'Richiesta', FOTO:'Foto', EMOJI:'Emoji', TUNNEL:'Collegamento',
+  RISULTATI:'Risultati', INSTAGRAM:'Instagram', ANTEPRIMA:'Anteprima', MINIAPP:'Mini App', GRAFICA:'Grafica',
+  CONDIVIDI:'Condividi', X:'X', THREADS:'Threads'};
 
 // Errori JavaScript della mini app: nel Log anche loro (al massimo 20 per sessione, li limita il servizio).
 (() => {
@@ -275,7 +384,7 @@ let logRows = null, logOnlyWarn = false, logOpen = -1;
 
 async function openLog() {
   haptic('select');
-  setTeam = null; setDraft = null; setStack = ['log'];
+  setTeam = null; setDraft = null; setStack = ['log']; logOpen = -1; logShownGroups = new Set();
   renderSetPage();
   try { logRows = (await setPost({action:'log'})).rows || []; }
   catch (err) { setToast(err.message || 'Non caricato.', true); }
@@ -289,44 +398,76 @@ const logDay = t => {
   if (d.toDateString() === y.toDateString()) return 'Ieri';
   return d.toLocaleDateString('it-IT', {weekday:'long', day:'numeric', month:'long'});
 };
+const logTime = t => String(t || '').slice(11, 16);
+const logBad = r => r.level !== 'INFO';
+
+// Righe (già dalla più recente) a gruppi: stessa sessione, o stesso giorno per le righe vecchie senza sessione.
+function logGroups() {
+  const out = [];
+  (logRows || []).forEach((r, i) => {
+    const key = r.s || 'giorno-' + String(r.t || '').slice(0, 10);
+    let g = out[out.length - 1];
+    if (!g || g.key !== key) out.push(g = {key, rows:[], workflow:String(r.s || '').startsWith('workflow')});
+    g.rows.push({r, i});
+  });
+  return out;
+}
+
+function logLine({r, i}) {
+  const more = r.detail || r.run, open = more && logOpen === i;
+  return `<div class="log-row log-${setEsc(String(r.level || '').toLowerCase())}${more ? ' log-more' : ''}"${more ? ` data-sp="log-x" data-i="${i}"` : ''}>
+    <span class="log-t">${setEsc(logTime(r.t))}</span>
+    <span class="log-b"><b>${setEsc(LOG_AREAS[r.area] || r.area || '')}</b>${setEsc(r.text || '')}${more && !open ? ' <i>›</i>' : ''}
+    ${open ? `<pre class="log-d">${setEsc(r.detail || '')}</pre><span class="log-acts">
+      <button type="button" class="ig-seg" data-sp="log-copy" data-i="${i}">Copia</button>
+      ${r.run ? `<button type="button" class="ig-seg" data-sp="log-run" data-i="${i}">Apri run</button>` : ''}</span>` : ''}</span></div>`;
+}
 
 function logList() {
-  const rows = (logRows || []).filter(r => !logOnlyWarn || r.level !== 'INFO');
-  if (!rows.length) return xtraEmpty(logOnlyWarn ? 'Nessun avviso. Tutto a posto.' : 'Ancora niente nel log.');
+  const groups = logGroups().filter(g => !logOnlyWarn || g.rows.some(x => logBad(x.r)));
+  if (!groups.length) return xtraEmpty(logOnlyWarn ? 'Nessun problema negli ultimi 30 giorni. Tutto a posto.' : 'Ancora niente nel log.');
   let html = '', day = null;
-  rows.forEach((r, i) => {
-    const d = logDay(r.t);
-    if (d !== day) {
-      if (day !== null) html += '</div>';
-      day = d;
-      html += `<div class="sp-lbl">${setEsc(d)}</div><div class="sp-list log-list">`;
-    }
-    const time = String(r.t || '').slice(11, 16), more = r.detail || r.run, open = more && logOpen === i;
-    html += `<div class="log-row log-${setEsc(String(r.level || '').toLowerCase())}${more ? ' log-more' : ''}"${more ? ` data-sp="log-x" data-i="${i}"` : ''}>
-      <span class="log-t">${setEsc(time)}</span>
-      <span class="log-b"><b>${setEsc(r.area || '')}</b>${setEsc(r.text || '')}${more && !open ? ' <i>›</i>' : ''}
-      ${open ? `<pre class="log-d">${setEsc(r.detail || '')}</pre><span class="log-acts">
-        <button type="button" class="ig-seg" data-sp="log-copy" data-i="${i}">Copia</button>
-        ${r.run ? `<button type="button" class="ig-seg" data-sp="log-run" data-i="${i}">Apri run</button>` : ''}</span>` : ''}</span></div>`;
+  groups.forEach((g, n) => {
+    const last = g.rows[0].r, first = g.rows[g.rows.length - 1].r;
+    const d = logDay(last.t);
+    if (d !== day) { day = d; html += `<div class="sp-lbl">${setEsc(d)}</div>`; }
+    const errs = g.rows.filter(x => x.r.level === 'ERROR').length, warns = g.rows.filter(x => x.r.level === 'WARN').length;
+    const sent = g.rows.filter(x => x.r.area === 'INVIO' && x.r.level === 'INFO').length;
+    const saved = g.rows.filter(x => x.r.area === 'SALVATAGGIO' && x.r.level === 'INFO').length;
+    const open = logShownGroups.has(g.key) || (n === 0 && !logShownGroups.size && !logOnlyWarn);
+    const title = g.workflow ? 'Emoji squadre (automatico)' : g.key.startsWith('giorno-') ? 'Righe del giorno' : 'Sessione';
+    const stats = [sent && `${sent} invi${sent > 1 ? 'i' : 'o'}`, saved && `${saved} salvat${saved > 1 ? 'aggi' : 'aggio'}`,
+      warns && `${warns} avvis${warns > 1 ? 'i' : 'o'}`, errs && `${errs} error${errs > 1 ? 'i' : 'e'}`].filter(Boolean);
+    const shown = open ? g.rows : g.rows.filter(x => logBad(x.r));
+    html += `<div class="log-card${errs ? ' log-c-error' : warns ? ' log-c-warn' : ''}">
+      <button type="button" class="log-head" data-sp="log-g" data-k="${setEsc(g.key)}">
+        <span class="log-dot"></span><span class="sp-two">${title} · ${setEsc(logTime(first.t))}${first !== last ? '–' + setEsc(logTime(last.t)) : ''}
+        <small>${setEsc(stats.join(' · ') || 'Tutto a posto')}</small></span><span class="sp-chev">${open ? '⌃' : '⌄'}</span></button>
+      ${shown.length ? `<div class="log-list">${shown.map(logLine).join('')}</div>` : ''}</div>`;
   });
-  return html + '</div>';
+  return html;
 }
 
 function logRender() {
   const box = $('setPage');
-  const warns = (logRows || []).filter(r => r.level !== 'INFO').length;
+  const bad = logGroups().filter(g => g.rows.some(x => logBad(x.r))).length;
   box.innerHTML = spNav('Log') + `<div class="sp-body">
-    <p class="sp-note">Cosa è successo in ImageGEN negli ultimi 30 giorni: errori, avvisi, salvataggi, invii. Tocca una riga con › per i dettagli.</p>
-    <div class="ig-labels">${[[false, 'Tutto'], [true, `Avvisi ed errori${warns ? ` (${warns})` : ''}`]].map(([v, l]) =>
+    <p class="sp-note">Ultimi 30 giorni, una sessione per riquadro. Avvisi ed errori si vedono subito: tocca il riquadro per tutto, una riga con › per i dettagli da copiare.</p>
+    <div class="ig-labels">${[[false, 'Tutto'], [true, `Solo problemi${bad ? ` (${bad})` : ''}`]].map(([v, l]) =>
       `<button type="button" class="ig-seg${logOnlyWarn === v ? ' selected' : ''}" data-sp="log-f" data-v="${v ? 1 : 0}">${l}</button>`).join('')}</div>
     <div id="logRows">${logRows ? logList() : xtraEmpty('Carico…')}</div></div>`;
 }
 
-function logShown() { return (logRows || []).filter(r => !logOnlyWarn || r.level !== 'INFO'); }
-
 async function logAct(act, btn) {
-  const r = logShown()[Number(btn.dataset.i)];
+  const r = (logRows || [])[Number(btn.dataset.i)];
   if (act === 'log-f') { logOnlyWarn = btn.dataset.v === '1'; logOpen = -1; haptic('select'); renderSetPage(); }
+  else if (act === 'log-g') {
+    const k = btn.dataset.k, first = logGroups()[0];
+    if (!logShownGroups.size && first && !logOnlyWarn) logShownGroups.add(first.key);   // la prima era aperta da sola
+    if (logShownGroups.has(k)) logShownGroups.delete(k); else logShownGroups.add(k);
+    if (!logShownGroups.size) logShownGroups.add('-');                                  // tutte chiuse davvero
+    haptic('select'); renderSetPage();
+  }
   else if (act === 'log-x') { const i = Number(btn.dataset.i); logOpen = logOpen === i ? -1 : i; haptic('select'); renderSetPage(); }
   else if (act === 'log-copy' && r) {
     // Riga completa da incollare a chi deve sistemare il problema.

@@ -32,6 +32,8 @@ import numpy as np
 from PIL import Image
 
 OWN_PACK = 'AroundJuventus'
+CHANNEL_ONLY = ('RestrictedEmoji',)       # pack del canale (Impostazioni › Aggiorna pack), senza squadre
+RUN_ID = time.strftime('%Y%m%d-%H%M%S')   # questo run del workflow (Impostazioni › Log: un riquadro per run)
 GENERIC_PACKS = ('UEFA', 'European')     # pack con squadre di tutti i paesi: ultima scelta
 MIN_MATCH = 0.90                         # compatibilità minima per un abbinamento automatico
 SIZE = 32
@@ -341,7 +343,8 @@ def add_log(assets, lines, level='INFO', area='EMOJI'):
     t = now.isoformat(timespec='seconds')
     old = (now - timedelta(days=30)).isoformat(timespec='seconds')
     rows = [r for r in rows if isinstance(r, dict) and str(r.get('t', '')) >= old]    # 30 giorni, come app/log.py
-    rows += [{'t': t, 'level': 'WARN' if text.startswith(('❌', '⚠')) else level, 'area': area, 'text': text}
+    s = 'workflow-' + RUN_ID                                          # un riquadro per run nel Log
+    rows += [{'t': t, 'level': 'WARN' if text.startswith(('❌', '⚠')) else level, 'area': area, 'text': text, 's': s}
              for text in lines if text]
     write_json(path, rows[-3000:])
 
@@ -430,13 +433,14 @@ def main(assets, manifest_path, extra_packs=(), force=True):
             continue
         (base / 'packs').mkdir(parents=True, exist_ok=True)
         (base / f'packs/{pack}.webp').write_bytes(build_sprite([raw(e['id']) for e in items]))
-    for pack in set(index) - set(packs):
+    kept = {p: m for p, m in index.items() if p in CHANNEL_ONLY and p not in packs}   # letti dalla mini app
+    for pack in set(index) - set(packs) - set(kept):
         (base / f'packs/{pack}.webp').unlink(missing_ok=True)
 
     if season:
         state['season'] = season
     write_json(base / 'auto.json', state)
-    write_json(base / 'packs.json', pack_index(packs))
+    write_json(base / 'packs.json', {**pack_index(packs), **kept})
     if overrides_path.is_file() or overrides:
         write_json(overrides_path, {'version': 1, 'teams': overrides})
 

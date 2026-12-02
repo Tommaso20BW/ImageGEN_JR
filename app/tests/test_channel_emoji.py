@@ -32,18 +32,45 @@ class Base(unittest.TestCase):
         (self.tmp / 'team_emoji/packs').mkdir(parents=True)
         (self.tmp / 'team_emoji/packs.json').write_text(json.dumps(
             {team_emoji.OWN_PACK: {'name': 'JR Pack', 'cell': 64, 'cols': 12, 'file': 'packs/AroundJuventus.webp',
-                                   'items': items}}), encoding='utf-8')
+                                   'items': items},
+             'RestrictedEmoji': {'name': 'RestrictedEmoji', 'cell': 64, 'cols': 12, 'file': 'packs/RestrictedEmoji.webp',
+                                 'items': [{'id': '777', 'emoji': '🔥', 'index': 0}]}}), encoding='utf-8')
         (self.tmp / 'team_emoji/packs/AroundJuventus.webp').write_bytes(team_emoji.build_sprite([_png('red'), _png('blue')]))
+        (self.tmp / 'team_emoji/packs/RestrictedEmoji.webp').write_bytes(team_emoji.build_sprite([_png('green')]))
         commit = mock.patch('team_settings._commit', return_value=(True, ''))
         self.commit = commit.start()
         self.addCleanup(mock.patch.stopall)
 
 
 class ChannelEmojiTest(Base):
-    def test_same_emoji_one_row_with_every_use(self):
+    def test_sources_stay_in_their_page(self):
         gazzetta = caption.PXI_SOURCES['gazzetta'][1].split('"')[1]
-        (row,) = [r for r in ce.rows(self.tmp) if r['id'] == gazzetta]
-        self.assertEqual(set(row['uses']), {'Probabili formazioni', 'Fonti delle News'})
+        rows = ce.rows(self.tmp)
+        self.assertFalse([r for r in rows if gazzetta in r['ids']])
+        self.assertEqual(rows[0]['section'], 'Competizioni')
+        self.assertEqual(len({r['id'] for r in rows}), len(rows))          # ogni emoji una volta sola
+
+    def test_one_flag_row_per_country_saved_on_every_id(self):
+        import dichiarazioni as dich
+        (row,) = [r for r in ce.rows(self.tmp) if r['section'] == 'Bandiere' and r['label'] == 'Germania']
+        self.assertEqual(set(row['ids']), {caption.FLAGS['DE'], dich.CHANNEL_FLAGS['DE']})
+        ce.save({'ids': row['ids'], 'pack': 'RestrictedEmoji', 'index': 0}, self.tmp)
+        self.assertEqual(set(ce.mapping(self.tmp).values()), {'777'})
+        self.assertEqual(len(ce.mapping(self.tmp)), 2)
+        (row,) = [r for r in ce.rows(self.tmp) if r['label'] == 'Germania']
+        self.assertEqual((row['current'], row['pack'], row['manual']), ('777', 'RestrictedEmoji', True))
+        ce.save({'ids': row['ids'], 'pack': 'RestrictedEmoji', 'index': 0}, self.tmp)   # uguale: nessun commit
+        self.assertEqual(self.commit.call_count, 1)
+        with self.assertRaises(ValueError):
+            ce.save({'id': row['id'], 'pack': 'ItalianFootballEmoji', 'index': 0}, self.tmp)
+
+    def test_base_source_emoji_goes_everywhere(self):
+        sky = n.SOURCES['Sky Sport'][0]
+        with mock.patch('sent_store.save_sources'), mock.patch.object(n, '_custom_sources', return_value={}):
+            n.save_source({'name': 'Sky Sport', 'x': 'SkySport', 'kind': '📰', 'old_name': 'Sky Sport',
+                           'pack': 'RestrictedEmoji', 'index': 0}, self.tmp)
+        self.assertIn('emoji-id="777"', ce.apply(caption.PXI_SOURCES['sky'][1], self.tmp))   # anche nelle Probabili
+        self.assertEqual(ce.mapping(self.tmp), {sky: '777'})
 
     def test_changed_once_everywhere(self):
         base = caption.E_UP.split('"')[1]
@@ -85,8 +112,30 @@ class PackRefreshTest(Base):
         tg.call.return_value = {'stickers': [{'custom_emoji_id': '999', 'emoji': '📲', 'file_id': 'z'}]}
         tg.download.return_value = _png('red')
         out = team_emoji.refresh_own_pack(tg, self.tmp, env={})
-        self.assertEqual((out['changed'], out['count'], out['remote']), (True, 1, True))
-        self.assertIn('team_emoji/packs.json', self.commit.call_args.args[0])
+        self.assertEqual((out['changed'], out['remote']), (True, True))
+        self.assertEqual([(p['pack'], p['count']) for p in out['packs']],
+                         [(team_emoji.OWN_PACK, 1), ('RestrictedEmoji', 1)])
+        self.assertEqual(self.commit.call_count, 1)                        # un commit per tutti e due
+        self.assertIn('team_emoji/packs/RestrictedEmoji.webp', self.commit.call_args.args[0])
+        detail = team_emoji.team_detail({'name': 'Juventus'}, self.tmp)
+        self.assertNotIn('RestrictedEmoji', [p['pack'] for p in detail['packs']])
+
+    def test_animations_from_telegram_then_cache(self):
+        import gzip
+        import emoji_preview
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        tg = mock.Mock()
+        tg.call.return_value = [{'custom_emoji_id': '5', 'is_animated': True, 'file_id': 'a'},
+                                {'custom_emoji_id': '6', 'is_video': True, 'file_id': 'b'},
+                                {'custom_emoji_id': '7', 'file_id': 'c'}]
+        tg.download.side_effect = lambda f, limit=None: gzip.compress(b'{"v":"5"}') if f == 'a' else b'webm'
+        with mock.patch.object(emoji_preview, 'CACHE', tmp):
+            out = emoji_preview.animations(['5', '6', '7'], tg)
+            self.assertEqual(out['5'], {'t': 'lottie', 'd': '{"v":"5"}'})
+            self.assertTrue(out['6']['d'].startswith('data:video/webm;base64,'))
+            self.assertNotIn('7', out)
+            self.assertEqual(emoji_preview.animations(['5', '6', '7'], None).keys(), {'5', '6'})
 
 
 class FacciaNelleNewsTest(unittest.TestCase):

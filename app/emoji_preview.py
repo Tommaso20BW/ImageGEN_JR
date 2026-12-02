@@ -84,6 +84,71 @@ def _from_telegram(telegram, wanted):
         return {cid: uri for cid, uri in pool.map(one, jobs.items()) if uri}
 
 
+ANIM_LIMIT = 512 * 1024
+_anim_failed = set()
+
+
+def _anim_file(cid):
+    for ext in ('json', 'webm'):
+        path = CACHE / 'anim' / f'{cid}.{ext}'
+        if path.is_file():
+            return ext, path
+    return None, None
+
+
+def _anim_entry(ext, raw):
+    if ext == 'json':
+        return {'t': 'lottie', 'd': raw.decode('utf-8')}
+    return {'t': 'webm', 'd': 'data:video/webm;base64,' + base64.b64encode(raw).decode('ascii')}
+
+
+def animations(ids, telegram=None):
+    """{id: {t: 'lottie', d: JSON Lottie} | {t: 'webm', d: data URI}} per le emoji animate di `ids`;
+    le statiche e quelle non trovate mancano. I file restano nella cache sul disco."""
+    import gzip
+    out, missing = {}, []
+    for i in dict.fromkeys(ids):
+        ext, path = _anim_file(i)
+        if path:
+            out[i] = _anim_entry(ext, path.read_bytes())
+        elif i not in _anim_failed:
+            missing.append(i)
+    if not missing or telegram is None:
+        return out
+    try:
+        stickers = telegram.call('getCustomEmojiStickers', {'custom_emoji_ids': json.dumps(missing[:200])},
+                                 timeout=10) or []
+    except Exception:  # noqa: BLE001 - rete: si riprova la prossima volta
+        return out
+    jobs = {}
+    for st in stickers:
+        cid = str(st.get('custom_emoji_id') or '')
+        if cid and (st.get('is_animated') or st.get('is_video')):
+            jobs[cid] = ('json' if st.get('is_animated') else 'webm', st['file_id'])
+    with _lock:
+        _anim_failed.update(i for i in missing[:200] if i not in jobs)   # statiche: niente da animare
+
+    def one(item):
+        cid, (ext, file_id) = item
+        try:
+            raw = telegram.download(file_id, limit=ANIM_LIMIT)
+            if ext == 'json':
+                raw = gzip.decompress(raw)
+                json.loads(raw)
+        except Exception:  # noqa: BLE001 - resta la miniatura ferma
+            return cid, None
+        try:
+            (CACHE / 'anim').mkdir(parents=True, exist_ok=True)
+            (CACHE / 'anim' / f'{cid}.{ext}').write_bytes(raw)
+        except OSError:
+            pass
+        return cid, _anim_entry(ext, raw)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        out.update({cid: v for cid, v in pool.map(one, jobs.items()) if v})
+    return out
+
+
 def thumbs(html, telegram=None):
     """{id: data URI} per le emoji personalizzate di `html` (quelle che si trovano)."""
     wanted = ids_in(html)

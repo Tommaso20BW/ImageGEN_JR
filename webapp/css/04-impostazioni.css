@@ -363,3 +363,35 @@ body.live .brand-btn{pointer-events:none}
 .che-mod{font-size:11px;font-weight:700;color:#b8892d;margin-left:4px}
 .sp-body>.sp-list{flex:none}
 .sp-plus{display:grid;place-items:center;padding:6px;color:var(--text)}
+
+/* Menu Impostazioni: icona colorata, nome e una riga su cosa c'è dentro */
+.set-mi{min-height:58px}
+.set-ic{flex:0 0 30px;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:17px;line-height:1}
+.set-mt{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;text-align:left}
+.set-mt b{font-weight:600;font-size:16px}
+.set-mt small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.set-mi + .set-mi{border-top:0;position:relative}
+.set-mi + .set-mi::before{content:'';position:absolute;top:0;left:54px;right:0;border-top:1px solid var(--line)}
+
+/* Emoji del canale e Fonti: conteggi, etichette, griglia delle emoji del testo, animate */
+.che-n{font-weight:700;color:var(--muted);opacity:.7;margin-left:4px}
+.che-mod{margin-left:auto;flex:0 0 auto;font-size:11px;font-weight:800;color:var(--accent,#0a84ff);background:rgba(10,132,255,.12);border-radius:999px;padding:3px 8px}
+.che-mod + .sp-chev{margin-left:6px}
+.che-miss{color:#c77700;background:rgba(255,159,10,.16)}
+.che-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;background:var(--surface);border-radius:14px;padding:8px;box-shadow:var(--shadow-soft)}
+.che-tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0 5px;border:0;border-radius:10px;background:none;color:var(--text)}
+.che-tile small{font-size:11px;opacity:.6}
+.che-tile.on{background:rgba(10,132,255,.12)}
+.che-tile:active{background:rgba(127,127,127,.12)}
+.ch-tabs{margin-bottom:10px}
+.ch-face{position:relative;overflow:hidden}
+.ch-face video,.ch-face svg{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:contain}
+
+/* Log: un riquadro per sessione */
+.log-card{background:var(--surface);border-radius:14px;box-shadow:var(--shadow-soft);overflow:hidden;margin-bottom:10px}
+.log-head{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border:0;background:none;color:var(--text);text-align:left}
+.log-head .sp-chev{margin-left:auto;color:var(--muted)}
+.log-dot{flex:0 0 10px;width:10px;height:10px;border-radius:50%;background:#34c759}
+.log-c-warn .log-dot{background:#ff9f0a}
+.log-c-error .log-dot{background:#ff3b30}
+.log-card .log-list > .log-row:first-child{border-top:1px solid var(--line)}

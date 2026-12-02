@@ -24,6 +24,8 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 ITALY_TZ = ZoneInfo('Europe/Rome')
+# Sessione di ImageGEN (avvio del processo): Impostazioni › Log raggruppa le righe per sessione.
+SESSION = datetime.now(ITALY_TZ).strftime('%Y%m%d-%H%M%S')
 _SECRET_ENV = ('MANUAL_GRAPHICS_TELEGRAM_TOKEN', 'IMAGEGEN_GH_PAT', 'IMAGEGEN_ASSETS_PAT', 'GH_TOKEN')
 _BOT_TOKEN_RE = re.compile(r'(?<!\d)\d{6,}:[A-Za-z0-9_-]{30,}')
 
@@ -107,7 +109,8 @@ def line(level, area, message, exc=None, context=None):
     if level in ('WARN', 'ERROR'):
         _warnings += 1
     text = redact(str(message)).replace('\n', ' · ')
-    row = {'t': datetime.now(ITALY_TZ).isoformat(timespec='seconds'), 'level': level, 'area': area.upper(), 'text': text}
+    row = {'t': datetime.now(ITALY_TZ).isoformat(timespec='seconds'), 'level': level, 'area': area.upper(), 'text': text,
+           's': SESSION}
     detail = _detail(exc, context) if (exc is not None or context) else ''
     if detail:
         row['detail'] = detail

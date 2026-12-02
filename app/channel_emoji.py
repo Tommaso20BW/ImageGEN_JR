@@ -1,7 +1,8 @@
-"""Impostazioni › Emoji del canale: tutte le emoji personalizzate che ImageGEN mette nei testi Telegram,
-una riga per emoji con i punti dove si usa (DAZN: Fonti delle News e Matchday...).
+"""Impostazioni › Emoji del canale: le emoji personalizzate che ImageGEN mette nei testi Telegram, divise in
+Competizioni, Grafiche e didascalie, Bandiere (una riga per paese), Dichiarazioni ed Emoji del testo.
+Le emoji delle fonti si cambiano in Fonti delle News (anche loro passano da qui).
 
-Cambiarne una vale ovunque: la scelta (emoji del JR Pack) si salva in team_overrides/channel_emoji.json
+Cambiarne una vale ovunque: la scelta (emoji del JR Pack o di RestrictedEmoji) si salva in team_overrides/channel_emoji.json
 (repo degli asset, {id di base: {id, emoji, pack, index}}) e ogni testo che parte per Telegram passa da
 apply(), che mette l'id nuovo al posto di quello di base. Anche l'anteprima della mini app la usa.
 """
@@ -19,19 +20,34 @@ _cache = {}
 _TAG = re.compile(r'(<tg-emoji emoji-id=\\?")(\d+)(\\?")')     # anche dentro un JSON (album: \")
 _EMOJI = re.compile(r'<tg-emoji emoji-id="(\d+)">(.*?)</tg-emoji>', re.S)
 
-# Nomi delle emoji delle didascalie (caption.py).
+# Emoji delle didascalie (caption.py): sezione e nome. Le fonti (Romano...) stanno in Fonti delle News.
 CAPTION_LABELS = {
-    'SIGN': 'Firma 👉 @Juventus_Reborn', 'E_NEWS': 'Notizia 📰', 'E_STATS': 'Statistiche', 'E_DAY': 'Giornata',
-    'E_ITA': 'Serie A', 'E_CI': 'Coppa Italia', 'E_UEFA': 'Europa League', 'E_UCL': 'Champions League',
-    'E_UECL': 'Conference League', 'E_FRIENDLY': 'Amichevole', 'E_HOME': 'In casa', 'E_TV': 'Canale TV',
-    'E_UP': 'Aggiornamento 🆙', 'E_FIRE': 'Fuoco', 'E_VS': 'Sfida ⚔️', 'E_AWAY': 'Trasferta ✈️', 'E_TIME': 'Orario',
-    'E_PHONE': 'Fonte 📲', 'E_OFFICIAL': 'Ufficiale ✅', 'E_NEW': 'Novità 🆕', 'E_CHECK': 'Spunta ☑️',
-    'E_NOTE': 'Nota 📝', 'E_WORLD': 'Mondo 🌍', 'E_CAKE': 'Compleanno 🎂', 'E_STAR': 'Stella ⭐️', 'E_TOP': 'Top 🔝',
-    'E_EYES': 'Occhi 👀', 'E_SOURCE': 'Fabrizio Romano', 'E_SIGNED': 'Firma del contratto ✍️',
+    'E_ITA': ('Competizioni', 'Serie A'), 'E_CI': ('Competizioni', 'Coppa Italia'),
+    'E_UCL': ('Competizioni', 'Champions League'), 'E_UEFA': ('Competizioni', 'Europa League'),
+    'E_UECL': ('Competizioni', 'Conference League'), 'E_FRIENDLY': ('Competizioni', 'Amichevole'),
+    'SIGN': ('Grafiche e didascalie', 'Firma 👉 @Juventus_Reborn'), 'E_NEWS': ('Grafiche e didascalie', 'Notizia'),
+    'E_STATS': ('Grafiche e didascalie', 'Statistiche'), 'E_DAY': ('Grafiche e didascalie', 'Giornata'),
+    'E_HOME': ('Grafiche e didascalie', 'In casa'), 'E_AWAY': ('Grafiche e didascalie', 'Trasferta'),
+    'E_VS': ('Grafiche e didascalie', 'Sfida'), 'E_TIME': ('Grafiche e didascalie', 'Orario'),
+    'E_TV': ('Grafiche e didascalie', 'Canale TV'), 'E_UP': ('Grafiche e didascalie', 'Aggiornamento'),
+    'E_FIRE': ('Grafiche e didascalie', 'Fuoco'), 'E_PHONE': ('Grafiche e didascalie', 'Fonte (social)'),
+    'E_OFFICIAL': ('Grafiche e didascalie', 'Ufficiale'), 'E_NEW': ('Grafiche e didascalie', 'Novità'),
+    'E_CHECK': ('Grafiche e didascalie', 'Spunta'), 'E_NOTE': ('Grafiche e didascalie', 'Nota'),
+    'E_WORLD': ('Grafiche e didascalie', 'Mondo'), 'E_CAKE': ('Grafiche e didascalie', 'Compleanno'),
+    'E_STAR': ('Grafiche e didascalie', 'Stella'), 'E_TOP': ('Grafiche e didascalie', 'Top'),
+    'E_EYES': ('Grafiche e didascalie', 'Occhi'), 'E_SIGNED': ('Grafiche e didascalie', 'Firma del contratto'),
+}
+SOURCE_KIND_LABELS = {'📲': 'Fonte senza emoji (social)', '📰': 'Fonte senza emoji (giornale)', '🖥': 'Video'}
+DICH_LABELS = {'🗣': 'Dichiarazione', '👨‍🦲': 'Allenatore', '🤵‍♂': 'Dirigente', '👀': 'Occhi'}
+COUNTRIES = {
+    'IT': 'Italia', 'AR': 'Argentina', 'BR': 'Brasile', 'FR': 'Francia', 'PT': 'Portogallo', 'NL': 'Olanda',
+    'NO': 'Norvegia', 'DK': 'Danimarca', 'CA': 'Canada', 'DE': 'Germania', 'ES': 'Spagna', 'BE': 'Belgio',
+    'SE': 'Svezia', 'TR': 'Turchia', 'ME': 'Montenegro', 'GR': 'Grecia', 'HU': 'Ungheria', 'BA': 'Bosnia',
+    'CL': 'Cile', 'CO': 'Colombia', 'UY': 'Uruguay', 'CZ': 'Rep. Ceca', 'CI': "Costa d'Avorio", 'US': 'Stati Uniti',
+    'SN': 'Senegal', 'GB-ENG': 'Inghilterra',
 }
 # Sezioni della pagina, in ordine.
-SECTIONS = ('Grafiche e didascalie', 'Fonti delle News', 'Probabili formazioni', 'Bandiere', 'Dichiarazioni',
-            'News: emoji del testo')
+SECTIONS = ('Competizioni', 'Grafiche e didascalie', 'Bandiere', 'Dichiarazioni', 'Emoji del testo')
 
 
 def _flag(code):
@@ -45,33 +61,31 @@ def _parse(html):
     return (m.group(1), m.group(2)) if m else (None, '')
 
 
+def source_ids():
+    """Id delle emoji delle fonti (si cambiano in Fonti delle News, non qui)."""
+    import notizie
+    return {eid for eid, _k, _x in notizie.sources().values() if eid}
+
+
 def catalog():
-    """[(id di base, nome, simbolo di riserva, dove si usa)] di tutte le emoji personalizzate del codice."""
+    """[(chiave della riga, id di base, nome, simbolo di riserva, sezione)] delle emoji personalizzate del codice.
+    Le bandiere di uno stesso paese (didascalie e dichiarazioni) sono una riga sola."""
     import caption
     import dichiarazioni as dich
     import notizie
     out = []
-    for name, label in CAPTION_LABELS.items():
+    for name, (section, label) in CAPTION_LABELS.items():
         eid, fb = _parse(getattr(caption, name, ''))
         if eid:
-            out.append((eid, label, fb, 'Grafiche e didascalie'))
-    for _key, (label, html, _x) in caption.PXI_SOURCES.items():
-        eid, fb = _parse(html)
-        if eid:
-            out.append((eid, label, fb, 'Probabili formazioni'))
-    for name, (eid, kind, _x) in notizie.sources().items():
-        if eid:
-            out.append((eid, name, kind, 'Fonti delle News'))
+            out.append((eid, eid, label, fb, section))
     for kind, (eid, fb) in notizie._SOURCE_EMOJI.items():
-        out.append((eid, {'📲': 'Fonte 📲', '📰': 'Giornale 📰', '🖥': 'Video 🖥'}.get(kind, kind), fb, 'Fonti delle News'))
-    for code, eid in caption.FLAGS.items():
-        out.append((eid, f'Bandiera {_flag(code)}', _flag(code), 'Bandiere'))
+        out.append((eid, eid, SOURCE_KIND_LABELS.get(kind, kind), fb, 'Grafiche e didascalie'))
+    for code, eid in [*caption.FLAGS.items(), *dich.CHANNEL_FLAGS.items()]:
+        out.append(('flag:' + code, eid, COUNTRIES.get(code, code), _flag(code), 'Bandiere'))
     for fb, eid in dich.CUSTOM_EMOJI.items():
-        out.append((eid, fb, fb, 'Dichiarazioni'))
-    for code, eid in dich.CHANNEL_FLAGS.items():
-        out.append((eid, f'Bandiera {_flag(code)}', _flag(code), 'Dichiarazioni'))
+        out.append((eid, eid, DICH_LABELS.get(fb, fb), fb, 'Dichiarazioni'))
     for fb, eid in notizie._emoji_table().items():
-        out.append((str(eid), fb, fb, 'News: emoji del testo'))
+        out.append((str(eid), str(eid), fb, fb, 'Emoji del testo'))
     return out
 
 
@@ -107,48 +121,54 @@ def mapping(assets=None):
 
 
 def rows(assets=None):
-    """Elenco per la mini app: una riga per emoji (stesso id = stessa riga, con tutti i punti dove si usa)."""
+    """Elenco per la mini app, già in ordine: una riga per emoji (o per paese), con gli id di base `ids`,
+    quella in uso (`current`, `pack`, `index`) e `manual` se è stata cambiata. Le fonti non ci sono."""
     assets = Path(assets or team_emoji._assets())
     manual = manual_rows(assets)
-    info = team_emoji.packs_info(assets)
-    jr = {e['id']: e.get('index') for e in (info.get(team_emoji.OWN_PACK) or {}).get('items', [])}
-    by_id = {}
-    for eid, label, fb, use in catalog():
-        row = by_id.setdefault(eid, {'id': eid, 'label': label, 'fallback': fb, 'uses': [], 'section': use})
-        if use not in row['uses']:
-            row['uses'].append(use)
+    where = team_emoji.channel_where(assets)
+    skip = source_ids()
+    by_key, seen = {}, set()
+    for key, eid, label, fb, section in catalog():
+        if eid in skip or (eid in seen and key == eid):
+            continue                                   # stessa emoji già in una sezione prima
+        seen.add(eid)
+        row = by_key.setdefault(key, {'id': eid, 'ids': [], 'label': label, 'fallback': fb, 'section': section})
+        if eid not in row['ids']:
+            row['ids'].append(eid)
     out = []
-    for row in by_id.values():
+    for row in by_key.values():
         pick = manual.get(row['id']) or {}
         current = str(pick.get('id') or row['id'])
-        out.append({**row, 'current': current, 'manual': bool(pick), 'index': jr.get(current),
-                    'in_pack': row['id'] in jr})
+        pack, index = where.get(current) or (None, None)
+        out.append({**row, 'current': current, 'manual': any(i in manual for i in row['ids']), 'pack': pack,
+                    'index': index})
     order = {s: n for n, s in enumerate(SECTIONS)}
-    return sorted(out, key=lambda r: (order.get(r['section'], 99), r['label'].casefold()))
-
+    fixed = ('Competizioni', 'Grafiche e didascalie')       # come nel codice; le altre in ordine alfabetico
+    return [r for _n, r in sorted(enumerate(out), key=lambda nr: (
+        order.get(nr[1]['section'], 99), nr[0] if nr[1]['section'] in fixed else 0, nr[1]['label'].casefold()))]
 
 def save(request, assets=None, env=None):
-    """{id (di base), index (JR Pack)} = emoji scelta; {id, reset: true} = torna a quella di base."""
+    """{id o ids (di base), pack, index} = emoji scelta da un pack del canale (JR Pack se manca il pack);
+    {id o ids, reset: true} = torna a quella di base. Più id insieme: tutte le bandiere di un paese."""
     import team_settings
     env = os.environ if env is None else env
     assets = Path(assets or team_emoji._assets())
-    base = str(request.get('id') or '')
-    if not base.isdigit():
+    ids = [str(i) for i in (request.get('ids') or [request.get('id')]) if str(i or '').isdigit()]
+    if not ids:
         raise ValueError('Emoji mancante.')
     with _lock:
-        rows_ = dict(manual_rows(assets))
-        if request.get('reset'):
-            rows_.pop(base, None)
-        else:
-            item = next((e for e in (team_emoji.packs_info(assets).get(team_emoji.OWN_PACK) or {}).get('items', [])
-                         if e.get('index') == request.get('index')), None)
-            if not item:
-                raise ValueError('Emoji non trovata nel JR Pack.')
-            if item['id'] == base:
-                rows_.pop(base, None)                      # scelta quella di base: niente da ricordare
+        old = manual_rows(assets)
+        rows_ = dict(old)
+        item = None if request.get('reset') else team_emoji.channel_item(request.get('pack'), request.get('index'), assets)
+        for base in ids:
+            if not item or item['id'] == base:
+                rows_.pop(base, None)                  # scelta quella di base: niente da ricordare
             else:
-                rows_[base] = {'id': item['id'], 'emoji': item.get('emoji') or '', 'pack': team_emoji.OWN_PACK,
+                pack = request.get('pack') or team_emoji.OWN_PACK
+                rows_[base] = {'id': item['id'], 'emoji': item.get('emoji') or '', 'pack': pack,
                                'index': item.get('index')}
+        if rows_ == old:
+            return {'remote': True, 'warning': ''}     # niente di cambiato: nessun commit
         text = json.dumps({'version': 1, 'emoji': dict(sorted(rows_.items()))}, ensure_ascii=False, indent=1) + '\n'
         path = assets / MANUAL
         path.parent.mkdir(parents=True, exist_ok=True)
