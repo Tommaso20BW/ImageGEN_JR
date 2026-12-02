@@ -21,6 +21,7 @@ La fonte (righe "📰 ilBianconero", "📲 Giovanni Albanese - Gazzetta dello Sp
 va in un blocco nero a parte sotto il testo, scritta in crema.
 """
 import io
+import math
 import re
 import unicodedata
 from functools import lru_cache
@@ -240,7 +241,8 @@ def text_height(lines, size):
 
 
 LABEL_PAD = 45      # margine orizzontale dentro il pezzo di carta
-LABEL_VSEP = 10     # spazio tra un pezzo e quello sotto
+LABEL_VSEP = 4      # spazio tra un pezzo e quello sotto (oltre a quello che serve per l'inclinazione)
+LABEL_TILT = (1.0, 2.5)   # gradi di inclinazione dei pezzi: poco storti, mai che si tocchino
 LABEL_STEP = 150    # ogni pezzo sotto sporge di tanto a destra rispetto a quello sopra
 
 
@@ -249,16 +251,25 @@ def _label_words(words, size):
     out = []
     # i pezzi sono sfalsati di LABEL_STEP: con più pezzi ognuno si stringe, così il gruppo resta nel foglio
     limit = min(900, W - 100 - 2 * LABEL_PAD - LABEL_STEP * max(len(words) - 1, 0))
-    for w in words:
-        t = cp._word(w, size, ANTON, 5)
-        if t.width > limit:
-            t = t.resize((limit, max(1, int(t.height * limit / t.width))), Image.LANCZOS)
+    inks = [cp._word(w, size, ANTON, 5) for w in words]
+    # tutti i pezzi con le lettere alte uguali: se uno non ci sta si rimpiccioliscono tutti insieme
+    k = min([1.0] + [limit / t.width for t in inks if t.width])
+    for t in inks:
+        if k < 1:
+            t = t.resize((max(1, round(t.width * k)), max(1, round(t.height * k))), Image.LANCZOS)
         out.append(t)
     return out
 
 
+def _label_gap(a, b):
+    """Spazio tra due pezzi uno sotto l'altro: vicini, ma inclinati al massimo di LABEL_TILT non si toccano.
+    Sono sfalsati di LABEL_STEP: si sovrappongono solo in parte, per questo basta metà dell'inclinazione."""
+    tilt = math.sin(math.radians(LABEL_TILT[1]))
+    return LABEL_VSEP + ((a.width + b.width) / 2 + 2 * LABEL_PAD) * tilt * .5
+
+
 def _label_height(parts):
-    return sum(p.height + 32 for p in parts) + LABEL_VSEP * max(len(parts) - 1, 0)
+    return sum(p.height + 32 for p in parts) + sum(_label_gap(a, b) for a, b in zip(parts, parts[1:]))
 
 
 def source_word(source):
@@ -552,11 +563,11 @@ def render(*, text='', photo=None, color='black', label=DEFAULT_LABEL, seed=None
     for i, p in enumerate(parts):
         ph = p.height + 32
         pw = p.width + 2 * LABEL_PAD
-        ang = float(sign * (-1) ** i * rng.uniform(1.5, 6.5))   # a caso da poco a ben storte: si vede che cambiano
+        ang = float(sign * (-1) ** i * rng.uniform(*LABEL_TILT))   # poco storte, alternate
         img = _piece(img, p, (shift + rights[i] - pw / 2, yy + ph / 2), ang, block, letters,
                      int(rng.integers(1 << 20)), pad=(LABEL_PAD, 16), tear=2,
                      sh=(6, 10, 8, .4), breakup=.08, fringe=True)
-        yy += ph + LABEL_VSEP
+        yy += ph + (_label_gap(p, parts[i + 1]) if i + 1 < len(parts) else 0)
     if parts:
         y = content_y(y + h + GAP + (TILT_PAD if photo is not None else 0), lines, size, ph_h, source, link)
 
