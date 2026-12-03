@@ -107,7 +107,7 @@ def _thumb(assets, info, pack, index):
     except (OSError, KeyError, ValueError):
         return ''
     x, y = (pos % cols) * cell, (pos // cols) * cell
-    pad = round(cell * PACK_PAD.get(pack, 0))           # bordo vuoto del pack: via, così è grande come le altre
+    pad = _pad(sheet, x, y, cell, pack)                 # bordo vuoto del pack: via, così è grande come le altre
     out = io.BytesIO()
     image = sheet.crop((x + pad, y + pad, x + cell - pad, y + cell - pad))
     if pad:
@@ -128,16 +128,39 @@ NOT_FOR_TEAMS = {'RestrictedEmoji'}
 PACK_PAD = {'RestrictedEmoji': 7 / 64}
 
 
+def _pad(sheet, x, y, cell, pack):
+    """Bordo da togliere attorno all'emoji della cella (x, y): quello del pack (PACK_PAD), ma mai più del suo
+    bordo vuoto vero, se no l'emoji resta tagliata (✅ e 📈 delle Emoji Animate arrivano a 3-5 px dal bordo)."""
+    base = round(cell * PACK_PAD.get(pack, 0))
+    if not base:
+        return 0
+    box = sheet.crop((x, y, x + cell, y + cell)).convert('RGBA').getchannel('A').point(lambda v: 255 if v > 8 else 0)
+    bbox = box.getbbox()
+    if not bbox:
+        return base
+    return max(0, min(base, bbox[0], bbox[1], cell - bbox[2], cell - bbox[3]))
+
+
 def pack_zoom(ids, assets=None):
     """{id: ingrandimento} per le emoji di `ids` che stanno in un pack con il bordo vuoto (PACK_PAD)."""
     wanted, out = set(ids), {}
     if not wanted:
         return out
+    assets = assets or _assets()
     info = packs_info(assets)
-    for pack, pad in PACK_PAD.items():
-        for e in (info.get(pack) or {}).get('items', []):
+    for pack in PACK_PAD:
+        meta = info.get(pack) or {}
+        cell, cols = int(meta.get('cell', 64)), int(meta.get('cols', 12))
+        try:
+            sheet = _sheet(Path(assets) / 'team_emoji' / meta['file'])
+        except (OSError, KeyError, ValueError):
+            sheet = None
+        for pos, e in enumerate(meta.get('items', [])):
             if e.get('id') in wanted:
-                out[e['id']] = round(1 / (1 - 2 * pad), 3)
+                x, y = (pos % cols) * cell, (pos // cols) * cell
+                pad = _pad(sheet, x, y, cell, pack) if sheet else round(cell * PACK_PAD[pack])
+                if pad:
+                    out[e['id']] = round(cell / (cell - 2 * pad), 3)
     return out
 
 

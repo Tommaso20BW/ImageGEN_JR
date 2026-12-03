@@ -95,7 +95,8 @@ continassa jtv tv news sport medical'''.split())
 X_ALIASES = {'atleticomadrid': '#Atleti', 'manchestercity': '#ManCity'}
 # Parole maiuscole che il canale non mette in grassetto (oltre alle nazioni).
 PLAIN = {'instagram', 'continassa', 'home', 'away', 'third', 'under', 'natale', 'pasqua', 'telegram', 'tiktok',
-         'facebook', 'youtube', 'mondiali', 'mondiale', 'europa', 'nazionale', 'm', 'mln'}
+         'facebook', 'youtube', 'mondiali', 'mondiale', 'europa', 'nazionale', 'm', 'mln',
+         'borsa'}
 
 X_ALIASES.update({'champions': '#UCL', 'championsleague': '#UCL'})
 WORDS_FILE = Path(__file__).parent / 'data' / 'parole_comuni.txt'   # parole scritte minuscole su canale e X
@@ -185,8 +186,12 @@ def _dizionario():
 
 
 def _parola_italiana(word):
+    """Parola del dizionario, anche flessa: Collocati, Ceduta (c'è collocato, ceduto)."""
     diz = _dizionario()
-    return diz is None or word.lower() in diz or re.sub(r'[’\'].*$', '', word.lower()) in diz
+    low = re.sub(r'[’\'].*$', '', word.lower())
+    if diz is None or word.lower() in diz or low in diz:
+        return True
+    return len(low) > 4 and low[-1] in 'aeio' and any(low[:-1] + v in diz for v in 'aeio')
 
 
 def _known():
@@ -227,6 +232,15 @@ def _source_key(name):
             table[end] = None if end in table and table[end] != k else k
     table.update({dich._key(k): k for k in names})
     return table.get(dich._key(name))
+
+
+def _body_source(name):
+    """Fonte citata dentro il testo: solo un giornale o una tv (📰) scritto per intero (secondo Gazzetta dello
+    Sport). Un giornalista nel testo è un nome come gli altri, e mai un cognome da solo: "Romano" è il giocatore,
+    non Fabrizio Romano."""
+    names = sources()
+    key = {dich._key(k): k for k in names}.get(dich._key(name))
+    return key if key and names[key][1] == '📰' else None
 
 
 def _aliases(names=None):
@@ -329,7 +343,7 @@ def _groups(segment, line_start):
             continue                                     # parola comune maiuscola (Squadra, Possibile)
         if single and name.isupper() and segment[start + len(name):].startswith(':'):
             continue                                     # etichetta: "ARBITRO:"
-        if sentence_start and single and dich._key(name) not in known and not _source_key(name) \
+        if sentence_start and single and dich._key(name) not in known and not _body_source(name) \
                 and not _foreign_looking(name) and dich._key(name) not in _NOMI_TESTO.get() \
                 and _parola_italiana(name):
             continue                                     # a inizio frase: nomi noti, stranieri o fuori dizionario
@@ -395,7 +409,7 @@ def _tg_line(line, first):
         pos = 0
         for start, end, name in _groups(seg, n == 0):
             out.append(html.escape(seg[pos:start], quote=False))
-            tag = 'i' if _source_key(name) else 'b'             # una fonte nel testo: corsivo, come il canale
+            tag = 'i' if _body_source(name) else 'b'            # un giornale nel testo: corsivo, come il canale
             out.append(f'<{tag}>{html.escape(name, quote=False)}</{tag}>')
             pos = end
         out.append(html.escape(seg[pos:], quote=False))
@@ -450,7 +464,7 @@ def _team_tag(name):
 def _x_name(name):
     """Nome in grassetto -> com'è sul profilo X."""
     import caption
-    key = _source_key(name)
+    key = _body_source(name)
     if key:
         return sources()[key][2]
     words, key = name.split(), dich._key(name)

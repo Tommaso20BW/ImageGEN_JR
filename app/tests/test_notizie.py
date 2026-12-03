@@ -167,5 +167,19 @@ class TestateSenzaArticoloTest(unittest.TestCase):
         self.assertNotIn('La Gazzetta', p['tg'] + p['raw']['tg'])
 
 
+class GiornalistiNelTestoTest(unittest.TestCase):
+    def test_cognome_o_giornalista_nel_testo_non_e_fonte(self):
+        text = '👀 Nel mirino Palmisani e Romano. Lo dice Fabrizio Romano.\n\n📰 Tuttosport'
+        x = n.x_version(text)
+        self.assertNotIn('@FabrizioRomano', x)
+        self.assertIn('#Palmisani e #Romano.', x)
+        self.assertIn('<b>Romano</b>', n.telegram_version(text, sign=False))
+
+    def test_parole_comuni_maiuscole_non_in_grassetto(self):
+        tg = n.telegram_version('✅ Venduti i diritti in Borsa. Collocati 7,53 milioni di diritti.', sign=False)
+        self.assertNotIn('<b>Borsa</b>', tg)
+        self.assertNotIn('<b>Collocati</b>', tg)
+
+
 if __name__ == '__main__':
     unittest.main()
