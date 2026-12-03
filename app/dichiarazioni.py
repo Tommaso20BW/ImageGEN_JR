@@ -26,7 +26,7 @@ OUTLETS = {
     'Sky Sport': '@SkySport', 'SkySport': '@SkySport', 'DAZN': '@DAZN_IT',
     'Gazzetta dello Sport': '@Gazzetta_it', 'Gazzetta': '@Gazzetta_it',
     'Tuttosport': '@tuttosport', 'La Stampa': '@LaStampa', 'Corriere dello Sport': '@CorSport',
-    'Sportmediaset': '@SportMediaset', 'Sport Mediaset': '@SportMediaset', 'Rai Sport': '@RaiSport',
+    'Sportmediaset': '@SportMediaset', 'Sport Mediaset': '@SportMediaset', 'Mediaset': '@SportMediaset', 'Rai Sport': '@RaiSport',
     'Prime Video': '@PrimeVideoIT', 'Juventus TV': '@juventusfc', 'JTV': '@juventusfc',
 }
 _OUTLET_RE = re.compile(r'(?<![\w@#])(' + '|'.join(re.escape(k) for k in sorted(OUTLETS, key=len, reverse=True))

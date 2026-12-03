@@ -40,6 +40,11 @@ class BlocchiTest(unittest.TestCase):
                                  '“Cambiaso ha rimesso a posto le cose. Ekhator merita i complimenti”.')
         self.assertEqual((p['x_len'], p['over']), (d.x_length(p['x']), False))
 
+    def test_mediaset_da_solo_e_testata(self):
+        p = d.convert('🗣 Juan Cabal a Mediaset pre #JuveSassuolo: “Dobbiamo vincere”.')['post']
+        self.assertIn(' a <i>Mediaset</i> pre ', p['tg'])
+        self.assertIn(' a @SportMediaset pre ', p['x'])
+
     def test_single_block_on_both(self):
         p = d.convert(TEXT.split('280\n\n')[1])['post']
         self.assertIn('<b>Luciano Spalletti</b> a <i>Sky Sport</i> post #JuveOmonia: <i>“Cambiaso', p['tg'])
