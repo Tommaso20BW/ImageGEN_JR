@@ -302,10 +302,16 @@ def _parse_source(line):
     return {'emoji': lead if lead in _SOURCE_EMOJI else '', 'parts': parts, 'flag': flag or source_flag(parts[0][0])}
 
 
+_SIGN_LINE = re.compile(r'^(?:👉️?\s*)?@juventus_reborn\s*$', re.I)
+
+
 def parse(text):
     """(testo, fonte o None): la fonte è l'ultimo paragrafo, se è una riga sola con una fonte."""
     text = dich._clean(text)
     paras = text.split('\n\n')
+    # firma scritta a mano in fondo (👉 @Juventus_Reborn): via, la mette già il bot (e su X non va)
+    while len(paras) > 1 and _SIGN_LINE.match(paras[-1].strip()):
+        paras.pop()
     source = _parse_source(paras[-1]) if len(paras) > 1 and '\n' not in paras[-1] else None
     return '\n\n'.join(paras[:-1] if source else paras), source
 

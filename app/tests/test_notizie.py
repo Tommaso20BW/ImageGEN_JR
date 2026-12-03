@@ -175,6 +175,13 @@ class GiornalistiNelTestoTest(unittest.TestCase):
         self.assertIn('#Palmisani e #Romano.', x)
         self.assertIn('<b>Romano</b>', n.telegram_version(text, sign=False))
 
+    def test_firma_scritta_a_mano_tolta(self):
+        text = '👀 Udogie nel mirino.\n\n📰 TuttoSport\n\n👉 @juventus_reborn'
+        tg, x = n.telegram_version(text), n.x_version(text)
+        self.assertEqual(tg.lower().count('@juventus_reborn'), 1)
+        self.assertNotIn('juventus_reborn', x.lower())
+        self.assertTrue(x.endswith('📲 @tuttosport'), x)
+
     def test_parole_comuni_maiuscole_non_in_grassetto(self):
         tg = n.telegram_version('✅ Venduti i diritti in Borsa. Collocati 7,53 milioni di diritti.', sign=False)
         self.assertNotIn('<b>Borsa</b>', tg)
