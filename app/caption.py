@@ -319,7 +319,7 @@ def _match_caption(data):
         minute = esc(data.get('minute'))
         if kind == 'goal':
             # Gol (anche l'autogol avversario) sempre a favore della nostra squadra.
-            suffix = {'penalty': ' (Rig.)', 'own': ' (Autogol)'}.get(data.get('goal_type'), '')
+            suffix = {'penalty': ' (rig.)', 'own': ' (aut.)'}.get(data.get('goal_type'), '')
             head, line = f"<b>GOAL · {minute}' 🎙</b>", f"⚽️ <i>{_player(data.get('player'))}{suffix}</i>"
             board = _score(m, score, scorer_home=m['juve_home']) if score else ''
         else:
