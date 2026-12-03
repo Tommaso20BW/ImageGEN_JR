@@ -44,6 +44,8 @@ class BlocchiTest(unittest.TestCase):
         p = d.convert('🗣 Juan Cabal a Mediaset pre #JuveSassuolo: “Dobbiamo vincere”.')['post']
         self.assertIn(' a <i>Mediaset</i> pre ', p['tg'])
         self.assertIn(' a @SportMediaset pre ', p['x'])
+        self.assertIn('<b>Juan Cabal</b>', p['tg'])
+        self.assertIn('🗣 Juan #Cabal a', p['x'])                      # niente secondo nome (David)
 
     def test_single_block_on_both(self):
         p = d.convert(TEXT.split('280\n\n')[1])['post']

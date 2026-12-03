@@ -211,10 +211,15 @@ def _people():
         from livescore.graphics import goal as g
         for player in g.load_players():
             names = [player.name, *(getattr(player, 'aliases', None) or [])]
+            # nome come lo scrive il canale: senza secondi nomi se la rosa ha la forma corta
+            # (Juan David Cabal -> Juan Cabal, Lloyd Casius Kelly -> Lloyd Kelly; Randal Kolo Muani resta)
+            first = player.name.split()[0]
+            shown = min((a for a in names if a and len(a.split()) > 1 and a.split()[0] == first
+                         and not re.search(r'\b\w\.', a)), key=len, default=player.name)
             for alias in names:
                 if alias and not re.match(r'^\w\.', alias):
-                    out.setdefault(_key(alias), player.name)
-            out.setdefault(_key(player.name.split()[-1]), player.name)
+                    out.setdefault(_key(alias), shown)
+            out.setdefault(_key(player.name.split()[-1]), shown)
     except Exception:  # noqa: BLE001 - senza rosa i nomi restano come scritti
         pass
     for name in STAFF:
