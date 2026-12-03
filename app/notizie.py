@@ -302,6 +302,23 @@ def _parse_source(line):
     return {'emoji': lead if lead in _SOURCE_EMOJI else '', 'parts': parts, 'flag': flag or source_flag(parts[0][0])}
 
 
+def _lead(line):
+    """(emoji iniziali tutte attaccate, resto con un solo spazio davanti): "👀 🇮🇹Carnevali" -> "👀🇮🇹", " Carnevali"."""
+    gs, lead = dich.graphemes(line), []
+    i = 0
+    while i < len(gs):
+        if gs[i].isspace() and lead:
+            i += 1
+        elif dich._is_emoji(gs[i]):
+            lead.append(gs[i]); i += 1
+        else:
+            break
+    if not lead:
+        return '', line
+    rest = ''.join(gs[i:]).lstrip()
+    return ''.join(lead), (' ' + rest if rest else '')
+
+
 _SIGN_LINE = re.compile(r'^(?:👉️?\s*)?@juventus_reborn\s*$', re.I)
 
 
@@ -364,7 +381,7 @@ def _nomi_nel_testo(body):
     Scamacca" -> anche lo Scamacca a inizio frase è un nome."""
     out = set()
     for n, line in enumerate(body.split('\n')):
-        rest = dich._lead(line)[1] if n == 0 else line
+        rest = _lead(line)[1] if n == 0 else line
         for seg, _ in _segments(rest):
             for m in _GROUP.finditer(seg):
                 before = seg[:m.start()].rstrip()
@@ -404,7 +421,7 @@ def _premium(g):
 
 def _tg_line(line, first):
     import caption
-    lead, rest = dich._lead(line) if first else ('', line)
+    lead, rest = _lead(line) if first else ('', line)
     face = _FACCIA.get() if first else None          # bandiera del giocatore della notizia -> la sua faccia
     out = [''.join(caption.emoji(face[1], g) if face and g.replace('️', '') == face[0] else _premium(g)
                    for g in dich.graphemes(lead))]
@@ -487,7 +504,7 @@ def _x_name(name):
 
 
 def _x_line(line, first):
-    lead, rest = dich._lead(line) if first else ('', line)
+    lead, rest = _lead(line) if first else ('', line)
     gs = dich.graphemes(lead)
     if len(gs) >= 2 and _is_flag(gs[0]) and not _is_flag(gs[1]):
         gs[0], gs[1] = gs[1], gs[0]                       # su X la bandiera va per seconda

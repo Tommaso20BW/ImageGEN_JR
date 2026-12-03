@@ -175,6 +175,12 @@ class GiornalistiNelTestoTest(unittest.TestCase):
         self.assertIn('#Palmisani e #Romano.', x)
         self.assertIn('<b>Romano</b>', n.telegram_version(text, sign=False))
 
+    def test_emoji_iniziali_attaccate_e_uno_spazio(self):
+        for text in ('👀 🇮🇹 Carnevali segue Udogie.', '👀🇮🇹Carnevali segue Udogie.', '👀  🇮🇹   Carnevali segue Udogie.'):
+            self.assertTrue(n.x_version(text).startswith('👀🇮🇹 #Carnevali segue'), n.x_version(text))
+            self.assertIn('</tg-emoji> <b>Carnevali</b>', n.telegram_version(text, sign=False))
+            self.assertNotIn('</tg-emoji> <tg-emoji', n.telegram_version(text, sign=False))
+
     def test_firma_scritta_a_mano_tolta(self):
         text = '👀 Udogie nel mirino.\n\n📰 TuttoSport\n\n👉 @juventus_reborn'
         tg, x = n.telegram_version(text), n.x_version(text)
