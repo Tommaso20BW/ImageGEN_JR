@@ -191,8 +191,8 @@ function render(data){
   finals.forEach(o => link(o.xe, o.ya, o.yb, cx + o.dir * (FS + GAP / 2), fy, o.decided, o.teams));
   const fc = rounds[side].cells[0], fDecided = fc.teams.some(t => t && t.winner);
   fc.teams.forEach((t, i) => box(t, cx + (i ? 1 : -1) * (FS + GAP) / 2, fy, FS, fDecided, null));
-  const trophyH = Math.min(240, fy - FS / 2 - 44 - PADY), tw = 2 * FS + 40;
-  html += `<div class="trophy" style="left:${cx - tw/2}px;width:${tw}px;top:${fy - FS/2 - 34 - trophyH}px;height:${trophyH}px">` +
+  const trophyH = Math.min(150, (fy - FS / 2 - 60 - PADY) * .8), tw = 1.5 * FS;     // trofeo piccolo: lontano dalle caselle
+  html += `<div class="trophy" style="left:${cx - tw/2}px;width:${tw}px;top:${fy - FS/2 - 56 - trophyH}px;height:${trophyH}px">` +
     (comp === 'CI' ? `<div class="tint" style="--mark:url('${MARKS.CI}')"></div>` : `<img src="${MARKS[comp]}" alt="">`) + '</div>';
   const [a, b] = fc.teams;
   if (a && b && a.goals != null && b.goals != null){
