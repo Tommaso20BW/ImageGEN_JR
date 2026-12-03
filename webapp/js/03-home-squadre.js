@@ -494,6 +494,7 @@ function refreshSearchSummaries() {
       refreshSearchSummaries();
       renderSteps();
       document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      setTimeout(() => { if (flow[flowIndex] === 'player' && selectedPlayer === item) nextField(true); }, 180);
     },
     null,
     Infinity);

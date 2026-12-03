@@ -74,6 +74,7 @@ function validateCurrent() {
   }
 
   if (step === 'mdplayer') {
+    if (!mdpShirt()) { showError('Scegli la maglia.'); return false; }
     if (!mdp.player) { showError('Scegli il giocatore.'); return false; }
     if (!mdpReady()) { if (!mdp.loading) mdpLoad(); showError('Attendi la foto del giocatore.'); return false; }
   }

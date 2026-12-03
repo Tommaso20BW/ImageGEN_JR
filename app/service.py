@@ -656,9 +656,11 @@ class Service:
         if player is None:
             raise ValueError('Giocatore non trovato.')
         path = matchday_pose(player, str(envelope.get('kit') or 'home'), str(envelope.get('pose') or ''))
-        out = self.store_photo(path.read_bytes())
+        from livescore.graphics.cutout import clean_path
+        clean = clean_path(path)                                   # senza alone chiaro sul contorno
+        out = self.store_photo(clean.read_bytes())
         # Anteprima leggera per l'editor del telefono (la grafica usa il PNG intero).
-        with Image.open(path) as image:
+        with Image.open(clean) as image:
             image.thumbnail((720, 960))
             buf = io.BytesIO()
             image.save(buf, 'WEBP', quality=82)

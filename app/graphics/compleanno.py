@@ -438,7 +438,8 @@ def _player_layers(path, frame=None):
     if isinstance(path, Image.Image):
         p, base = path.convert('RGBA'), PLAYER_H_DEFAULT
     else:
-        with Image.open(path) as im:
+        from livescore.graphics.cutout import clean_path
+        with Image.open(clean_path(path)) as im:
             p, base = im.convert('RGBA'), base_height(path.name)
     height = max(50, int(base * frame['zoom'] * _L.PLAYER_SCALE))
     p = p.crop(p.getbbox())

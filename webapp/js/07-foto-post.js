@@ -1592,7 +1592,6 @@ async function jrTitleGhost(overlay) {
    Starting XI: braccia incrociate. Partite UEFA: la maglia delle foto si sceglie qui (parte da
    quella su cui è disegnata la competizione). Poi il passo Foto per spostarla e zoomarla. */
 const MD_SHIRTS = [['home','Home'],['away','Away'],['third','Third']];
-const UEFA_BASE = {ucl:'third', uel:'home', conference:'home', coppa:'third', supercoppa:'third', usc:'third', cwc:'third', friendly:'third'};   // graphics/uefa.py base_kit
 // Starting XI: il giocatore a destra e un po' più in basso, lontano da titolo e loghi.
 const MD_FRAMES = {md:{x:0, y:0, zoom:1}, xi:{x:.1, y:.1, zoom:1.2}};
 const mdp = {shirt:'', player:'', key:'', loading:false};
@@ -1600,7 +1599,7 @@ const mdp = {shirt:'', player:'', key:'', loading:false};
 const mdpPose = () => kind === 'md' ? 'pointing' : 'arms_crossed';
 function mdpShirt() {
   if (!UEFA_THEMES[kit]) return kit || 'home';
-  return mdp.shirt || UEFA_BASE[kit] || 'home';
+  return mdp.shirt;                       // nessuna maglia scelta in partenza
 }
 const mdpKey = () => [kind, mdpShirt(), mdp.player].join('|');
 function mdpReady() { return Boolean(mdp.player && photoState.id && mdp.key === mdpKey()); }
@@ -1625,11 +1624,12 @@ function mdpRender() {
   $('mdpLead').textContent = UEFA_THEMES[kit] ? 'Scegli la maglia e il giocatore.'
     : 'Scegli il giocatore: la foto prende la maglia della partita.';
   $('photoKitRow').hidden = !UEFA_THEMES[kit];
-  if (UEFA_THEMES[kit]) mdpRow('photoKitRow',MD_SHIRTS,mdpShirt(),v => { mdp.shirt = v; mdpRender(); mdpLoad(); });
+  if (UEFA_THEMES[kit]) mdpRow('photoKitRow',MD_SHIRTS,mdpShirt(),v => { mdp.shirt = v; mdpRender(); mdpLoad(true); });
   const q = $('photoPlayerSearch').value;
   const matches = playersLoaded ? searchItems(players,q) : [];
   const chosen = players.find(p => p.name === mdp.player);
   $('photoPlayerSummary').textContent = mdp.loading ? 'Caricamento foto…'
+    : mdp.player && !mdpShirt() ? 'Scegli la maglia.'
     : !playersLoaded ? 'Caricamento giocatori…' : !matches.length ? 'Nessun risultato.'
     : chosen ? `Selezionato: ${surnameOf(chosen)}` : '';
   renderResults('photoPlayerList',matches,mdp.player,item => surnameOf(item),item => { mdp.player = item.name; mdpRender(); mdpLoad(true); },null,Infinity);
@@ -1638,7 +1638,7 @@ function mdpRender() {
 // advance: scelto il giocatore, appena la foto è pronta si passa da soli al passo Foto.
 const mdpAdvance = () => { if (flow[flowIndex] === 'mdplayer' && mdpReady()) nextField(true); };
 async function mdpLoad(advance=false) {
-  if (!mdp.player) return;
+  if (!mdp.player || !mdpShirt()) return;
   if (mdpReady()) { if (advance) mdpAdvance(); return; }
   clearError();
   if (!directBase || !session) { showError('Sessione vecchia. Riavvia ImageGen dal workflow.'); return; }

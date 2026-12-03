@@ -14,6 +14,7 @@ from graphics.common import (logo_fill, DESIGN_H, DESIGN_W, OUT_H, OUT_W, STORY_
                              story_jr_html, team_logo)
 
 from graphics.uefa import ALL as KITS, base_kit, is_theme, meta_for, probabili_bg
+from livescore.graphics.cutout import clean_path
 # Foto della testa per maglia: (suffisso giocatori, maglia portiere).
 PHOTO_KIT = {'home': ('', 'keeper_blue'), 'away': ('away_pink', 'keeper_green'),
              'third': ('third_black', 'keeper_orange')}
@@ -319,7 +320,7 @@ def build_html(*, kit, module, players, shirt=None, home_name, home_id, away_nam
             cards.append(
                 _plate_slices(px, py, pw, ph, hx, hw) +
                 f'<div class="head" style="left:{hx}px;top:{hy}px;width:{hw}px;height:{hh}px">'
-                f'<img src="{data_uri(head_photo(player, kit, shirt))}" style="left:{-HEAD_CROP[0] * k}px;'
+                f'<img src="{data_uri(clean_path(head_photo(player, kit, shirt)))}" style="left:{-HEAD_CROP[0] * k}px;'
                 f'top:{-HEAD_CROP[1] * k}px;width:{1254 * k}px;height:{1254 * k}px"></div>'
             )
         # Etichetta: solo il blocco colorato (l'alone dell'immagine Canva resta fuori), con l'ombra vera
