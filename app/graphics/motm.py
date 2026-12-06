@@ -300,26 +300,28 @@ GROUND_SHADOW = (.5, .2)   # forza: contatto (stretta, sotto i punti d'appoggio)
 
 
 def _ground_shadow(c, a, x, y):
+    """Ombra a terra attaccata alla suola: segue il bordo basso della scarpa, nessuno spazio vuoto."""
     ph, pw = a.shape
-    solid = a > .35
+    solid = a > .12                                   # anche il bordo morbido dello scontorno
     has = solid.any(0)
     if not has.any():
         return
     low = ph - 1 - np.argmax(solid[::-1], 0)          # punto più basso di ogni colonna
     ground = low[has].max()
+    m = int(140 * K)
+    # contatto: la sagoma della parte bassa, spostata di poco in giu' e sfocata stretta
+    rows = np.arange(ph, dtype=np.float32)[:, None]
+    foot = a * np.exp(-((ground - rows) / (9 * K)) ** 2)
+    foot = np.pad(foot, m)
+    sh_c = np.roll(foot, int(3.5 * K), 0)
+    core = gaussian_filter(sh_c, (2.6 * K, 7 * K)) * GROUND_SHADOW[0] * 3.6
     near = np.where(has, np.exp(-((ground - low) / (12 * K)) ** 2), 0).astype(np.float32)
-    m = int(140 * K)                                  # margine: l'ombra arriva a zero prima del bordo
-    near = np.pad(near, m)
-    core_x = gaussian_filter(near, 7 * K)
-    halo_x = gaussian_filter(near, 34 * K)
+    halo_x = gaussian_filter(np.pad(near, m), 30 * K)
     halo_x /= max(halo_x.max(), 1e-6)
-    gy = y + ground
-    rows = np.arange(gy - int(40 * K), gy + int(60 * K), dtype=np.float32)
-    d = rows - gy
-    core = np.exp(-.5 * ((d - 2.5 * K) / (4 * K)) ** 2)[:, None] * core_x[None] * GROUND_SHADOW[0]
-    halo = np.exp(-.5 * ((d - 5 * K) / (14 * K)) ** 2)[:, None] * halo_x[None] * GROUND_SHADOW[1]
-    sh = 1 - (1 - core) * (1 - halo)
-    x0, y0 = x - m, int(rows[0])
+    r = np.arange(ph + 2 * m, dtype=np.float32) - (ground + m)
+    halo = np.exp(-.5 * ((r - 2 * K) / (9 * K)) ** 2)[:, None] * halo_x[None] * GROUND_SHADOW[1] * 1.5
+    sh = np.clip(1 - (1 - np.clip(core, 0, 1)) * (1 - halo), 0, 1)
+    x0, y0 = x - m, y - m
     cx0, cy0 = max(x0, 0), max(y0, 0)
     cx1, cy1 = min(x0 + sh.shape[1], W), min(y0 + sh.shape[0], H)
     if cx1 > cx0 and cy1 > cy0:
