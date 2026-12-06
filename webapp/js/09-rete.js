@@ -62,7 +62,7 @@ function buildPayload(ghost=false) {
     if (!tableComp) throw new Error('Scegli la competizione.');
     if (!tableViewOf()) throw new Error('Scegli classifica o tabellone.');
     return {v:1, action:'render', session, data:{kind:'table', competition:tableComp, view:tableViewOf(),
-      ...(tableWithResults() ? {with_results:true} : {}), ...(tableComp === 'SA' ? tmPayload() : {})}};
+      ...(tableWithResults() ? {with_results:true} : {}), ...(tableCustom() ? tmPayload() : {})}};
   }
   if (kind === 'cal') {
     return {v:1, action:'render', session, data:{

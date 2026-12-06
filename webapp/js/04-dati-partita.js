@@ -105,6 +105,8 @@ function validateCurrent() {
     if (igLabel === 'custom' && !$('igLabelText').value.trim()) { showError('Scrivi il titolo.'); return false; }
   }
 
+  if (step === 'tablematch' && !tm.sel.size) { showError(tm.loading ? 'Attendi l’elenco delle partite.' : 'Scegli almeno una partita.'); return false; }
+
   if (step === 'calmonth') {
     if (!calMonth) { showError('Scegli il mese.'); return false; }
     const y = Number($('calYear').value);

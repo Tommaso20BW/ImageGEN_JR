@@ -537,8 +537,8 @@ function readPxiText() {
 }
 
 /* ---------- Classifica › Partite: solo alcune partite nella foto dei risultati ----------
-   Le partite della giornata arrivano dal servizio (Diretta.it). Nessuna toccata all'inizio:
-   senza scelte la foto ha tutte le partite. */
+   Serie A › Personalizzata: le partite della giornata arrivano dal servizio (Diretta.it), nessuna
+   toccata all'inizio; la grafica ha solo i risultati di quelle scelte (almeno una). */
 const tm = {comp:'', list:null, turno:'', sel:new Set(), loading:false, err:''};
 function tmReset() { Object.assign(tm, {comp:'', list:null, turno:'', loading:false, err:''}); tm.sel = new Set(); tmRender(); }
 const tmPayload = () => tm.sel.size && tm.list ? {matches:tm.list.filter(m => tm.sel.has(m.key)).map(m => m.key)} : {};
@@ -567,7 +567,7 @@ function tmRender() {
   if (!box) return;
   $('tableMatchHint').textContent = tm.loading ? 'Leggo le partite della giornata da Diretta.it…'
     : tm.err ? tm.err
-    : tm.list ? (tm.sel.size ? `${tm.sel.size} di ${tm.list.length} nella foto dei risultati.` : `Nessuna toccata: nella foto vanno tutte e ${tm.list.length}.`)
+    : tm.list ? (tm.sel.size ? `${tm.sel.size} di ${tm.list.length} nella grafica.` : 'Tocca almeno una partita.')
     : '';
   $('tableMatchTurno').textContent = tm.turno;
   $('tableMatchRetry').hidden = !tm.err || tm.loading;

@@ -274,8 +274,8 @@ function buildFlow() {
     : ['jrstyle','jrratio','jrcolor','photo'];
   else if (kind === 'cal') flow = ['calmonth','calrows'];
   else if (kind === 'conv') flow = ['convlist'];
-  else if (kind === 'table') flow = [...(['UCL','UEL','UECL'].includes(tableComp) ? ['tablecomp','tableview'] : ['tablecomp']),
-    ...(tableComp === 'SA' ? ['tablematch'] : [])];      // Serie A: si possono scegliere le partite dei risultati
+  else if (kind === 'table') flow = [...(['SA','UCL','UEL','UECL'].includes(tableComp) ? ['tablecomp','tableview'] : ['tablecomp']),
+    ...(tableCustom() ? ['tablematch'] : [])];      // Serie A personalizzata: si scelgono le partite
   else if (kind === 'rin') flow = ['rincontent'];
   else if (kind === 'award') flow = ['awkind'];                     // MOTM e POTM: prima si sceglie quale
   else if (kind === 'potm') flow = ['awkind','awplayer','potminfo','bdophoto'];
@@ -339,7 +339,7 @@ function stepValue(step) {
     case 'jrstyle': return labelOf(JR_STYLES,jrb.style);
     case 'tablecomp': return labelOf(TABLE_COMPS,tableComp);
     case 'tableview': return labelOf(tableViews(),tableView);
-    case 'tablematch': { const n = tm.sel.size; return n ? `${n} partit${n === 1 ? 'a' : 'e'}` : 'Tutte'; }
+    case 'tablematch': { const n = tm.sel.size; return n ? `${n} partit${n === 1 ? 'a' : 'e'}` : ''; }
     case 'convlist': return convRows.length ? `${convRows.length} giocatori` : '';
     case 'jrratio': return jrb.ratio;
     case 'jrtitle': return jrb.title.trim().toUpperCase();
@@ -819,12 +819,16 @@ function updateScreenValues() {
   // MOTM e POTM: scegliendo la grafica si passa a quel tipo (nessuna scelta all'inizio).
   renderOptions('awKindOpts',AW_KINDS,AW_KINDS.some(([v]) => v === kind) ? kind : '',v => { if (v !== kind) changeKind(v,true,true); });
   renderOptions('tableCompOpts',TABLE_COMPS,tableComp,v => {
-    if (tableComp !== v) tmReset();
+    if (tableComp !== v) { tmReset(); tableView = ''; }      // nessuna grafica già scelta
     tableComp = v;
     if (!tableViews().some(([k]) => k === tableView)) tableView = '';    // es. Tabellone e poi Serie A
     buildFlow();
   });
   renderOptions('tableViewOpts',tableViews(),tableView,v => { tableView = v; buildFlow(); });
+  $('tableViewTitle').textContent = tableComp === 'SA' ? 'Classifica o personalizzata?' : 'Classifica o tabellone?';
+  $('tableViewLead').textContent = tableComp === 'SA'
+    ? 'Classifica: il post arriva con tutti i risultati della giornata come seconda foto. Personalizzata: solo i risultati delle partite che scegli.'
+    : 'Classifica: il post arriva con i risultati della giornata come seconda foto. Tabellone: la fase a eliminazione diretta.';
   renderOptions('calMonthOpts',CAL_MONTHS.map((m,i) => [String(i + 1),m]),String(calMonth || ''),v => { if (calMonth !== Number(v)) calRows = []; calMonth = Number(v); autoCalendar(); });
   const poseList = posesForPlayer();
   if (pose && !poseList.some(([v]) => v === pose)) pose = '';   // cambiati giocatore o maglia

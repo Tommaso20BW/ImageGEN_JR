@@ -229,3 +229,4 @@ html[data-theme="dark"] .dtg-txt{color:#fff}
 html[data-theme="dark"] .dtg-ch{color:#6AB2F2}
 /* Classifica › Partite: risultato o data a destra */
 .tm-row .tm-info{margin-left:auto;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;padding-left:10px}
+.opts .opt.tm-row.selected::after{margin-left:12px}
