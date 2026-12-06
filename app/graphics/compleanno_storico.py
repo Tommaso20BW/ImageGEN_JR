@@ -22,15 +22,14 @@ NAME_MIN_SQUEEZE = 0.4            # nomi lunghi: si schiacciano fino a qui, poi 
 GOLD_TOP, GOLD_BOTTOM = (226, 192, 128), (186, 146, 84)
 PERSON_H = 1480                    # altezza della persona a zoom 1 (base in fondo alla pagina)
 PERSON_MAX_W = 1560
-# Storia IG 9:16 (1500x2667): sfondo allungato con Meta AI (canva/story/compleanno_storico.jpg,
-# HAPPY / BIRTHDAY su due righe), sceso di STORY_SHIFT perché il nome sopra il titolo resti fuori
-# dalla zona alta di Instagram; persona più grande; logo JR in basso come il timbro delle Storie IG.
+# Storia IG 9:16 (1500x2667): lo sfondo del 3:4 (HAPPY BIRTHDAY su una riga), sceso di STORY_SHIFT
+# perché il nome sopra il titolo resti fuori dalla zona alta di Instagram; sopra e sotto continua
+# specchiato; persona come nel 3:4; logo JR in basso come il timbro delle Storie IG.
 STORY_H = round(W * 16 / 9)
-STORY_SHIFT = 160
-STORY_TITLE_TOP = 301 + STORY_SHIFT     # cima di HAPPY nello sfondo della storia (già sceso)
 TITLE_TOP = 256                          # cima di HAPPY nello sfondo 3:4
-STORY_PERSON = 1.2
-STORY_FADE = (.7, .88)                   # storia: sfumatura nera da sotto (inizio, pieno), copre il taglio del 3:4
+STORY_TITLE_TOP = 461                    # cima di HAPPY nella storia
+STORY_SHIFT = STORY_TITLE_TOP - TITLE_TOP
+STORY_FADE = (.62, .8)                   # storia: sfumatura nera da sotto (inizio, pieno), copre il taglio del 3:4
 
 
 @lru_cache(maxsize=1)
@@ -93,14 +92,14 @@ def nostalgia(person):
 
 
 def person_box(size, frame=None, story=False):
-    """(x, y, larghezza, altezza) della persona ritagliata nella pagina."""
+    """(x, y, larghezza, altezza) della persona ritagliata nella pagina. Storia: come nel 3:4, scesa
+    insieme al titolo di STORY_SHIFT: sta dove la si è messa nell'editor."""
     frame = clean_frame(frame)
     w, h = size
-    big = STORY_PERSON if story else 1
-    scale = min(PERSON_H * big / h, PERSON_MAX_W * big / w) * frame['zoom']
+    scale = min(PERSON_H / h, PERSON_MAX_W / w) * frame['zoom']
     pw, ph = max(1, round(w * scale)), max(1, round(h * scale))
     cx = W / 2 + frame['x'] * W
-    bottom = (STORY_H if story else H) + frame['y'] * H
+    bottom = H + (STORY_SHIFT if story else 0) + frame['y'] * H
     return round(cx - pw / 2), round(bottom - ph), pw, ph
 
 
@@ -130,18 +129,11 @@ def trim(person):
 
 @lru_cache(maxsize=1)
 def _story_background():
-    """Sfondo 9:16: quello di Meta AI sceso di STORY_SHIFT (sopra continua specchiato e sfocato).
-    Senza il file: lo sfondo 3:4 al centro, sopra e sotto specchiato."""
+    """Sfondo 9:16: quello del 3:4 sceso di STORY_SHIFT, sopra specchiato e sfocato, sotto specchiato
+    (coperto dalla sfumatura nera). Non quello di Meta AI: aveva HAPPY / BIRTHDAY su due righe."""
     from PIL import ImageOps
-    from graphics.common import story_file
-    path = story_file('compleanno_storico')
     page = Image.new('RGB', (W, STORY_H))
-    if path:
-        with Image.open(path) as im:
-            bg = ImageOps.fit(im.convert('RGB'), (W, STORY_H), Image.LANCZOS)
-        top, src = STORY_SHIFT, bg
-    else:
-        src, top = _background(), (STORY_H - H) // 2
+    src, top = _background(), STORY_SHIFT
     page.paste(src, (0, top))
     fill = ImageOps.flip(src.crop((0, 0, W, top))).filter(ImageFilter.GaussianBlur(8))
     page.paste(fill, (0, 0))

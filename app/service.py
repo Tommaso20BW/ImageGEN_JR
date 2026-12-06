@@ -2261,7 +2261,7 @@ def _send_detail(data):
         return {**empty, 'player': str(data.get('player') or data.get('name') or ''),
                 'note': f"{data.get('age', '')} anni"}
     if kind == 'bdold':
-        return {**empty, 'player': str(data.get('name') or ''), 'note': 'Ex giocatore'}
+        return {**empty, 'player': str(data.get('name') or ''), 'note': 'Ex bianconero'}
     if kind == 'motm':
         return {**empty, 'player': ' '.join(str(data.get(k) or '') for k in ('name', 'surname')).strip(),
                 'note': f"{data.get('home', '')} vs {data.get('away', '')}"}

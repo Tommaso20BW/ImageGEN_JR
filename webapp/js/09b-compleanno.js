@@ -3,7 +3,7 @@
    in Matchday, Starting e Goal, o Saved per i portieri) → Dati (nome sulla striscia, data di nascita
    ed età) → Posizione (trascina il giocatore, due dita per lo zoom). La data arriva da sola (asset o Wikidata) insieme alle foto; si può sempre correggere. */
 // Un solo Compleanno, due tipi: Rosa attuale (pose degli asset) o Ex giocatore (foto caricata).
-const BD_MODES = [['now','Rosa attuale'],['old','Ex giocatore']];
+const BD_MODES = [['now','Rosa attuale'],['old','Ex bianconero']];
 const AW_KINDS = [['motm','Man of the Match'],['potm','Player of the Month']];
 // manual: giocatore non in elenco, aggiunto a mano con una foto caricata (scontornata dal servizio).
 // births: date di nascita della rosa (nome -> AAAA-MM-GG) per ordinare l'elenco dal prossimo compleanno.
@@ -70,8 +70,8 @@ function bdoTexts() {
     return;
   }
   const old = bd.mode === 'old';
-  $('bdoEyebrow').textContent = old ? 'Compleanno · Ex giocatore' : 'Compleanno · Rosa attuale';
-  $('bdoLead').textContent = old ? "Carica la foto del giocatore: scontorno e filtro d'epoca li fa l'app."
+  $('bdoEyebrow').textContent = old ? 'Compleanno · Ex bianconero' : 'Compleanno · Rosa attuale';
+  $('bdoLead').textContent = old ? "Carica la foto (ex giocatore, allenatore o presidente): scontorno e filtro d'epoca li fa l'app."
     : "Carica la foto del giocatore: lo scontorno lo fa l'app.";
 }
 function bdSetMode(v) {
@@ -685,7 +685,7 @@ async function bdGhost() {
     ghost.hidden = false;
   } catch (_) {
   } finally {
-    if (bd.ghostKey === key) $('bdPosHint').textContent = kind === 'motm' ? 'Il giocatore sta davanti al nome, tra il logo Juventus e la partita.' : kind === 'af' ? 'Spostalo e zoomalo come vuoi: sta davanti al cognome.' : bdOld() ? 'Il giocatore sta davanti a HAPPY BIRTHDAY.' : 'Il giocatore finisce sotto la striscia del nome.';
+    if (bd.ghostKey === key) $('bdPosHint').textContent = kind === 'motm' ? 'Il giocatore sta davanti al nome, tra il logo Juventus e la partita.' : kind === 'af' ? 'Spostalo e zoomalo come vuoi: sta davanti al cognome.' : bdOld() ? 'La persona sta davanti a HAPPY BIRTHDAY.' : 'Il giocatore finisce sotto la striscia del nome.';
   }
 }
 

@@ -29,8 +29,10 @@ STORY_H = round(W * 16 / 9)       # storia IG 9:16: stessa grafica, carta più a
 TOP = 0                           # di quanto scendono data, titolo e JR (storia: sotto la zona alta di IG)
 PLAYER_SCALE = 1.0                # storia: giocatore più grande, riempie l'altezza
 # Storia IG 9:16: data subito sotto la zona alta di Instagram (~14%), striscia del nome sopra
-# il logo JR (in basso come nelle Storie IG), giocatore ingrandito nel mezzo.
-STORY_TOP, STORY_STRIP_Y, STORY_FOOT, STORY_PLAYER = 205, 2090, 2185, 1.15
+# il logo JR (in basso come nelle Storie IG). Il giocatore è quello del 3:4 sceso di STORY_TOP,
+# stessa misura: rispetto a data e titolo sta proprio dove lo si è messo nell'editor.
+STORY_TOP, STORY_STRIP_Y, STORY_PLAYER = 205, 2090, 1.0
+STORY_FOOT = H - 110 + STORY_TOP
 M = 80
 ANTON = 'Anton-Regular.ttf'
 MONO = 'SpecialElite-Regular.ttf'
@@ -157,7 +159,7 @@ def thumb(photo_id, size=(420, 560)):
 
 # ---------------------------------------------------------------- data di nascita (Wikidata)
 WIKIDATA_API = 'https://www.wikidata.org/w/api.php'
-FOOTBALLER, JUVENTUS = 'Q937857', 'Q1422'
+FOOTBALLER, JUVENTUS, HUMAN = 'Q937857', 'Q1422', 'Q5'
 
 
 def _wd_get(params, timeout):
@@ -195,15 +197,20 @@ def _footballer_cached(name, timeout):
     if not ids:
         return None
     ents = _wd_get({'action': 'wbgetentities', 'ids': '|'.join(ids), 'props': 'claims'}, timeout).get('entities', {})
-    best = None
+    best = other = None
     for qid in ids:
         e = ents.get(qid) or {}
-        if not _claim_date(e) or FOOTBALLER not in _claim_ids(e, 'P106'):
+        if not _claim_date(e):
+            continue
+        if FOOTBALLER not in _claim_ids(e, 'P106'):
+            # non calciatore (presidente, dirigente, allenatore): una persona con data di nascita
+            if HUMAN in _claim_ids(e, 'P31'):
+                other = other or e
             continue
         if JUVENTUS in _claim_ids(e, 'P54'):
             return e
         best = best or e
-    return best
+    return best or other
 
 
 def _footballer(name, timeout=6.0):
