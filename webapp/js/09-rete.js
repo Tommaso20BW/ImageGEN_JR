@@ -62,7 +62,7 @@ function buildPayload(ghost=false) {
     if (!tableComp) throw new Error('Scegli la competizione.');
     if (!tableViewOf()) throw new Error('Scegli classifica o tabellone.');
     return {v:1, action:'render', session, data:{kind:'table', competition:tableComp, view:tableViewOf(),
-      ...(tableWithResults() ? {with_results:true} : {})}};
+      ...(tableWithResults() ? {with_results:true} : {}), ...(tableComp === 'SA' ? tmPayload() : {})}};
   }
   if (kind === 'cal') {
     return {v:1, action:'render', session, data:{
@@ -487,7 +487,8 @@ async function previewGraphic(keepBusy=false) {   // keepBusy: continua il caric
     const [blob, story, results] = await Promise.all([
       fetchPreview(raw),
       dual ? fetchPreview(JSON.stringify(storyPayload(payload))) : null,
-      album ? fetchPreview(JSON.stringify({...payload, data:{kind:'table', competition:payload.data.competition, view:'results'}})) : null,
+      album ? fetchPreview(JSON.stringify({...payload, data:{kind:'table', competition:payload.data.competition, view:'results',
+        ...(payload.data.matches ? {matches:payload.data.matches} : {})}})) : null,
     ]);
 
     await finishBusy();

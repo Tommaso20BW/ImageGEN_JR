@@ -241,6 +241,7 @@ function resetAllData() {
   calMonth = 0;
   tableComp = '';
   tableView = '';
+  tmReset();
   mdPick = '';
   kitFromMatch = false;
   calRows = [];

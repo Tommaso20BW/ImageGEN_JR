@@ -33,11 +33,11 @@ html.story .card .t-logo img{width:34px;height:34px;}
 '''
 
 
-def render(competition, story=False):
-    """PNG dei risultati dell'ultima giornata (SA, UCL, UEL o UECL)."""
+def render(competition, story=False, matches=None):
+    """PNG dei risultati dell'ultima giornata (SA, UCL, UEL o UECL); matches = solo quelle partite."""
     import risultati_data
     data = risultati_data.fetch(competition)
-    png = render_data(data, story)
+    png = render_data(risultati_data.scegli(data, matches), story)
     _last[data['competition']] = data
     return png
 

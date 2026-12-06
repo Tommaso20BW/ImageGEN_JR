@@ -1216,6 +1216,11 @@ class Service:
                 return {'preview': team_settings.preview_uri(mono, 480), 'aspect': w / h, 'frame': frame, 'photo_id': photo_id}
             w, h = Image.open(io.BytesIO(mono)).size
             return {'preview': team_settings.preview_uri(mono, 480), 'aspect': w / h, 'frame': frame}
+        if action == 'results_matches':   # Classifica: partite della giornata da scegliere per i risultati
+            import risultati_data
+            data = risultati_data.fetch(str(envelope.get('competition') or ''))
+            turno = f"Giornata {data['giornata']}" if data.get('giornata') else data.get('turno', '')
+            return {'turno': turno, 'matches': risultati_data.elenco(data)}
         if action == 'history_file':      # Ultimi invii: la grafica per Post e Storia (menu Condividi)
             return self.history_file((envelope or {}).get('id'))
         if action == 'caption_preview':   # Anteprima: testi Telegram e X che partiranno con la grafica
@@ -1484,7 +1489,8 @@ class Service:
 
     def _results_png(self, data):
         """Risultati della giornata per l'album: l'anteprima appena fatta, se recente, o un render nuovo."""
-        results = {'kind': 'table', 'competition': data['competition'], 'view': 'results'}
+        results = {'kind': 'table', 'competition': data['competition'], 'view': 'results',
+                   **({'matches': data['matches']} if data.get('matches') else {})}
         fingerprint = self._fingerprint(results)
         with self.preview_cache_lock:
             cached = self._cache_get(fingerprint)

@@ -227,3 +227,5 @@ button.parsed-row{width:100%;text-align:left;color:inherit;font:inherit;font-wei
 html[data-theme="dark"] .dtg-bub{background:var(--surface)}
 html[data-theme="dark"] .dtg-txt{color:#fff}
 html[data-theme="dark"] .dtg-ch{color:#6AB2F2}
+/* Classifica › Partite: risultato o data a destra */
+.tm-row .tm-info{margin-left:auto;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;padding-left:10px}

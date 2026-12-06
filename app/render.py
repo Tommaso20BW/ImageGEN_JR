@@ -302,7 +302,7 @@ class Renderer:
             if data.get('view') == 'results':                     # risultati della giornata: solo 3:4
                 from graphics import risultati
 
-                return risultati.render(data['competition'])
+                return risultati.render(data['competition'], matches=data.get('matches'))
             if data.get('view') == 'bracket':
                 from graphics import tabellone
 

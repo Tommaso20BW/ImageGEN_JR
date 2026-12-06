@@ -354,6 +354,13 @@ def _build_state(envelope, catalog, now, expected_session):
         # (Coppa Italia compresa) i risultati li ha già dentro, quindi niente seconda foto.
         if incoming.get('with_results') is True and view == 'table':
             data['with_results'] = True
+        # Solo alcune partite nella foto dei risultati (nessuna = tutte).
+        matches = incoming.get('matches')
+        if matches and (view == 'results' or data.get('with_results')):
+            if (not isinstance(matches, list) or len(matches) > 40
+                    or not all(isinstance(m, str) and 0 < len(m) <= 100 and '|' in m for m in matches)):
+                raise ValueError('Partite scelte non valide.')
+            data['matches'] = list(dict.fromkeys(matches))
         return {
             'id': uuid.uuid4().hex[:10],
             'data': data,

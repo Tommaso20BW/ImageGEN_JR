@@ -535,3 +535,69 @@ function readPxiText() {
   $('pxiSummary').textContent = `${pxiRead.length} / 11 giocatori`;
   renderSteps();
 }
+
+/* ---------- Classifica › Partite: solo alcune partite nella foto dei risultati ----------
+   Le partite della giornata arrivano dal servizio (Diretta.it). Nessuna toccata all'inizio:
+   senza scelte la foto ha tutte le partite. */
+const tm = {comp:'', list:null, turno:'', sel:new Set(), loading:false, err:''};
+function tmReset() { Object.assign(tm, {comp:'', list:null, turno:'', loading:false, err:''}); tm.sel = new Set(); tmRender(); }
+const tmPayload = () => tm.sel.size && tm.list ? {matches:tm.list.filter(m => tm.sel.has(m.key)).map(m => m.key)} : {};
+async function tmLoad(force=false) {
+  if (!tableComp || tm.loading || (!force && tm.comp === tableComp && tm.list)) { tmRender(); return; }
+  const comp = tableComp;
+  Object.assign(tm, {comp, loading:true, err:''});
+  tmRender();
+  try {
+    const answer = await setPost({action:'results_matches', competition:comp}, 120000);
+    if (tm.comp !== comp) return;
+    tm.list = answer.matches || [];
+    tm.turno = answer.turno || '';
+    const keys = new Set(tm.list.map(m => m.key));
+    tm.sel = new Set([...tm.sel].filter(k => keys.has(k)));      // giornata cambiata: via le scelte vecchie
+  } catch (error) {
+    if (tm.comp !== comp) return;
+    tm.err = sessionExpired() ? EXPIRED_MESSAGE : (error && error.message) || 'Partite non disponibili.';
+  } finally {
+    if (tm.comp === comp) tm.loading = false;
+    tmRender(); renderSteps();
+  }
+}
+function tmRender() {
+  const box = $('tableMatchOpts');
+  if (!box) return;
+  $('tableMatchHint').textContent = tm.loading ? 'Leggo le partite della giornata da Diretta.it…'
+    : tm.err ? tm.err
+    : tm.list ? (tm.sel.size ? `${tm.sel.size} di ${tm.list.length} nella foto dei risultati.` : `Nessuna toccata: nella foto vanno tutte e ${tm.list.length}.`)
+    : '';
+  $('tableMatchTurno').textContent = tm.turno;
+  $('tableMatchRetry').hidden = !tm.err || tm.loading;
+  $('tableMatchClear').hidden = !tm.sel.size;
+  const list = tm.loading || tm.err ? [] : (tm.list || []);
+  const key = list.map(m => m.key + m.info).join('/');
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.innerHTML = '';
+    list.forEach(m => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'opt tm-row'; b.dataset.v = m.key; b.setAttribute('role','checkbox');
+      b.innerHTML = '<span class="radio"></span><span class="opt-label"></span><span class="tm-info"></span>';
+      b.querySelector('.opt-label').textContent = `${m.home} – ${m.away}`;
+      b.querySelector('.tm-info').textContent = m.info || '';
+      b.addEventListener('click',() => {
+        haptic('select');
+        tm.sel.has(m.key) ? tm.sel.delete(m.key) : tm.sel.add(m.key);
+        tmRender(); renderSteps();
+      });
+      box.appendChild(b);
+    });
+  }
+  box.querySelectorAll('.opt').forEach(b => {
+    const on = tm.sel.has(b.dataset.v);
+    b.classList.toggle('selected',on);
+    b.setAttribute('aria-checked',on ? 'true' : 'false');
+  });
+}
+document.addEventListener('DOMContentLoaded',() => {
+  $('tableMatchRetry').addEventListener('click',() => tmLoad(true));
+  $('tableMatchClear').addEventListener('click',() => { haptic('select'); tm.sel.clear(); tmRender(); renderSteps(); });
+});

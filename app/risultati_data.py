@@ -280,6 +280,34 @@ def _loghi(partite):
         p[f'{side}_logo'] = logo
 
 
+def chiave(p):
+    """Nome di una partita per sceglierla nella Mini App: 'Juventus|Milan'."""
+    return f"{p['home']}|{p['away']}"
+
+
+def elenco(data):
+    """Partite della giornata per la Mini App: chiave, squadre e risultato o data."""
+    out = []
+    for p in data.get('partite', []):
+        giocata = p.get('stato') in ('finita', 'live')
+        out.append({'key': chiave(p), 'home': p['home'], 'away': p['away'],
+                    'info': f"{p['gol_casa']}–{p['gol_trasferta']}" + (' (in corso)' if p['stato'] == 'live' else '')
+                    if giocata else 'Rinviata' if p.get('stato') == 'rinviata' else p.get('quando', '')})
+    return out
+
+
+def scegli(data, chiavi):
+    """Solo le partite scelte (nessuna scelta = tutte), con la data rifatta su quelle."""
+    if not chiavi:
+        return data
+    voglio = set(chiavi)
+    partite = [p for p in data.get('partite', []) if chiave(p) in voglio]
+    if not partite:
+        raise RisultatiError('Le partite scelte non sono più in questa giornata: sceglile di nuovo.')
+    giorni = [date.fromisoformat(d) for p in partite for d in p.get('giorni', [])]
+    return {**data, 'partite': partite, 'date': _date_label(giorni) if giorni else data.get('date', '')}
+
+
 def fetch(comp_key: str) -> dict:
     """Come _fetch, ma richieste uguali nello stesso momento leggono Diretta.it una volta sola."""
     import diretta_cache
@@ -327,8 +355,11 @@ def _fetch(comp_key: str) -> dict:
     # In ordine di calendario: prima le partite più vecchie, come si leggono nella giornata.
     partite.sort(key=_ordine)
     _loghi(partite)
-    giorni = [p.pop('_giorno') for p in partite] + [p.pop('_giorno2', None) for p in partite]
+    giorni = []
     for p in partite:
+        mie = [d for d in (p.pop('_giorno'), p.pop('_giorno2', None)) if d]
+        p['giorni'] = [d.isoformat() for d in mie]        # per la data se si scelgono solo alcune partite
+        giorni += mie
         p.pop('_home_url'), p.pop('_away_url'), p.pop('_ora', None)
 
     m = re.search(r'(\d+)', etichetta)

@@ -207,3 +207,46 @@ class PageTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SceltaPartiteTests(unittest.TestCase):
+    """Classifica › Partite: nella foto dei risultati solo le partite scelte."""
+
+    def fetch_ucl(self):
+        r = GiornataTests.riga
+        finite = [{'round': 'Ottavi di finale'}, r('Juventus', 'Venezia', '2', '1', time='02.12. 21:00'),
+                  r('Milan', 'Lecce', '1', '0', time='16.12. 21:00')]
+        da_giocare = [{'round': 'Ottavi di finale'}, r('Inter', 'Como', '-', '-', True, '13.01. 21:00')]
+        with patch.object(risultati_data, '_scrape', return_value=({'risultati': finite, 'calendario': da_giocare},
+                                                                   'Coppa 2026/2027')), \
+                patch.object(risultati_data, '_loghi', lambda partite: None):
+            return risultati_data._fetch('UCL')
+
+    def test_elenco_per_la_mini_app(self):
+        out = risultati_data.elenco(self.fetch_ucl())
+        self.assertEqual([m['key'] for m in out], ['Juventus|Venezia', 'Milan|Lecce', 'Inter|Como'])
+        self.assertEqual(out[0]['info'], '2–1')
+        self.assertIn('13/1 · 21:00', out[2]['info'])
+
+    def test_solo_le_scelte_con_la_loro_data(self):
+        data = self.fetch_ucl()
+        self.assertIs(risultati_data.scegli(data, None), data)          # nessuna scelta: tutte
+        out = risultati_data.scegli(data, ['Inter|Como', 'Juventus|Venezia'])
+        self.assertEqual([p['home'] for p in out['partite']], ['Juventus', 'Inter'])   # ordine di calendario
+        self.assertEqual(out['date'], '2 Dicembre – 13 Gennaio')
+        self.assertEqual(risultati_data.scegli(data, ['Milan|Lecce'])['date'], '16 Dicembre')
+        self.assertEqual(len(data['partite']), 3)                        # i dati letti restano interi
+        with self.assertRaises(risultati_data.RisultatiError):
+            risultati_data.scegli(data, ['Roma|Lazio'])
+
+    def test_payload(self):
+        env = envelope('SA')
+        env['data'].update(with_results=True, matches=['Juventus|Milan', 'Inter|Como', 'Juventus|Milan'])
+        state = webapp_payload.parse_webapp_request(env, None, 0, 's1')
+        self.assertEqual(state['data']['matches'], ['Juventus|Milan', 'Inter|Como'])
+        env = envelope('SA', 'results')
+        env['data']['matches'] = ['Inter|Como']
+        self.assertEqual(webapp_payload.parse_webapp_request(env, None, 0, 's1')['data']['matches'], ['Inter|Como'])
+        env['data']['matches'] = ['senza barra']
+        with self.assertRaises(ValueError):
+            webapp_payload.parse_webapp_request(env, None, 0, 's1')
