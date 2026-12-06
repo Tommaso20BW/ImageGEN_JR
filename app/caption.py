@@ -565,6 +565,8 @@ def build(data):
     kind = data.get('kind')
     if kind in NO_CAPTION:
         return ''
+    if kind == 'table' and data.get('view') == 'results':     # Serie A personalizzata: foto senza testo, solo Telegram
+        return ''
     body = _match_caption(data) if kind in MATCH_KINDS else _other_caption(data)
     if _live(data) or not body:
         return body

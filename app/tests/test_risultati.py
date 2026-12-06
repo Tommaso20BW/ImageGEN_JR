@@ -200,8 +200,9 @@ class PageTests(unittest.TestCase):
             text = caption.build({'kind': 'table', 'competition': 'SA', 'view': 'results'})
         finally:
             risultati._last.pop('SA', None)
-        self.assertIn('Serie A | Risultati', text)
-        self.assertIn('12ª Giornata', text)
+        self.assertEqual(text, '')                     # personalizzata: foto senza testo
+        self.assertEqual(caption.preview_texts({'kind': 'table', 'competition': 'SA', 'view': 'results'}),
+                         {'tg': '', 'x': '', 'ig': ''})  # niente X né IG: solo Telegram
         self.assertEqual(log.graphic_name({'kind': 'table', 'view': 'results'}), 'Risultati')
 
 
