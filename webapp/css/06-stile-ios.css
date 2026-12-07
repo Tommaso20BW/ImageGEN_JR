@@ -309,14 +309,14 @@ html[data-theme="dark"] .ia-field{background:#1C1C1E}
 .ia-btns .ia-main{font-weight:700}
 .ia-btns button:disabled{color:var(--chev);cursor:default}
 .ia-btns button:active:not(:disabled){background:var(--accent-soft)}
-/* Modulo / Layout: popup al centro come su iPhone */
-#modOv{align-items:center;justify-content:center;padding:16px}
-#modSh{max-width:380px;max-height:84vh;border-radius:14px;padding:14px 14px 16px;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.25)}
-html[data-theme="dark"] #modSh{background:#2C2C2E}
-#modSh .mod-bar{display:none}
-#modSh .mod-top{display:grid;grid-template-columns:80px 1fr 80px;margin:0 0 12px}
-#modSh .mod-top b{grid-column:2;text-align:center;font-size:17px;font-weight:700}
-#modSh .mod-top button{grid-column:3;justify-self:end;color:var(--tint);font-size:16px;font-weight:500}
+/* Tutti i fogli (Modulo, Calendario, Modifica grafica, link Storia...): popup al centro come su iPhone */
+.mod-ov{align-items:center;justify-content:center;padding:16px}
+.mod-sh{max-width:380px;max-height:84vh;border-radius:14px;padding:14px 14px 16px;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+html[data-theme="dark"] .mod-sh{background:#2C2C2E}
+.mod-sh .mod-bar{display:none}
+.mod-sh .mod-top{display:grid;grid-template-columns:80px 1fr 80px;margin:0 0 12px}
+.mod-sh .mod-top b{grid-column:2;text-align:center;font-size:17px;font-weight:700}
+.mod-sh .mod-top button{grid-column:3;justify-self:end;color:var(--tint);font-size:16px;font-weight:500}
 #modSh .mod-grid{grid-template-columns:repeat(4,1fr);gap:8px}
 #modSh .mod-tile{border:0;background:var(--bg);border-radius:12px;padding:6px 4px 7px;font-size:12px}
 #modSh .mod-tile.on{box-shadow:inset 0 0 0 2px var(--tint)}
@@ -594,3 +594,8 @@ html[data-theme="dark"] .ig-pop .mod-sh{background:#2C2C2E}
 .sub-next b{font-weight:800}
 .sub-next.done{color:var(--ok);font-weight:800}
 .nat-flag{flex:none;font-size:20px;line-height:1;font-weight:400}
+/* dentro i popup (sfondo grigio chiaro / grigio scuro): campi col colore della pagina */
+.mod-sh .dt-box,.mod-sh .cal-search,.mod-sh .cal-round,.mod-sh .cal-seg{background:var(--bg)}
+html[data-theme="dark"] .mod-sh .dt-box,html[data-theme="dark"] .mod-sh .cal-search,html[data-theme="dark"] .mod-sh .cal-round,html[data-theme="dark"] .mod-sh .cal-seg{background:#1C1C1E}
+.mod-sh .btn.ghost,.mod-sh .cal-comp button:not(.on){background:var(--bg)}
+html[data-theme="dark"] .mod-sh .btn.ghost,html[data-theme="dark"] .mod-sh .cal-comp button:not(.on){background:#3A3A3C}
