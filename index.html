@@ -823,10 +823,9 @@
               <img id="jrbOverlay" class="overlay" alt="">
               <div class="guides" aria-hidden="true"><i class="v" style="left:25%"></i><i class="v mid" style="left:50%"></i><i class="v" style="left:75%"></i><i class="h" style="top:25%"></i><i class="h mid" style="top:50%"></i><i class="h" style="top:75%"></i></div>
             </div>
-            <div id="jrShadeBRow" class="jr-shade-row" hidden>
-              <span>Ombra</span>
-              <input id="jrShadeB" type="range" min="5" max="100" step="1" value="50" aria-label="Quanto è scuro l'angolo dietro al logo" hidden>
-              <button id="jrShadeBOn" class="jr-shade-sw" type="button" role="switch" aria-checked="false" aria-label="Ombra dell'angolo dietro al logo"><span class="sw" aria-hidden="true"></span></button>
+            <div id="shadeDialB" class="rot-dial shade-dial" hidden>
+              <button class="rot-val" type="button" aria-label="Ombra: tocca per accenderla o spegnerla"></button>
+              <div class="rot-track" aria-hidden="true"><div class="rot-ticks"></div><i class="rot-needle"></i></div>
             </div>
             <div class="jrb-tools">
               <div class="lay-size" role="group" aria-label="Grandezza foto">
@@ -902,10 +901,13 @@
               <button id="rotVal" class="rot-val" type="button" aria-label="Rotazione (tocca per tornare a 0°)">0°</button>
               <div class="rot-track" aria-hidden="true"><div id="rotTicks" class="rot-ticks"></div><i class="rot-needle"></i></div>
             </div>
-            <div id="jrShadeARow" class="jr-shade-row" hidden>
-              <span>Ombra</span>
-              <input id="jrShadeA" type="range" min="5" max="100" step="1" value="50" aria-label="Quanto è scuro l'angolo dietro al logo" hidden>
-              <button id="jrShadeAOn" class="jr-shade-sw" type="button" role="switch" aria-checked="false" aria-label="Ombra dell'angolo dietro al logo"><span class="sw" aria-hidden="true"></span></button>
+            <div id="shadeDialA" class="rot-dial shade-dial" hidden>
+              <button class="rot-val" type="button" aria-label="Ombra: tocca per accenderla o spegnerla"></button>
+              <div class="rot-track" aria-hidden="true"><div class="rot-ticks"></div><i class="rot-needle"></i></div>
+            </div>
+            <div id="edTools" class="ed-tools" role="tablist" hidden>
+              <button class="ed-tool" type="button" data-t="rot" role="tab" aria-label="Ruota"><span class="ed-ring"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+              <button class="ed-tool" type="button" data-t="shade" role="tab" aria-label="Ombra"><span class="ed-ring"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
             </div>
             <input id="photoFile" type="file" accept="image/*" hidden>
             <div id="photoSummary" class="hint" style="text-align:center"></div>

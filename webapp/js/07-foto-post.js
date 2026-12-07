@@ -71,7 +71,7 @@ function fitPhotoFrame() {
   const dial = $('rotDial');
   const pos = $('iqcPos');              // Commento IG: Sopra / Centro / Sotto sotto la foto
   const free = stage.getBoundingClientRect().bottom - frame.getBoundingClientRect().top - 34 - (dial && !dial.hidden ? dial.offsetHeight + 8 : 0)
-    - (pos && !pos.hidden ? pos.offsetHeight + 10 : 0) - jrShadeSpace('jrShadeARow');
+    - (pos && !pos.hidden ? pos.offsetHeight + 10 : 0) - edSpace() - edSpace('shadeDialA');
   const [pw, ph] = photoDims();
   frame.style.aspectRatio = `${pw} / ${ph}`;
   // Minimo basso: sugli schermi piccoli si rimpicciolisce la foto, non finisce la rotella sotto il pulsante.
@@ -83,8 +83,11 @@ function fitPhotoFrame() {
 
 const FREE_ZOOM_MIN = .5, FREE_KEEP = .2;   // come FREE_ZOOM_MIN / FREE_KEEP in starting_xi.py
 
+// Spazio sotto l'editor per le icone Ruota/Ombra (e la rotella Ombra della Sfocata): la pagina non scorre.
+function edSpace(id = 'edTools') { const r = $(id); return r && !r.hidden ? r.offsetHeight + 8 : 0; }
+
 function layoutPhoto() {
-  jrShadePaint();          // anche la riga Ombra conta nello spazio lasciato alla foto
+  jrShadePaint();          // icone e rotelle visibili contano nello spazio lasciato alla foto
   rotDialShow();           // prima: la rotella visibile conta nello spazio lasciato alla foto
   fitPhotoFrame();
   if (!photoState.w) return;
@@ -184,7 +187,7 @@ function initRotDial() {
   let base = null;
   rotDialShow = makeRotDial($('rotDial'), {get:() => photoState.rot,
     set:r => { photoState.rot = r; if (base) { photoState.x = base.x; photoState.y = base.y; } },
-    ready:() => !!photoState.id, after:layoutPhoto,
+    ready:() => !!photoState.id && !(edToolsOn() && edTool === 'shade'), after:layoutPhoto,
     start:() => { base = {x:photoState.x, y:photoState.y}; }, finish:() => { base = null; }});
 }
 
@@ -434,39 +437,81 @@ function snapClear(frame) { frame.classList.remove('snap-x','snap-y'); }
 /* Ombra dell'angolo (Post): regolatore 0-100 sotto l'editor; l'angolo in alto a destra si scurisce
    dal vivo dietro al logo. Stesso disegno del servizio (graphics/photo_jr.py: SHADE_W/H, SHADE_MAX, shade_css). */
 const JR_SHADE = {w:460, h:380, max:.62, stops:[[0,1],[22,.78],[45,.45],[70,.16],[100,0]]};
-// Interruttore Ombra (spento all'inizio); acceso, accanto compare il regolatore di quanto è scuro.
-// Interruttore Ombra (spento all'inizio); acceso, accanto compare il regolatore di quanto è scuro.
-const jrShadePayload = () => jrb.shadeOn ? {shade:jrb.shade / 100} : {};
+// Ombra 0-100 (0 = spenta): rotella come quella dei gradi; toccare il numero la accende o la spegne.
+const jrShadePayload = () => jrb.shade > 0 ? {shade:jrb.shade / 100} : {};
 function jrShadeCss(v) {
   const a = JR_SHADE.max * v / 100;
   return `radial-gradient(ellipse 100% 100% at 100% 0%,${JR_SHADE.stops.map(([p,k]) => `rgba(0,0,0,${(a * k).toFixed(3)}) ${p}%`).join(',')})`;
 }
+// Editor foto del Post: icone Ruota / Ombra come su iPhone, si vede una rotella alla volta.
+let edTool = 'rot';
+const edToolsOn = () => kind === 'jr' && jrb.style !== 'collage';
+const shadeDials = [];
 function jrShadePaint() {
   const on = kind === 'jr';
   document.querySelectorAll('.photo-frame .jr-shade').forEach(el => {
-    el.hidden = !on || !jrb.shadeOn;
+    el.hidden = !on || !(jrb.shade > 0);
     if (el.hidden) return;
     Object.assign(el.style,{width:`${JR_SHADE.w / 10.8}%`, aspectRatio:`${JR_SHADE.w} / ${JR_SHADE.h}`, background:jrShadeCss(jrb.shade)});
   });
-  [['jrShadeA', on && jrb.style !== 'collage'], ['jrShadeB', on]].forEach(([id, show]) => {
-    const row = $(id + 'Row');
-    row.hidden = !show;
-    row.classList.toggle('selected', jrb.shadeOn);
-    $(id + 'On').setAttribute('aria-checked', jrb.shadeOn ? 'true' : 'false');
-    $(id).hidden = !jrb.shadeOn;
-    $(id).value = jrb.shade;
+  const tools = $('edTools');
+  tools.hidden = !edToolsOn() || !photoState.id;
+  tools.querySelectorAll('.ed-tool').forEach(b => {
+    const t = b.dataset.t;
+    b.classList.toggle('sel', t === edTool);
+    b.setAttribute('aria-selected', t === edTool ? 'true' : 'false');
+    b.classList.toggle('on', t === 'rot' ? Math.round(photoState.rot || 0) !== 0 : jrb.shade > 0);
   });
+  shadeDials.forEach(show => show());
 }
-// Spazio della riga Ombra sotto l'editor: la foto si rimpicciolisce, la pagina non scorre.
-const jrShadeSpace = id => { const r = $(id); return r && !r.hidden ? r.offsetHeight + 8 : 0; };
-function initJrShade() {
-  ['jrShadeA','jrShadeB'].forEach(id => {
-    $(id + 'On').addEventListener('click',() => { haptic('select'); jrb.shadeOn = !jrb.shadeOn; jrShadePaint(); });
-    $(id).addEventListener('input',e => {
-      jrb.shade = Math.max(5, Math.min(100, Math.round(Number(e.target.value) || 50)));
-      jrShadePaint();
-    });
+function makeShadeDial(dial, ready) {
+  const STEP = 5, val = dial.querySelector('.rot-val'), track = dial.querySelector('.rot-track'), ticks = dial.querySelector('.rot-ticks');
+  for (let d = 0; d <= 100; d++) {
+    const t = document.createElement('i');
+    t.className = d === 0 ? 'zero' : d % 10 === 0 ? 'major' : '';
+    t.style.left = `${d * STEP}px`;
+    ticks.appendChild(t);
+  }
+  let last = 50;
+  const show = () => {
+    dial.hidden = !ready();
+    const v = jrb.shade || 0;
+    val.textContent = v ? `Ombra ${v}` : 'Ombra spenta';
+    val.classList.toggle('on', v > 0);
+    ticks.style.transform = `translateX(${-v * STEP}px)`;
+  };
+  const set = v => { jrb.shade = Math.max(0, Math.min(100, Math.round(v))); if (jrb.shade) last = jrb.shade; jrShadePaint(); };
+  let startX = null, start = 0, step = 0, activeId = null;
+  track.addEventListener('pointerdown', e => {
+    if (!ready() || activeId !== null) return;
+    activeId = e.pointerId; track.setPointerCapture(e.pointerId);
+    startX = e.clientX; start = jrb.shade || 0; step = start;
+    dial.classList.add('dragging');
   });
+  track.addEventListener('pointermove', e => {
+    if (e.pointerId !== activeId) return;
+    const v = Math.round(Math.max(0, Math.min(100, start - (e.clientX - startX) / STEP)));
+    if (v !== step && v % 10 === 0) haptic('select');
+    step = v; set(v);
+  });
+  const end = e => { if (e.pointerId !== activeId) return; activeId = null; dial.classList.remove('dragging'); };
+  track.addEventListener('pointerup', end);
+  track.addEventListener('pointercancel', end);
+  track.addEventListener('lostpointercapture', end);
+  track.addEventListener('touchmove', e => e.preventDefault(), {passive:false});
+  val.addEventListener('click', () => { haptic('select'); set(jrb.shade ? 0 : last); });
+  shadeDials.push(show);
+  return set;
+}
+function initJrShade() {
+  const toggleA = makeShadeDial($('shadeDialA'), () => edToolsOn() && !!photoState.id && edTool === 'shade');
+  makeShadeDial($('shadeDialB'), () => kind === 'jr' && jrb.style === 'blur');
+  $('edTools').querySelectorAll('.ed-tool').forEach(b => b.addEventListener('click',() => {
+    haptic('select');
+    if (b.dataset.t === 'shade' && edTool === 'shade') { $('shadeDialA').querySelector('.rot-val').click(); return; }
+    edTool = b.dataset.t;
+    layoutPhoto();
+  }));
 }
 
 function initPhotoEditor() {
@@ -646,7 +691,8 @@ function jrbAutoLayout() {
 function fitJrbFrame() {
   const frame = $('jrbFrame');
   if (!frame.offsetParent) return;
-  const free = $('stage').getBoundingClientRect().bottom - frame.getBoundingClientRect().top - 90 - jrShadeSpace('jrShadeBRow');
+  jrShadePaint();
+  const free = $('stage').getBoundingClientRect().bottom - frame.getBoundingClientRect().top - 90 - edSpace('shadeDialB');
   frame.style.maxWidth = 'none';
   frame.style.width = `${Math.floor(Math.max(200, Math.min(frame.parentElement.clientWidth, free * .75)))}px`;
 }
