@@ -547,7 +547,7 @@ const sentOn = () => typeof sentShareOn === 'function' && sentShareOn();
 const shareOn = () => !LIVE && (previewMode || sentOn() || (kind === 'dich' && flow[flowIndex] === 'dichout' && !!dich.post));
 function shareKeys() {
   if (sentOn()) return sentShareKeys();
-  if (!previewMode) return ['tg', ...(dich.post && dich.post.x ? ['x'] : [])];    // News e Dichiarazioni
+  if (!previewMode) return ['tg', ...(dich.post && dich.post.x ? ['x'] : []), ...(dich.graphic ? ['igp'] : [])];    // News e Dichiarazioni (Post IG con la grafica)
   if (kind === 'igbn') return ['ig'];
   return ['tg', ...(previewX !== '' ? ['x'] : []), ...(previewIg ? ['igp'] : []), ...(previewStoryUrl ? ['ig'] : [])];
 }
@@ -704,8 +704,7 @@ try { if (tg && tg.onEvent) { tg.onEvent('deactivated', shareLeft); tg.onEvent('
 
 // News e Dichiarazioni: X si apre direttamente con il testo (senza foto niente menu Condividi).
 function shareXText() {
-  const files = typeof dichNews !== 'function' ? [] : dichNews() ? dich.photos.filter(p => p.file).map(p => p.file)
-    : dich.graphic && dich.graphic.file ? [dich.graphic.file] : [];          // Dichiarazioni: la grafica Parlato
+  const files = typeof dichNews === 'function' && dichNews() ? dich.photos.filter(p => p.file).map(p => p.file) : [];
   if (files.length && navigator.share) {                         // News con le foto: X dal menu Condividi
     const data = {files, text:dich.post.x};
     if (!navigator.canShare || navigator.canShare(data)) {
@@ -765,6 +764,7 @@ document.querySelectorAll('#shareBar [data-share]').forEach(b => b.addEventListe
   const key = b.dataset.share;
   if (key === 'tg') { haptic('light'); if (sentOn()) sentResend(); else if (previewMode) shareTelegram(); else dichSend(); return; }
   if (key === 'x' && !previewMode && !sentOn()) { shareXText(); return; }
+  if (key === 'igp' && !previewMode && !sentOn()) { haptic('light'); dichShareIg(); return; }
   shareOpen(key);
 }));
 

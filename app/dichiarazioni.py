@@ -114,9 +114,13 @@ def outlet_names(text):
     return ''.join(pieces)
 
 
+_SIGNED = re.compile(r'^(?:👉️?\s*)?@juventus_reborn\b.*$', re.I)   # firma incollata: la rimette chi pubblica
+
+
 def _clean(text):
     text = str(text or '').replace('\r', '')
-    text = '\n'.join(re.sub(r'[ \t]+', ' ', line).strip() for line in text.split('\n'))
+    text = '\n'.join(re.sub(r'[ \t]+', ' ', line).strip() for line in text.split('\n')
+                     if not _SIGNED.match(line.strip()))
     return outlet_names(re.sub(r'\n{3,}', '\n\n', text).strip())
 
 
@@ -470,20 +474,17 @@ def graphic_text(parts):
         rest = re.sub(r'#(\w+)', _hashtag_words, rest)
         source = ' '.join(f'{who}{rest}'.split()).strip(' :–—-,')
         break
-    return {'text': _fit_quote(text), 'source': source}
+    return {'text': _fit_quote(text), 'source': source, 'ig': ig_version(tg[1])}
 
 
-def send_graphic(telegram, post, png):
-    """Bot JR: la grafica Parlato con sotto il testo Telegram (se Telegram lo rifiuta, parte subito dopo). -> [id]."""
-    raw = (post or {}).get('raw')
-    tg_block = _clean(raw.get('tg') if isinstance(raw, dict) else raw)
-    if not tg_block:
-        raise ValueError('Nessun testo da mandare.')
-    body = telegram_version(tg_block)
-    ids = [int(telegram.photo(png, 'parlato.png', caption=body))]
-    if getattr(telegram, 'caption_dropped', False):
-        ids.append(int(telegram.copy_text(body)))
-    return ids
+def ig_version(block):
+    """Descrizione del post IG con la grafica Parlato, come quella del POTM: il testo Telegram (completo)
+    senza la firma del canale, poi la firma di Instagram e #juve #juventus #cognome."""
+    import caption
+    who = next((p[3] for p in _parts(block) if p[0] == 'head' and p[3]), '')
+    tags = ['#juve', '#juventus', caption.ig_tag(who.split()[-1]) if who else '']
+    body = caption.plain(telegram_version(block, sign=False))
+    return '\n\n'.join([body, caption.IG_SIGN, ' '.join(dict.fromkeys(t for t in tags if t))])
 
 
 def convert(text, mode=None):

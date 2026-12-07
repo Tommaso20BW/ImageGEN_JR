@@ -158,10 +158,16 @@ class ComeIlCanaleTest(unittest.TestCase):
 
     def test_graphic_text(self):
         g = lambda t: d.convert(t)['post']['graphic']                       # noqa: E731
-        self.assertEqual(g('🇩🇪🗣️ Nick Woltemade a Sky Sport post #JuveUdinese: “Bella partita. Il ginocchio? '
-                           'Tutto a posto”.'),
+        wolt = g('🇩🇪🗣️ Nick Woltemade a Sky Sport post #JuveUdinese: “Bella partita. Il ginocchio? '
+                 'Tutto a posto”.\n👉 @Juventus_Reborn')
+        self.assertEqual({k: wolt[k] for k in ('text', 'source')},
                          {'text': 'Bella partita. Il ginocchio? Tutto a posto.',
                           'source': 'Nick Woltemade a Sky Sport dopo Juve-Udinese'})
+        ig = wolt['ig'].split('\n\n')                                        # descrizione del post IG
+        self.assertIn('Il ginocchio? Tutto a posto', ig[0])
+        self.assertNotIn('@Juventus_Reborn', ig[0])                          # firma del canale tolta
+        self.assertTrue(ig[-2].startswith('👉 @juventus_reborn |'))
+        self.assertEqual(ig[-1], '#juve #juventus #woltemade')
         self.assertEqual(g('🗣️ Yildiz a DAZN: “Sono felice”, poi ha aggiunto: “Voglio vincere tutto”.')['text'],
                          'Sono felice. Voglio vincere tutto.')                 # più pezzi: uniti
         self.assertEqual(g('🇮🇹🗣️ Spalletti in conferenza stampa pre #JuveOmonia:\nPARTITA – “Serve una grande '

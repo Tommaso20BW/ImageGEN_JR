@@ -7,8 +7,9 @@
    quella Telegram e "Post" apre X con la sua (09-rete.js). Stato in `dich`.
    Grafica Parlato (solo Dichiarazioni): con una foto, "Prepara i testi" fa anche la grafica (graphics/parlato.py)
    col parlato completo e chi parla; nella pagina dopo si vede sopra i post, il testo e la riga sotto si correggono
-   e "Aggiorna la grafica" la rifà. "Invia" manda la grafica con il testo Telegram sotto, "Post" la dà a X. */
-const dich = {post:null, busy:false, key:'', kind:'📲', photos:[], graphic:null};   // News: kind della fonte, photos [{id, url, file, wait}]; graphic {id, image, text, source, photo, file}
+   e "Aggiorna la grafica" la rifà. La grafica è solo per il post IG: Telegram e X restano testo; il tasto
+   "Post IG" copia la descrizione (graphic.ig dal servizio) e salva la grafica in galleria (09-rete.js). */
+const dich = {post:null, busy:false, key:'', kind:'📲', photos:[], graphic:null};   // News: kind della fonte, photos [{id, url, file, wait}]; graphic {path, image, text, source, photo, ig}
 
 function dichReset() {
   dich.photos.forEach(p => URL.revokeObjectURL(p.url));
@@ -92,7 +93,7 @@ function dichRender() {
   box.innerHTML = '';
   const p = dich.post;
   if (!p) return;
-  postCards(box, p, 'Solo il completo: su X non va. Per X aggiungi anche il 280.');
+  postCards(box, {...p, ig:!dichNews() && dich.graphic ? dich.graphic.ig : ''}, 'Solo il completo: su X non va. Per X aggiungi anche il 280.');
   const photos = dichNews() ? dich.photos.filter(ph => ph.id) : [];
   const bub = box.querySelector('.dtg-bub');
   if (photos.length && bub) {                                   // foto sopra il testo, come nel canale
@@ -103,7 +104,7 @@ function dichRender() {
   }
   if (!dichNews() && dich.graphic) {
     dichGraphicRender(box);
-    $('dichOutLead').textContent = `Così escono i post. “Invia” manda nel bot la grafica con il testo sotto${p.x ? ', “Post” la dà a X con il testo (il testo è anche negli appunti)' : ''}.`;
+    $('dichOutLead').textContent = `La grafica è per il post IG: “Post IG” copia la descrizione e salva la grafica in galleria. Telegram${p.x ? ' e X restano' : ' resta'} solo testo.`;
     return;
   }
   $('dichOutLead').textContent = photos.length
@@ -198,13 +199,12 @@ const DICH_EMOJI_ALL = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\u
 const DICH_FOLD = 210;                                         // px visibili prima di "Mostra altro" (circa 10 righe)
 
 // "Invia": nel bot solo la versione Telegram (una volta sola); X lo apre il tasto "Post".
-// Grafica Parlato: foto + parlato + riga sotto -> anteprima e id per l'invio (il file serve a "Post" per X).
+// Grafica Parlato (post IG): foto + parlato + riga sotto -> anteprima e grafica intera da salvare in galleria.
 async function dichGraphicMake(photo, text, source) {
   try {
     const body = await dichPost({graphic:{photo, text, source}}, 90000);
     const g = body.graphic || {};
-    const blob = await (await fetch(g.image)).blob();
-    dich.graphic = {id:g.id, image:g.image, text, source, photo, file:new File([blob], 'JR-parlato.jpg', {type:'image/jpeg'})};
+    dich.graphic = {path:g.path, image:g.image, text, source, photo, ig:(dich.post.graphic || {}).ig || ''};
     return true;
   } catch (error) {
     showError(error && error.name === 'AbortError' ? 'La grafica non è arrivata. Riprova.' : (error.message || 'Grafica non riuscita.'));
@@ -236,10 +236,31 @@ function dichGraphicRender(box) {
     redo.textContent = 'Sto rifacendo la grafica…';
     const ok = await dichGraphicMake(g.photo, text.value.trim(), src.value.trim());
     dich.busy = redo.disabled = false;
-    if (ok) { share.state = {}; haptic('success'); dichRender(); shareRender(); }
+    if (ok) { delete share.state.igp; haptic('success'); dichRender(); shareRender(); }
     else redo.textContent = 'Aggiorna la grafica';
   });
   box.prepend(wrap);
+}
+
+// "Post IG": descrizione negli appunti e grafica nella galleria (la salva Telegram), poi il post da Instagram.
+async function dichShareIg() {
+  const g = dich.graphic;
+  if (!g || share.state.igp === 'busy') return;
+  let copied = true;
+  try { await navigator.clipboard.writeText(g.ig); } catch (_) { copied = false; }
+  if (!tg || typeof tg.isVersionAtLeast !== 'function' || !tg.isVersionAtLeast('8.0')) {
+    showError('Telegram non riesce a salvare la foto: aggiornalo e riprova.');
+    return;
+  }
+  const name = `parlato-${new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')}.png`;
+  const saved = await telegramDownload(directBase + g.path, name);
+  if (saved === null) { showError('Telegram non riesce a salvare la foto: aggiornalo e riprova.'); return; }
+  if (!saved) { if (!copied) showError('Descrizione non copiata: copiala dal riquadro Instagram.'); return; }
+  if (!copied) showError('Foto salvata, ma descrizione non copiata: copiala dal riquadro Instagram.');
+  share.state.igp = 'done';
+  haptic('success');
+  shareRender();
+  if (copied) shareAfter();
 }
 
 async function dichSend() {
@@ -249,13 +270,10 @@ async function dichSend() {
   shareRender();
   try {
     const photos = dichNews() ? dich.photos.filter(p => p.id).map(p => p.id) : [];
-    const graphic = !dichNews() && dich.graphic ? dich.graphic.id : '';
-    await dichPost({post:{raw:dich.post.raw, ...(photos.length ? {photos} : {}), ...(graphic ? {graphic} : {})}},
-                   photos.length || graphic ? 120000 : 30000);
+    await dichPost({post:{raw:dich.post.raw, ...(photos.length ? {photos} : {})}}, photos.length ? 120000 : 30000);
     share.state.tg = 'done';
     haptic('success');
-    showToastSafe(graphic ? 'Nel bot: la grafica con il testo sotto.'
-      : photos.length ? `Nel bot: Telegram con ${photos.length === 1 ? 'la foto' : `${photos.length} foto`}.` : 'Nel bot: Telegram.');
+    showToastSafe(photos.length ? `Nel bot: Telegram con ${photos.length === 1 ? 'la foto' : `${photos.length} foto`}.` : 'Nel bot: Telegram.');
     shareAfter();                                               // fatti tutti i tasti: si chiude
   } catch (error) {
     share.state.tg = '';
