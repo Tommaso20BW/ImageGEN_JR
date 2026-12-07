@@ -79,7 +79,7 @@ function buildPayload(ghost=false) {
   if (kind === 'jr' && jrb.style === 'blur') {
     if (!jrb.cards.length) throw new Error('Carica almeno una foto.');
     return {v:1, action:'render', session, data:{
-      kind:'jr', style:'blur', color:jrColor,
+      kind:'jr', style:'blur', color:jrColor, ...jrShadePayload(),
       background_id:jrb.bg || jrb.cards[0].id,
       cards:jrb.cards.map(c => ({photo_id:c.id, x:+c.x.toFixed(5), y:+c.y.toFixed(5), w:+c.w.toFixed(5)}))
     }};
@@ -88,14 +88,14 @@ function buildPayload(ghost=false) {
     if (!photoId) throw new Error('Scegli una foto.');
     if (!jrb.title.trim()) throw new Error('Scrivi il titolo.');
     return {v:1, action:'render', session, data:{
-      kind:'jr', style:'title', color:jrColor, title:jrb.title.trim(), title_color:jrb.tcolor,
+      kind:'jr', style:'title', color:jrColor, title:jrb.title.trim(), title_color:jrb.tcolor, ...jrShadePayload(),
       photo_id:photoId, frame:photoFrameData()
     }};
   }
   if (kind === 'jr') {
     if (!photoId) throw new Error('Scegli una foto.');
     return {v:1, action:'render', session, data:{
-      kind:'jr', color:jrColor, photo_id:photoId, ratio:jrb.ratio,
+      kind:'jr', color:jrColor, photo_id:photoId, ratio:jrb.ratio, ...jrShadePayload(),
       frame:photoFrameData()
     }};
   }

@@ -639,6 +639,9 @@ def _build_state(envelope, catalog, now, expected_session):
             jr_data = {'kind': 'jr', 'style': 'classic', 'color': color, 'ratio': ratio,
                        'photo_id': _photo_id(incoming.get('photo_id')),
                        'frame': _frame(incoming.get('frame'))}
+        shade = photo_jr.clean_shade(incoming.get('shade'))
+        if shade:
+            jr_data['shade'] = shade            # ombra dell'angolo dietro al logo (regolatore Ombra)
         return {
             'id': uuid.uuid4().hex[:10],
             'data': jr_data,

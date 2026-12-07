@@ -335,6 +335,36 @@ def collage_crop(photo_size, cell_px, px, py, z):
     return (100 - w) * px, (100 - h) * py, w, h
 
 
+# Ombra dell'angolo (regolatore "Ombra" nella Mini App, 0-1): l'angolo in alto a destra si scurisce
+# dolcemente dietro al logo, così risalta sulle foto chiare. Stesso disegno nell'editor (07-foto-post.js).
+SHADE_W, SHADE_H = 460, 380     # riquadro dell'ombra in px design, ancorato in alto a destra
+SHADE_MAX = .62                 # nero all'angolo con il regolatore al massimo
+
+
+def clean_shade(value):
+    """Forza dell'ombra 0-1 (due decimali); niente o valori strani = 0."""
+    try:
+        v = float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return round(max(0.0, min(1.0, v)), 2) if math.isfinite(v) else 0.0
+
+
+def shade_css(shade):
+    """Sfumatura radiale dall'angolo: nera all'angolo, svanisce del tutto verso il centro."""
+    a = SHADE_MAX * clean_shade(shade)
+    stops = ((0, 1), (22, .78), (45, .45), (70, .16), (100, 0))
+    return ('radial-gradient(ellipse 100% 100% at 100% 0%,'
+            + ','.join(f'rgba(0,0,0,{a * k:.3f}) {p}%' for p, k in stops) + ')')
+
+
+def _shade(shade):
+    if clean_shade(shade) <= 0:
+        return ''
+    return (f'<div style="position:absolute;right:0;top:0;width:{SHADE_W}px;height:{SHADE_H}px;'
+            f'background:{shade_css(shade)}"></div>')
+
+
 def _collage(cells):
     """Riquadri con foto che li riempiono. cells = [(byte, {'x','y','w','h','px','py','z'})]."""
     html = []
@@ -374,7 +404,7 @@ def _blur(background, cards):
 
 
 def build_html(*, color, photo=None, frame=None, style='classic', background=None, cards=(), cells=(),
-               ratio=DEFAULT_RATIO, title='', title_color=TITLE_COLOR, **_):
+               ratio=DEFAULT_RATIO, title='', title_color=TITLE_COLOR, shade=0, **_):
     if style != 'classic':
         ratio = DEFAULT_RATIO          # Sfocata e Collage restano 3:4
     page = page_size(ratio)
@@ -398,12 +428,14 @@ img{{position:absolute}}
 {css}
 </style></head><body>
 {body}
+{_shade(shade)}
 {_logo(color)}
 </body></html>'''
 
 
 def render(ghost=False, **kwargs):
     if ghost:
+        kwargs['shade'] = 0             # l'ombra nell'editor la disegna la Mini App, dal vivo
         kwargs['photo'] = None
         kwargs['background'] = None
         kwargs['cells'] = ()

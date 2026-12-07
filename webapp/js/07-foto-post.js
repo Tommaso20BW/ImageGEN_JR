@@ -71,7 +71,7 @@ function fitPhotoFrame() {
   const dial = $('rotDial');
   const pos = $('iqcPos');              // Commento IG: Sopra / Centro / Sotto sotto la foto
   const free = stage.getBoundingClientRect().bottom - frame.getBoundingClientRect().top - 34 - (dial && !dial.hidden ? dial.offsetHeight + 8 : 0)
-    - (pos && !pos.hidden ? pos.offsetHeight + 10 : 0);
+    - (pos && !pos.hidden ? pos.offsetHeight + 10 : 0) - jrShadeSpace('jrShadeARow');
   const [pw, ph] = photoDims();
   frame.style.aspectRatio = `${pw} / ${ph}`;
   // Minimo basso: sugli schermi piccoli si rimpicciolisce la foto, non finisce la rotella sotto il pulsante.
@@ -84,6 +84,7 @@ function fitPhotoFrame() {
 const FREE_ZOOM_MIN = .5, FREE_KEEP = .2;   // come FREE_ZOOM_MIN / FREE_KEEP in starting_xi.py
 
 function layoutPhoto() {
+  jrShadePaint();          // anche la riga Ombra conta nello spazio lasciato alla foto
   rotDialShow();           // prima: la rotella visibile conta nello spazio lasciato alla foto
   fitPhotoFrame();
   if (!photoState.w) return;
@@ -281,7 +282,8 @@ async function swapDynamicGhost(slot, img, stillValid) {
 async function updatePhotoOverlay() {
   const overlay = $('photoOverlay'), frame = $('photoFrame');
   if (!directBase || !session) return;
-  overlay.classList.add('ghost');
+  overlay.classList.toggle('ghost', kind !== 'jr');     // Post: logo pieno, per capire come risalta
+  jrShadePaint();
   // La sagoma è sempre 3:4, larga come la pagina e ancorata in alto: in un altro formato viene
   // tagliata (o lascia vuoto sotto) e il logo resta in alto a destra senza deformarsi.
   overlay.style.height = kind === 'jr' ? 'auto' : '';
@@ -429,7 +431,46 @@ function snapShow(frame, [sx, sy]) {
 }
 function snapClear(frame) { frame.classList.remove('snap-x','snap-y'); }
 
+/* Ombra dell'angolo (Post): regolatore 0-100 sotto l'editor; l'angolo in alto a destra si scurisce
+   dal vivo dietro al logo. Stesso disegno del servizio (graphics/photo_jr.py: SHADE_W/H, SHADE_MAX, shade_css). */
+const JR_SHADE = {w:460, h:380, max:.62, stops:[[0,1],[22,.78],[45,.45],[70,.16],[100,0]]};
+// Interruttore Ombra (spento all'inizio); acceso, accanto compare il regolatore di quanto è scuro.
+// Interruttore Ombra (spento all'inizio); acceso, accanto compare il regolatore di quanto è scuro.
+const jrShadePayload = () => jrb.shadeOn ? {shade:jrb.shade / 100} : {};
+function jrShadeCss(v) {
+  const a = JR_SHADE.max * v / 100;
+  return `radial-gradient(ellipse 100% 100% at 100% 0%,${JR_SHADE.stops.map(([p,k]) => `rgba(0,0,0,${(a * k).toFixed(3)}) ${p}%`).join(',')})`;
+}
+function jrShadePaint() {
+  const on = kind === 'jr';
+  document.querySelectorAll('.photo-frame .jr-shade').forEach(el => {
+    el.hidden = !on || !jrb.shadeOn;
+    if (el.hidden) return;
+    Object.assign(el.style,{width:`${JR_SHADE.w / 10.8}%`, aspectRatio:`${JR_SHADE.w} / ${JR_SHADE.h}`, background:jrShadeCss(jrb.shade)});
+  });
+  [['jrShadeA', on && jrb.style !== 'collage'], ['jrShadeB', on]].forEach(([id, show]) => {
+    const row = $(id + 'Row');
+    row.hidden = !show;
+    row.classList.toggle('selected', jrb.shadeOn);
+    $(id + 'On').setAttribute('aria-checked', jrb.shadeOn ? 'true' : 'false');
+    $(id).hidden = !jrb.shadeOn;
+    $(id).value = jrb.shade;
+  });
+}
+// Spazio della riga Ombra sotto l'editor: la foto si rimpicciolisce, la pagina non scorre.
+const jrShadeSpace = id => { const r = $(id); return r && !r.hidden ? r.offsetHeight + 8 : 0; };
+function initJrShade() {
+  ['jrShadeA','jrShadeB'].forEach(id => {
+    $(id + 'On').addEventListener('click',() => { haptic('select'); jrb.shadeOn = !jrb.shadeOn; jrShadePaint(); });
+    $(id).addEventListener('input',e => {
+      jrb.shade = Math.max(5, Math.min(100, Math.round(Number(e.target.value) || 50)));
+      jrShadePaint();
+    });
+  });
+}
+
 function initPhotoEditor() {
+  initJrShade();
   const frame = $('photoFrame');
   const pointers = new Map();
   let last = null;
@@ -605,7 +646,7 @@ function jrbAutoLayout() {
 function fitJrbFrame() {
   const frame = $('jrbFrame');
   if (!frame.offsetParent) return;
-  const free = $('stage').getBoundingClientRect().bottom - frame.getBoundingClientRect().top - 90;
+  const free = $('stage').getBoundingClientRect().bottom - frame.getBoundingClientRect().top - 90 - jrShadeSpace('jrShadeBRow');
   frame.style.maxWidth = 'none';
   frame.style.width = `${Math.floor(Math.max(200, Math.min(frame.parentElement.clientWidth, free * .75)))}px`;
 }
@@ -645,6 +686,7 @@ function renderJrb() {
     el.classList.toggle('sel', i === jrb.sel);
   });
   jrLogoSrc($('jrbOverlay'),'white');
+  jrShadePaint();
   const sel = jrb.cards[jrb.sel];
   $('jrbScale').textContent = sel ? `${Math.round(sel.w / sel.base * 100)}%` : '—';
   $('jrbMinus').disabled = !sel || sel.w <= JRB_W[0] + 1e-6;
@@ -1565,7 +1607,7 @@ function jrcDoneClick() {
 async function jrTitleGhost(overlay) {
   let body;
   try { body = JSON.stringify(buildPayload(true)); } catch (_) { overlay.style.visibility = 'hidden'; return; }
-  const key = body.replace(/"frame":\{[^}]*\}/, '');
+  const key = body.replace(/"frame":\{[^}]*\}/, '').replace(/"shade":[\d.]+,?/, '');   // l'ombra la disegna l'editor
   if (key === jrtGhostKey && jrtGhostUrl) { overlay.src = jrtGhostUrl; overlay.style.visibility = ''; return; }
   jrtGhostKey = key;
   overlay.style.visibility = 'hidden';

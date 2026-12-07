@@ -120,6 +120,14 @@
 .photo-frame img{position:absolute;max-width:none;pointer-events:none;-webkit-user-drag:none}
 .photo-frame .overlay{left:0;top:0;width:100%;height:100%}
 .photo-frame .overlay.ghost{opacity:.72}
+/* Post: ombra dell'angolo dietro al logo (regolatore Ombra), tra la foto e il logo */
+.photo-frame .jr-shade{position:absolute;right:0;top:0;pointer-events:none}
+.photo-frame .jr-shade[hidden]{display:none}
+.jr-shade-row{width:100%;max-width:380px;min-height:40px;margin:8px auto 0;padding:0 4px;display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700}
+.jr-shade-row[hidden]{display:none}
+.jr-shade-row input{flex:1;min-width:0;accent-color:var(--accent)}
+.jr-shade-row input[hidden]{display:none}
+.jr-shade-sw{margin-left:auto;flex:none;display:flex;padding:6px 0;background:none;border:0;outline:none;-webkit-tap-highlight-color:transparent}
 /* Linee guida 3+3 negli editor foto: solo per centrare, non finiscono nella grafica. */
 .guides{position:absolute;inset:0;pointer-events:none;z-index:4}
 .guides i{position:absolute;background:rgba(255,255,255,.62);box-shadow:0 0 0 .5px rgba(0,0,0,.28)}
@@ -219,21 +227,21 @@ body.live .brand-btn{pointer-events:none}
 .reveal-in>*{transform:translateY(-4px);transition:transform .18s var(--ease-exit)}
 .reveal.open .reveal-in>*{transform:none;transition:transform .26s var(--ease-out) .04s}
 /* Interruttore ON/OFF stile iOS: il cursore si allunga alla pressione e scatta con molla. */
-.opt .sw{
+.opt .sw,.jr-shade-sw .sw{
   margin-left:auto;flex:none;width:48px;height:28px;border-radius:999px;
   background:var(--surface2);border:1px solid var(--line);position:relative;
   transition:background-color .15s ease,border-color .15s ease;
 }
-.opt .sw::after{
+.opt .sw::after,.jr-shade-sw .sw::after{
   content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:999px;
   background:#FFFFFF;
   box-shadow:0 1px 3px rgba(17,17,19,.22),0 0 0 .5px rgba(17,17,19,.06);
   transition:transform .26s var(--spring-soft),width .28s var(--ease-out),background-color .15s ease;
 }
-.opt:active .sw::after{width:23px}
-.opt.selected .sw{background:var(--accent);border-color:var(--accent)}
-.opt.selected .sw::after{transform:translateX(20px);background:var(--accent-ink)}
-.opt.selected:active .sw::after{transform:translateX(17px)}
+.opt:active .sw::after,.jr-shade-sw:active .sw::after{width:23px}
+.opt.selected .sw,.jr-shade-sw[aria-checked="true"] .sw{background:var(--accent);border-color:var(--accent)}
+.opt.selected .sw::after,.jr-shade-sw[aria-checked="true"] .sw::after{transform:translateX(20px);background:var(--accent-ink)}
+.opt.selected:active .sw::after,.jr-shade-sw[aria-checked="true"]:active .sw::after{transform:translateX(17px)}
 /* The toggle row should never acquire the glowing selection ring. */
 #pensToggle.selected,#etToggle.selected,#bdoVintage.selected{box-shadow:var(--shadow-soft);border-color:var(--line);background:var(--surface)}
 #pensToggle.selected .opt-label,#etToggle.selected .opt-label,#bdoVintage.selected .opt-label{color:var(--text)}

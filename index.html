@@ -819,8 +819,14 @@
             <div id="jrbFrame" class="photo-frame">
               <img id="jrbBg" class="bg" alt="">
               <div id="jrbCards"></div>
+              <div class="jr-shade" hidden></div>
               <img id="jrbOverlay" class="overlay" alt="">
               <div class="guides" aria-hidden="true"><i class="v" style="left:25%"></i><i class="v mid" style="left:50%"></i><i class="v" style="left:75%"></i><i class="h" style="top:25%"></i><i class="h mid" style="top:50%"></i><i class="h" style="top:75%"></i></div>
+            </div>
+            <div id="jrShadeBRow" class="jr-shade-row" hidden>
+              <span>Ombra</span>
+              <input id="jrShadeB" type="range" min="5" max="100" step="1" value="50" aria-label="Quanto è scuro l'angolo dietro al logo" hidden>
+              <button id="jrShadeBOn" class="jr-shade-sw" type="button" role="switch" aria-checked="false" aria-label="Ombra dell'angolo dietro al logo"><span class="sw" aria-hidden="true"></span></button>
             </div>
             <div class="jrb-tools">
               <div class="lay-size" role="group" aria-label="Grandezza foto">
@@ -886,6 +892,7 @@
             <p id="photoLead" class="lead">Trascina la foto per spostarla, due dita per lo zoom.</p>
             <div id="photoFrame" class="photo-frame">
               <img id="photoImg" alt="" hidden>
+              <div class="jr-shade" hidden></div>
               <img id="photoOverlay" class="overlay" alt="">
               <div id="photoEmpty" class="empty" aria-label="Nessuna foto"></div>
               <div class="guides" aria-hidden="true"><i class="v" style="left:25%"></i><i class="v mid" style="left:50%"></i><i class="v" style="left:75%"></i><i class="h" style="top:25%"></i><i class="h mid" style="top:50%"></i><i class="h" style="top:75%"></i></div>
@@ -894,6 +901,11 @@
             <div id="rotDial" class="rot-dial" hidden>
               <button id="rotVal" class="rot-val" type="button" aria-label="Rotazione (tocca per tornare a 0°)">0°</button>
               <div class="rot-track" aria-hidden="true"><div id="rotTicks" class="rot-ticks"></div><i class="rot-needle"></i></div>
+            </div>
+            <div id="jrShadeARow" class="jr-shade-row" hidden>
+              <span>Ombra</span>
+              <input id="jrShadeA" type="range" min="5" max="100" step="1" value="50" aria-label="Quanto è scuro l'angolo dietro al logo" hidden>
+              <button id="jrShadeAOn" class="jr-shade-sw" type="button" role="switch" aria-checked="false" aria-label="Ombra dell'angolo dietro al logo"><span class="sw" aria-hidden="true"></span></button>
             </div>
             <input id="photoFile" type="file" accept="image/*" hidden>
             <div id="photoSummary" class="hint" style="text-align:center"></div>
