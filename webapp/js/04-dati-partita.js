@@ -98,6 +98,7 @@ function validateCurrent() {
   if (step === 'rincontent') {
     if (!$('rinName').value.trim()) { showError('Scrivi il nome.'); return false; }
     if (!/^\d{4}$/.test($('rinYear').value.trim())) { showError("Scrivi l'anno con 4 cifre."); return false; }
+    if (!natCheck('rinNation')) return false;
   }
   if (step === 'igcontent') {
     if (igb.uploading) { showError('Attendi il caricamento della foto.'); return false; }

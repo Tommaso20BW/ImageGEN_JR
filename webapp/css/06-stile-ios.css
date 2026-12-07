@@ -593,3 +593,4 @@ html[data-theme="dark"] .ig-pop .mod-sh{background:#2C2C2E}
 .sub-next svg{flex:none;color:var(--danger)}
 .sub-next b{font-weight:800}
 .sub-next.done{color:var(--ok);font-weight:800}
+.nat-flag{flex:none;font-size:20px;line-height:1;font-weight:400}

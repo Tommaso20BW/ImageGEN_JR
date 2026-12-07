@@ -45,7 +45,7 @@ function buildPayload(ghost=false) {
     const name = $('rinName').value.trim(), year = $('rinYear').value.trim();
     if (!name) throw new Error('Scrivi il nome.');
     if (!/^\d{4}$/.test(year)) throw new Error("Scrivi l'anno con 4 cifre.");
-    return {v:1, action:'render', session, data:{kind:'rin', name, year}};
+    return {v:1, action:'render', session, data:{kind:'rin', name, year, ...natPayload('rinNation')}};
   }
   if (kind === 'igbn') {
     const text = $('igText').value.trim();

@@ -131,6 +131,13 @@ class PayloadTest(unittest.TestCase):
             'frame': {'x': .9, 'y': 0, 'zoom': 1.2}}}
         d = webapp_payload.parse_webapp_request(env, None, 0, 's1')['data']
         self.assertEqual((d['surname'], d['name'], d['frame']['x']), ('ZHEGROVA', 'EDON', .9))
+        self.assertNotIn('nation', d)                                   # vuota: la trova l'app
+        env['data']['nation'] = 'kosovo'
+        self.assertEqual(webapp_payload.parse_webapp_request(env, None, 0, 's1')['data']['nation'], 'Kosovo')
+        env['data']['nation'] = 'Narnia'
+        with self.assertRaises(ValueError):
+            webapp_payload.parse_webapp_request(env, None, 0, 's1')
+        env['data']['nation'] = ''
         env['data']['surname'] = ''
         with self.assertRaises(ValueError):
             webapp_payload.parse_webapp_request(env, None, 0, 's1')

@@ -437,16 +437,34 @@ def _roster_name(text):
         return shown
 
 
-def _player_icon(name):
-    """Faccia del giocatore nel JR Pack, altrimenti la bandiera della nazionale, altrimenti niente."""
-    face = _face(name)
-    if face:
-        return face
+def _chosen_nation(data):
+    """Codice della nazionalità scelta a mano nella Mini App (es. 'AR'), o None."""
+    if not data or not data.get('nation'):
+        return None
+    try:
+        from graphics import convocati
+        return convocati.nation(data['nation'])[0].upper()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _nation_code(name, data=None):
+    """Nazionalità per la bandiera del testo: quella scelta a mano, altrimenti da Wikidata."""
+    chosen = _chosen_nation(data)
+    if chosen:
+        return chosen
     try:
         from graphics import compleanno
-        return flag(compleanno.nationality(name))
-    except Exception:  # noqa: BLE001
-        return ''
+        return compleanno.nationality(name)
+    except Exception:  # noqa: BLE001 - senza rete niente bandiera
+        return None
+
+
+def _player_icon(name, data=None):
+    """Bandiera scelta a mano, altrimenti faccia del giocatore nel JR Pack, altrimenti la bandiera
+    della nazionale, altrimenti niente."""
+    face = '' if _chosen_nation(data) else _face(name)
+    return face or flag(_nation_code(name, data))
 
 
 def _bday_caption(data):
@@ -455,16 +473,8 @@ def _bday_caption(data):
     if not name:
         return ''
     prep = 'ad' if name[:1].lower() == 'a' else 'a'
-    face = _face(name)
-    if face:
-        icons = face + E_CAKE
-    else:
-        try:
-            from graphics import compleanno
-            code = compleanno.nationality(name)
-        except Exception:  # noqa: BLE001 - senza rete si manda senza bandiera
-            code = None
-        icons = E_CAKE + flag(code)
+    face = '' if _chosen_nation(data) else _face(name)       # nazionalità scelta: torta e bandiera
+    icons = face + E_CAKE if face else E_CAKE + flag(_nation_code(name, data))
     return f"{icons} Tanti auguri {prep} <b>{html.escape(name)}!</b>"
 
 
@@ -516,7 +526,7 @@ def _other_caption(data):
         return _from_template('af', giocatore=html.escape(_who(data)))
     if kind == 'rin':
         name = _roster_name(data.get('name'))
-        return _from_template('rin', bandiera=_player_icon(name), giocatore=esc(name), anno=esc(data.get('year')))
+        return _from_template('rin', bandiera=_player_icon(name, data), giocatore=esc(name), anno=esc(data.get('year')))
     if kind == 'free':
         return html.escape(str(data.get('caption') or '').strip())      # testo scritto a mano, o niente
     if kind == 'table':
@@ -651,11 +661,10 @@ def _x_template(kind, **values):
     return re.sub(r'\{(\w+)\}', lambda m: values.get(m.group(1).lower(), m.group(0)), text).strip()
 
 
-def _nation_flag(name):
-    """Bandiera normale della nazionale del giocatore ('' se non si sa)."""
+def _nation_flag(name, data=None):
+    """Bandiera normale della nazionale del giocatore: scelta a mano o da Wikidata ('' se non si sa)."""
     try:
-        from graphics import compleanno
-        return plain(flag(compleanno.nationality(name)))
+        return plain(flag(_nation_code(name, data)))
     except Exception:  # noqa: BLE001 - senza rete niente bandiera
         return ''
 
@@ -704,15 +713,15 @@ def _x_other(data):
         name = _person_name(data.get('player') or data.get('name'))
         if not name:
             return ''
-        return f"🎂{_nation_flag(name)} Tanti auguri {'ad' if name[:1].lower() == 'a' else 'a'} {x_person(name)}!"
+        return f"🎂{_nation_flag(name, data)} Tanti auguri {'ad' if name[:1].lower() == 'a' else 'a'} {x_person(name)}!"
     if kind == 'motm':
         return _x_template('motm', hashtag=html.unescape(_motm_tag(data)), giocatore=x_person(_who(data)))
     if kind == 'af':
         # ✅🇧🇷 HERE WE GO: #Neto alla #Juventus.
-        return _x_template('af', bandiera=_nation_flag(_who(data)), giocatore=x_person(_who(data)))
+        return _x_template('af', bandiera=_nation_flag(_who(data), data), giocatore=x_person(_who(data)))
     if kind == 'rin':
         name = _roster_name(data.get('name'))
-        return _x_template('rin', bandiera=_nation_flag(name), giocatore=x_person(name),
+        return _x_template('rin', bandiera=_nation_flag(name, data), giocatore=x_person(name),
                            anno=str(data.get('year') or ''))
     if kind == 'conv':
         return _x_template('conv')

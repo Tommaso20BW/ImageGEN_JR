@@ -197,6 +197,16 @@ def _subs(catalog, value, competition=''):
     return pairs
 
 
+
+def _nation(incoming):
+    """Nazionalità scelta a mano per la bandiera del testo: {'nation': 'Argentina'} o {} se vuota."""
+    text = str(incoming.get('nation') or '').strip()[:40]
+    if not text:
+        return {}
+    from graphics import convocati
+    return {'nation': convocati.nation(text)[1]}
+
+
 def _photo_id(value):
     value = str(value or '')
     if not re.fullmatch(r'[0-9a-f]{16}', value):
@@ -471,7 +481,7 @@ def _build_state(envelope, catalog, now, expected_session):
             raise ValueError("Scrivi l'anno con 4 cifre.")
         return {
             'id': uuid.uuid4().hex[:10],
-            'data': {'kind': 'rin', 'name': name, 'year': year},
+            'data': {'kind': 'rin', 'name': name, 'year': year, **_nation(incoming)},
             'status': 'ready',
             'updated': now,
             'source': 'webapp-direct',
@@ -503,7 +513,7 @@ def _build_state(envelope, catalog, now, expected_session):
             'id': uuid.uuid4().hex[:10],
             'data': {'kind': 'bday', 'player': name, 'photo': photo, 'name': label,
                      'birth': born.isoformat(), 'age': age, 'frame': compleanno.clean_frame(incoming.get('frame')),
-                     **({'photo_id': photo_id} if photo_id else {})},
+                     **({'photo_id': photo_id} if photo_id else {}), **_nation(incoming)},
             'status': 'ready',
             'updated': now,
             'source': 'webapp-direct',
@@ -519,7 +529,7 @@ def _build_state(envelope, catalog, now, expected_session):
             'id': uuid.uuid4().hex[:10],
             'data': {'kind': 'bdold', 'name': label, 'photo_id': _photo_id(incoming.get('photo_id')),
                      'frame': compleanno.clean_frame(incoming.get('frame')),
-                     'vintage': incoming.get('vintage') is not False},
+                     'vintage': incoming.get('vintage') is not False, **_nation(incoming)},
             'status': 'ready',
             'updated': now,
             'source': 'webapp-direct',
@@ -571,7 +581,8 @@ def _build_state(envelope, catalog, now, expected_session):
         return {
             'id': uuid.uuid4().hex[:10],
             'data': {'kind': 'af', 'surname': surname, 'name': af.M.clean_text(incoming.get('name'), af.NAME_MAX),
-                     'photo_id': _photo_id(incoming.get('photo_id')), 'frame': af.clean_frame(incoming.get('frame'))},
+                     'photo_id': _photo_id(incoming.get('photo_id')), 'frame': af.clean_frame(incoming.get('frame')),
+                     **_nation(incoming)},
             'status': 'ready',
             'updated': now,
             'source': 'webapp-direct',

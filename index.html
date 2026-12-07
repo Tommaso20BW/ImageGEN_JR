@@ -353,7 +353,9 @@
             <div class="ios-list">
               <label class="ios-row"><span>Nome</span><input id="rinName" class="ios-in" maxlength="16" autocapitalize="characters" spellcheck="false" placeholder="N.GONZALEZ" style="text-transform:uppercase"></label>
               <label class="ios-row"><span>Anno</span><input id="rinYear" class="ios-in" inputmode="numeric" maxlength="4" placeholder="2030"></label>
+              <label class="ios-row"><span>Nazionalità</span><input id="rinNation" class="ios-in" list="natList" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Automatica"><b id="rinNationFlag" class="nat-flag"></b></label>
             </div>
+            <p class="hint">Nazionalità: la bandiera del testo. Vuota la trova l'app.</p>
           </section>
 
           <section class="screen" data-screen="bdmode">
@@ -395,7 +397,9 @@
               <label class="ios-row"><span>Nome</span><input id="bdName" class="ios-in" maxlength="28" autocapitalize="characters" spellcheck="false" placeholder="KENAN YILDIZ" style="text-transform:uppercase"></label>
               <label class="ios-row"><span>Nato il</span><input id="bdBirth" class="ios-in" type="date"></label>
               <label class="ios-row"><span>Anni</span><input id="bdAge" class="ios-in" inputmode="numeric" maxlength="2" placeholder="21"></label>
+              <label class="ios-row"><span>Nazionalità</span><input id="bdNation" class="ios-in" list="natList" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Automatica"><b id="bdNationFlag" class="nat-flag"></b></label>
             </div>
+            <p class="hint">Nazionalità: la bandiera del testo. Vuota la trova l'app.</p>
             <div id="bdEmoBox" hidden>
               <div class="ios-list bd-emo-list">
                 <button id="bdEmoRow" class="ios-row bd-emo-row" type="button"><span>Emoji</span><span id="bdEmoVal" class="bd-emo-val"></span><span class="sp-chev">›</span></button>
@@ -414,9 +418,10 @@
           <section class="screen" data-screen="bdoname">
             <div class="eyebrow">Compleanno · Ex bianconero</div>
             <h1>Nome</h1>
-            <p class="lead">Va in oro sopra HAPPY BIRTHDAY.</p>
+            <p class="lead">Va in oro sopra HAPPY BIRTHDAY. Nazionalità: la bandiera del testo (vuota la trova l'app).</p>
             <div class="ios-list">
               <label class="ios-row"><span>Nome</span><input id="bdoName" class="ios-in" maxlength="28" autocapitalize="characters" spellcheck="false" placeholder="ALESSANDRO DEL PIERO" style="text-transform:uppercase"></label>
+              <label class="ios-row"><span>Nazionalità</span><input id="bdoNation" class="ios-in" list="natList" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Automatica"><b id="bdoNationFlag" class="nat-flag"></b></label>
             </div>
             <button id="bdoVintage" class="opt" type="button" role="checkbox" aria-checked="false" style="margin-top:14px">
               <span class="opt-label">Filtro d'epoca</span><span class="sw" aria-hidden="true"></span>
@@ -471,7 +476,9 @@
             <div class="ios-list">
               <label class="ios-row"><span>Nome</span><input id="afName" class="ios-in" maxlength="16" autocapitalize="characters" spellcheck="false" placeholder="KERIM" style="text-transform:uppercase"></label>
               <label class="ios-row"><span>Cognome</span><input id="afSurname" class="ios-in" maxlength="14" autocapitalize="characters" spellcheck="false" placeholder="ALAJBEGOVIĆ" style="text-transform:uppercase"></label>
+              <label class="ios-row"><span>Nazionalità</span><input id="afNation" class="ios-in" list="natList" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Automatica"><b id="afNationFlag" class="nat-flag"></b></label>
             </div>
+            <p class="hint">Nazionalità: la bandiera del testo. Vuota la trova l'app.</p>
           </section>
 
           <section class="screen fr-screen" data-screen="fredit">
@@ -1117,11 +1124,12 @@
     </div>
     <div class="ia-btns"><button id="askCancel" type="button">Annulla</button><button class="ia-main" type="submit">OK</button></div>
   </form>
+  <datalist id="natList"></datalist>
 </div>
 <script>
   // Codice della Mini App (webapp/js): file caricati in ordine, con la versione della pagina.
   (function () { var v = (new URLSearchParams(location.search).get('v') || Date.now());
-    ['01-base.js', '02-navigazione.js', '03-home-squadre.js', '04-dati-partita.js', '05-impostazioni.js', '05b-emoji.js', '06-calendario-liste.js', '07-foto-post.js', '08-fasi-foto.js', '09-rete.js', '09-nazionale.js', '09b-compleanno.js', '14-editor.js', '10-avvio.js', '11-invii.js', '12-citazione.js', '13-convocati.js', '15-dichiarazioni.js', '16-cambio.js'].forEach(function (f) {
+    ['01-base.js', '02-navigazione.js', '03-home-squadre.js', '04-dati-partita.js', '05-impostazioni.js', '05b-emoji.js', '06-calendario-liste.js', '07-foto-post.js', '08-fasi-foto.js', '09-rete.js', '09-nazionale.js', '09c-nazionalita.js', '09b-compleanno.js', '14-editor.js', '10-avvio.js', '11-invii.js', '12-citazione.js', '13-convocati.js', '15-dichiarazioni.js', '16-cambio.js'].forEach(function (f) {
       document.write('<script src="webapp/js/' + f + '?v=' + v + '"><\/script>'); }); })();
 </script>
 </body>

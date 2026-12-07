@@ -184,7 +184,7 @@ function bdoPayload() {
   if (!name) throw new Error('Scrivi il nome.');
   if (!bdo.id) throw new Error('Carica la foto.');
   return {v:1, action:'render', session, data:{kind:'bdold', name, photo_id:bdo.id, frame:{...bd.frame},
-    vintage:!!bdo.vintage}};
+    vintage:!!bdo.vintage, ...natPayload('bdoNation')}};
 }
 
 /* Man of the Match: partita scelta dal calendario (squadre e campionato compilati da soli, sempre
@@ -269,7 +269,7 @@ function afPayload() {
   if (!surname) throw new Error('Scrivi il cognome.');
   if (!bdo.id) throw new Error('Carica la foto.');
   return {v:1, action:'render', session, data:{kind:'af', surname:surname.toUpperCase(),
-    name:$('afName').value.trim().toUpperCase(), photo_id:bdo.id, frame:{...bd.frame}}};
+    name:$('afName').value.trim().toUpperCase(), photo_id:bdo.id, frame:{...bd.frame}, ...natPayload('afNation')}};
 }
 
 function bdRender() {
@@ -518,6 +518,9 @@ function bdValidate(step) {
   if (step === 'bdphoto' && !bdPhotoOf(bd.photo)) { showError('Tocca una foto.'); return false; }
   if (step === 'bdmode' && !bd.mode) { showError('Scegli il tipo.'); return false; }
   if (step === 'bdoname' && !$('bdoName').value.trim()) { showError('Scrivi il nome.'); return false; }
+  if (step === 'bdoname' && !natCheck('bdoNation')) return false;
+  if (step === 'bdinfo' && !natCheck('bdNation')) return false;
+  if (step === 'afinfo' && !natCheck('afNation')) return false;
   if (step === 'potminfo') {
     if (!$('potmSurname').value.trim()) { showError('Scrivi il cognome.'); return false; }
     if (!potmSel.size) { showError('Scegli il mese.'); return false; }
@@ -573,20 +576,21 @@ function bdPayload() {
     if (!name) throw new Error('Scrivi il nome.');
     if (!birth) throw new Error('Scrivi la data di nascita.');
     return {v:1, action:'render', session, data:{kind:'bday', photo_id:bdo.id, name, birth,
-      age:$('bdAge').value.trim(), frame:{...bd.frame}}};
+      age:$('bdAge').value.trim(), frame:{...bd.frame}, ...natPayload('bdNation')}};
   }
   if (!bd.player) throw new Error('Scegli il giocatore.');
   if (!bdPhotoOf(bd.photo)) throw new Error('Scegli la foto.');
   if (!name) throw new Error('Scrivi il nome.');
   if (!birth) throw new Error('Scrivi la data di nascita.');
   return {v:1, action:'render', session, data:{kind:'bday', player:bd.player, photo:bd.photo, name, birth,
-    age:$('bdAge').value.trim(), frame:{...bd.frame}}};
+    age:$('bdAge').value.trim(), frame:{...bd.frame}, ...natPayload('bdNation')}};
 }
 
 function bdReset() {
   Object.assign(bd,{mode:'', manual:false, player:'', photos:[], photo:'', loading:false, key:'', birth:'', frame:{x:0, y:0, zoom:1}});
   ['bdPlayerSearch','bdName','bdBirth','bdAge','bdoName',...MOTM_FIELDS,...POTM_FIELDS,...AF_FIELDS].forEach(id => { $(id).value = ''; });
   motm.key = '';
+  natReset();
   awReset();
   potmSel.clear(); potmMonthRender();
   bdClearUpload();

@@ -286,6 +286,18 @@ class BirthdayCaptionTest(unittest.TestCase):
         self.assertIn('emoji-id="5449723275628259037"', text)
         self.assertEqual(plain(text), '🎂🇮🇹 Tanti auguri ad <b>Alessandro Del Piero!</b>\n\n👉 @Juventus_Reborn')
 
+    def test_nazionalita_scelta_a_mano(self):
+        """Nazionalità scelta nella Mini App: vince su Wikidata e sulla faccia del JR Pack."""
+        with mock.patch('graphics.compleanno.nationality', return_value='IT') as wd:
+            text = caption.build({'kind': 'bdold', 'name': 'OMAR SIVORI', 'nation': 'Argentina'})
+            wd.assert_not_called()
+        self.assertEqual(plain(text), '🎂🇦🇷 Tanti auguri a <b>Omar Sivori!</b>\n\n👉 @Juventus_Reborn')
+        with mock.patch('player_emoji.manual_rows', return_value={}):
+            text = caption.build({'kind': 'bday', 'player': 'Weston McKennie', 'name': 'MCKENNIE', 'nation': 'Italia'})
+        self.assertEqual(plain(text), '🎂🇮🇹 Tanti auguri a <b>Weston McKennie!</b>\n\n👉 @Juventus_Reborn')
+        x = caption.x_text({'kind': 'af', 'name': 'KERIM', 'surname': 'ALAJBEGOVIĆ', 'nation': 'Bosnia ed Erzegovina'})
+        self.assertTrue(x.startswith('✅🇧🇦 HERE WE GO'))
+
     def test_no_network_no_flag(self):
         with mock.patch('graphics.compleanno.nationality', return_value=None):
             text = caption.build({'kind': 'bdold', 'name': 'PAVEL NEDVED'})
