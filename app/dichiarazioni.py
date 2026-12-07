@@ -474,17 +474,25 @@ def graphic_text(parts):
         rest = re.sub(r'#(\w+)', _hashtag_words, rest)
         source = ' '.join(f'{who}{rest}'.split()).strip(' :–—-,')
         break
-    return {'text': _fit_quote(text), 'source': source, 'ig': ig_version(tg[1])}
+    return {'text': _fit_quote(text), 'source': source, 'ig': ig_version(tg[1], source)}
 
 
-def ig_version(block):
-    """Descrizione del post IG con la grafica Parlato, come quella del POTM: il testo Telegram (completo)
-    senza la firma del canale, poi la firma di Instagram e #juve #juventus #cognome."""
+def ig_version(block, source=''):
+    """Descrizione del post IG con la grafica Parlato (il parlato è già nella grafica): le emoji del canale,
+    "Le parole di" + chi parla e dove, la firma di Instagram, #juve #juventus #cognome #partita."""
     import caption
-    who = next((p[3] for p in _parts(block) if p[0] == 'head' and p[3]), '')
-    tags = ['#juve', '#juventus', caption.ig_tag(who.split()[-1]) if who else '']
-    body = caption.plain(telegram_version(block, sign=False))
-    return '\n\n'.join([body, caption.IG_SIGN, ' '.join(dict.fromkeys(t for t in tags if t))])
+    head = next((p for p in _parts(block) if p[0] == 'head'), None)
+    who, lead, tags = '', '', ['#juve', '#juventus']
+    if head:
+        _, lead, _gap, who, rest = head
+        lead = caption.plain(_head_emoji(lead, who, rest, False)).strip()
+        if who:
+            tags.append(caption.ig_tag(who.split()[-1]))
+        before = _QUOTE.split(rest)[0] if _QUOTE.search(rest) else rest
+        tags += [f'#{t.lower()}' for t in re.findall(r'#(\w+)', before)]
+    line = f'Le parole di {source}' if source else caption.plain(telegram_version(block, sign=False))
+    line = f'{lead} {line}'.strip() if source else line
+    return '\n\n'.join([line, caption.IG_SIGN, ' '.join(dict.fromkeys(t for t in tags if t))])
 
 
 def convert(text, mode=None):

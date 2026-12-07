@@ -163,11 +163,14 @@ class ComeIlCanaleTest(unittest.TestCase):
         self.assertEqual({k: wolt[k] for k in ('text', 'source')},
                          {'text': 'Bella partita. Il ginocchio? Tutto a posto.',
                           'source': 'Nick Woltemade a Sky Sport dopo Juve-Udinese'})
-        ig = wolt['ig'].split('\n\n')                                        # descrizione del post IG
-        self.assertIn('Il ginocchio? Tutto a posto', ig[0])
-        self.assertNotIn('@Juventus_Reborn', ig[0])                          # firma del canale tolta
-        self.assertTrue(ig[-2].startswith('👉 @juventus_reborn |'))
-        self.assertEqual(ig[-1], '#juve #juventus #woltemade')
+        ig = wolt['ig'].split('\n\n')                                        # descrizione del post IG: corta
+        self.assertEqual(ig[0], '🇩🇪🗣️ Le parole di Nick Woltemade a Sky Sport dopo Juve-Udinese')
+        self.assertTrue(ig[1].startswith('👉 @juventus_reborn |'))
+        self.assertEqual(ig[2], '#juve #juventus #woltemade #juveudinese')
+        self.assertEqual(len(ig), 3)
+        other = g('🗣️ Comolli alla Gazzetta dello Sport: “Il progetto è chiaro”.')['ig'].split('\n\n')
+        self.assertTrue(other[0].endswith('Le parole di Damien Comolli alla Gazzetta dello Sport'))
+        self.assertEqual(other[2], '#juve #juventus #comolli')               # niente partita: niente hashtag
         self.assertEqual(g('🗣️ Yildiz a DAZN: “Sono felice”, poi ha aggiunto: “Voglio vincere tutto”.')['text'],
                          'Sono felice. Voglio vincere tutto.')                 # più pezzi: uniti
         self.assertEqual(g('🇮🇹🗣️ Spalletti in conferenza stampa pre #JuveOmonia:\nPARTITA – “Serve una grande '
