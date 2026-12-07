@@ -70,7 +70,10 @@ function fitPhotoFrame() {
   if (!frame.offsetParent) return;
   const dial = $('rotDial');
   const pos = $('iqcPos');              // Commento IG: Sopra / Centro / Sotto sotto la foto
-  const free = stage.getBoundingClientRect().bottom - frame.getBoundingClientRect().top - 34 - (dial && !dial.hidden ? dial.offsetHeight + 8 : 0)
+  const ed = edToolsOn() && !!photoState.id;     // Post: comandi Ruota/Ombra in fondo, foto al centro
+  const mt = parseFloat(frame.style.marginTop) || 0;
+  const reserve = ed && !$('photoSummary').textContent ? 12 : 34;
+  const free = stage.getBoundingClientRect().bottom - (frame.getBoundingClientRect().top - mt) - reserve - (dial && !dial.hidden ? dial.offsetHeight + 8 : 0)
     - (pos && !pos.hidden ? pos.offsetHeight + 10 : 0) - edSpace() - edSpace('shadeDialA');
   const [pw, ph] = photoDims();
   frame.style.aspectRatio = `${pw} / ${ph}`;
@@ -79,6 +82,11 @@ function fitPhotoFrame() {
   frame.style.maxWidth = 'none';
   frame.style.minWidth = '0';
   frame.style.width = `${Math.floor(width)}px`;
+  // Come su iPhone: se la foto è già larga quanto lo schermo, lo spazio in più non resta vuoto sotto
+  // i comandi: metà sopra la foto, metà tra foto e comandi (che così stanno appena sopra il pulsante).
+  const spare = ed ? Math.max(0, Math.floor((free - Math.floor(width) * ph / pw) / 2)) : 0;
+  frame.style.marginTop = spare ? `${spare}px` : '';
+  $('edTools').style.marginTop = spare ? `${12 + spare}px` : '';
 }
 
 const FREE_ZOOM_MIN = .5, FREE_KEEP = .2;   // come FREE_ZOOM_MIN / FREE_KEEP in starting_xi.py

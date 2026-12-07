@@ -366,6 +366,7 @@ body.live .brand-btn{pointer-events:none}
 .ed-tool .ed-num:not(:empty) ~ .ed-ico,.ed-tool:has(.ed-num:not(:empty)) .ed-ico{display:none}
 .screen.ed-mode .rot-dial{margin-top:2px}
 .screen.ed-mode .rot-dial .rot-val{display:none}
+.screen.ed-mode #photoSummary:empty{display:none}
 .rot-needle{position:absolute;left:50%;bottom:4px;width:2px;height:26px;margin-left:-1px;border-radius:1px;background:#f5c84c}
 /* Impostazioni › Fonti delle News */
 .nsrc-row{gap:12px}
