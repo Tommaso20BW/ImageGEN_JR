@@ -127,19 +127,19 @@ const REQUESTS = [
   {id:'xq',     kind:'xq',    icon:'xq', title:'Citazione X',  desc:'Post X: testo, account e foto (o sfondo)'},
   {id:'thq',    kind:'thq',   icon:'thq', title:'Citazione Threads', desc:'Post Threads: testo, account e foto (o sfondo)'},
   {id:'news',   kind:'dich',  phase:'news', icon:'g-news', title:'News', desc:'Testo semplice: grassetti e fonte per Telegram, hashtag e @fonte per X'},
-  {id:'dich',   kind:'dich',  icon:'dich', title:'Dichiarazioni', desc:'Testo già scritto: post per Telegram (grassetto) e X (hashtag)'},
+  {id:'dich',   kind:'dich',  icon:'dich', title:'Dichiarazioni', desc:'Testo già scritto: post per Telegram e X; con la foto anche la grafica'},
   {id:'sent',   kind:'sent',  icon:'sent', title:'Ultimi invii', desc:'Ripubblica o modifica le grafiche già inviate'},
   {id:'ita',    kind:'ita',   icon:'ita', title:'Italia',       desc:'Grafiche della Nazionale'}
 ];
-// In ordine di uso: prima della partita, durante, dopo; poi notizie, social, classifiche.
+// Notizie in cima (si usano di più); poi in ordine di uso: prima della partita, durante, dopo; social, classifiche.
 const HOME_GROUPS = [
+  {icon:'g-news', title:'Notizie',               ids:['news','dich']},
   {icon:'g-pre', title:'Pre-gara',              ids:['md','squad','pxi','xi']},
   {icon:'g-events', title:'Fasi della partita', ids:['kick','half','second','end90','full']},
   {icon:'g-play', title:'In partita',            ids:['goal','saved','sub','stats']},
   {icon:'motm', title:'Giocatori',               ids:['awards','af','rin','bday']},
   {icon:'jr', title:'Post e storie',             ids:['jr','igbn']},
   {icon:'igq', title:'Citazioni',                ids:['igq','xq','thq']},
-  {icon:'g-news', title:'Notizie',               ids:['news','dich']},
   {icon:'cal', title:'Calendario e classifiche', ids:['cal','table']},
   {icon:'ita', title:'Nazionale',                ids:['ita','conv']},
   {icon:'free', title:'Altro',                   ids:['free']}          // Ultimi invii: in Impostazioni

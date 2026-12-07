@@ -704,7 +704,8 @@ try { if (tg && tg.onEvent) { tg.onEvent('deactivated', shareLeft); tg.onEvent('
 
 // News e Dichiarazioni: X si apre direttamente con il testo (senza foto niente menu Condividi).
 function shareXText() {
-  const files = typeof dichNews === 'function' && dichNews() ? dich.photos.filter(p => p.file).map(p => p.file) : [];
+  const files = typeof dichNews !== 'function' ? [] : dichNews() ? dich.photos.filter(p => p.file).map(p => p.file)
+    : dich.graphic && dich.graphic.file ? [dich.graphic.file] : [];          // Dichiarazioni: la grafica Parlato
   if (files.length && navigator.share) {                         // News con le foto: X dal menu Condividi
     const data = {files, text:dich.post.x};
     if (!navigator.canShare || navigator.canShare(data)) {

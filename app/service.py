@@ -1697,6 +1697,15 @@ class Service:
             ids = notizie.send(self.telegram, text, [self.photos[i] for i in wanted])
             self.generated_message_ids.extend(ids)
             return {'sent': len(ids)}
+        if isinstance(envelope.get('graphic'), dict):
+            return {'graphic': self._parlato(envelope['graphic'])}
+        if post and isinstance(post.get('graphic'), str) and post['graphic']:   # Dichiarazioni con la grafica Parlato: foto con il testo sotto
+            png = self.photos.get(str(post['graphic']))
+            if png is None:
+                raise ValueError('La grafica non c’è più: rifalla.')
+            ids = dichiarazioni.send_graphic(self.telegram, post, png)
+            self.generated_message_ids.extend(ids)
+            return {'sent': len(ids)}
         if envelope.get('post'):
             ids = dichiarazioni.send(self.telegram, envelope['post'])
             self.generated_message_ids.extend(ids)     # via a fine sessione, come gli altri testi da copiare
@@ -1704,6 +1713,25 @@ class Service:
         out = dichiarazioni.convert(envelope.get('text'), envelope.get('mode'))
         out['post']['emoji'] = self._emoji_thumbs(out['post'].get('tg'))
         return out
+
+    def _parlato(self, graphic):
+        """Grafica Parlato delle Dichiarazioni: foto caricata + parlato + chi parla.
+        -> {'id' (PNG tra le foto della sessione, per l'invio), 'image' (anteprima JPEG)}."""
+        import base64
+        from PIL import Image
+        from graphics import parlato
+        photo = self.photos.get(str(graphic.get('photo') or ''))
+        if photo is None:
+            raise ValueError('La foto non c’è più: ricaricala.')
+        png = parlato.render(photo=photo, text=graphic.get('text'), source=graphic.get('source'))
+        stored = self.store_photo(png)
+        with Image.open(io.BytesIO(png)) as image:
+            small = image.convert('RGB')
+            small.thumbnail((1080, 1350))
+            out = io.BytesIO()
+            small.save(out, 'JPEG', quality=88)
+        log.info('PARLATO', 'Grafica pronta')
+        return {'id': stored['photo_id'], 'image': 'data:image/jpeg;base64,' + base64.b64encode(out.getvalue()).decode()}
 
     def _emoji_thumbs(self, html):
         """Miniature delle emoji personalizzate del testo Telegram, per l'anteprima (emoji_preview.py)."""

@@ -415,6 +415,77 @@ def render(parts):
             'limit': limit, 'over': bool(limit and x_len > limit)}
 
 
+# --- grafica (Parlato) ----------------------------------------------------------------------------
+GRAPHIC_MAX = 650                       # oltre, alla grandezza minima il parlato non entra nella grafica
+_QUOTE = re.compile(r'“([^”]*)”|"([^"]*)"')
+
+
+def _hashtag_words(m):
+    """#JuveUdinese -> Juve-Udinese (squadre dell'hashtag della partita, divise sulle maiuscole)."""
+    words = re.findall(rf'[{_UP}0-9][^{_UP}0-9]*', m.group(1))
+    return '-'.join(words) if len(words) > 1 else m.group(1)
+
+
+def _graphic_quote(block):
+    """Il parlato del blocco: tutti i pezzi tra virgolette, uniti, con il punto finale."""
+    pieces = []
+    for line in block.split('\n'):
+        for m in _QUOTE.finditer(line):
+            piece = ' '.join((m.group(1) if m.group(1) is not None else m.group(2)).split()).strip()
+            if piece:
+                pieces.append(piece if re.search(r'[.!?…]$', piece) else piece + '.')
+    return ' '.join(pieces)
+
+
+def _fit_quote(text, limit=GRAPHIC_MAX):
+    """Parlato troppo lungo per la grafica: le frasi intere che ci stanno."""
+    if len(text) <= limit:
+        return text
+    out = ''
+    for sentence in re.findall(r'[^.!?…]+[.!?…]+[”"]?\s*', text):
+        if len(out) + len(sentence) > limit:
+            break
+        out += sentence
+    return out.strip() or text[:limit].rsplit(' ', 1)[0] + '…'
+
+
+def graphic_text(parts):
+    """{'text', 'source'} della grafica Parlato: il parlato completo e, sotto, chi parla e dove
+    (Nick Woltemade a Sky Sport dopo Juve-Udinese). Dal blocco completo; se non entra nella grafica,
+    dal 280; se non entra nemmeno quello, le prime frasi che ci stanno."""
+    if not parts:
+        return {'text': '', 'source': ''}
+    tg, x = pick(parts)
+    text = _graphic_quote(tg[1])
+    if len(text) > GRAPHIC_MAX and x:
+        text = _graphic_quote(x[1]) or text
+    source = ''
+    for p in _parts(tg[1]):
+        if p[0] != 'head':
+            continue
+        _, _lead_, _gap, who, rest = p
+        rest = _QUOTE.split(rest)[0] if _QUOTE.search(rest) else rest
+        rest = re.sub(r'\bpost\s+(?=#)', 'dopo ', rest)
+        rest = re.sub(r'\bpre\s+(?=#)', 'prima di ', rest)
+        rest = re.sub(r'#(\w+)', _hashtag_words, rest)
+        source = ' '.join(f'{who}{rest}'.split()).strip(' :–—-,')
+        break
+    return {'text': _fit_quote(text), 'source': source}
+
+
+def send_graphic(telegram, post, png):
+    """Bot JR: la grafica Parlato con sotto il testo Telegram (se Telegram lo rifiuta, parte subito dopo). -> [id]."""
+    raw = (post or {}).get('raw')
+    tg_block = _clean(raw.get('tg') if isinstance(raw, dict) else raw)
+    if not tg_block:
+        raise ValueError('Nessun testo da mandare.')
+    body = telegram_version(tg_block)
+    ids = [int(telegram.photo(png, 'parlato.png', caption=body))]
+    if getattr(telegram, 'caption_dropped', False):
+        ids.append(int(telegram.copy_text(body)))
+    return ids
+
+
 def convert(text, mode=None):
     """{'post': {...}}: Telegram dal blocco completo, X dal blocco con il limite (o dallo stesso)."""
     text = str(text or '')
@@ -428,7 +499,9 @@ def convert(text, mode=None):
     parts = blocks(text)
     if not parts:
         raise ValueError('Incolla il testo da sistemare.')
-    return {'post': render(parts)}
+    post = render(parts)
+    post['graphic'] = graphic_text(parts)
+    return {'post': post}
 
 
 def send(telegram, post):

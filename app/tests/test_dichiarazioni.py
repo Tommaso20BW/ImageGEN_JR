@@ -156,6 +156,23 @@ class ComeIlCanaleTest(unittest.TestCase):
         self.assertTrue(x('🤵‍♂️🗣️ Carnevali a Sky Sport: “Bene”.').startswith('🇮🇹🗣️ Giovanni #Carnevali'))
         self.assertTrue(x('🇦🇷🗣️ Carlos Tevez a TyC: “Bene”.').startswith('🇦🇷🗣️ Carlos'))
 
+    def test_graphic_text(self):
+        g = lambda t: d.convert(t)['post']['graphic']                       # noqa: E731
+        self.assertEqual(g('🇩🇪🗣️ Nick Woltemade a Sky Sport post #JuveUdinese: “Bella partita. Il ginocchio? '
+                           'Tutto a posto”.'),
+                         {'text': 'Bella partita. Il ginocchio? Tutto a posto.',
+                          'source': 'Nick Woltemade a Sky Sport dopo Juve-Udinese'})
+        self.assertEqual(g('🗣️ Yildiz a DAZN: “Sono felice”, poi ha aggiunto: “Voglio vincere tutto”.')['text'],
+                         'Sono felice. Voglio vincere tutto.')                 # più pezzi: uniti
+        self.assertEqual(g('🇮🇹🗣️ Spalletti in conferenza stampa pre #JuveOmonia:\nPARTITA – “Serve una grande '
+                           'partita”.')['source'], 'Luciano Spalletti in conferenza stampa prima di Juve-Omonia')
+        long = 'COMPLETO\n🗣️ Spalletti a Sky Sport: “' + 'Frase lunga di prova. ' * 40 + '”.\n280\n' \
+               '🗣️ Spalletti a Sky Sport: “Frase corta”.'
+        self.assertEqual(g(long)['text'], 'Frase corta.')                    # il completo non entra: il 280
+        cut = g('🗣️ Spalletti a Sky Sport: “' + 'Frase lunga di prova. ' * 40 + '”.')['text']
+        self.assertLessEqual(len(cut), d.GRAPHIC_MAX)                        # senza 280: le frasi che ci stanno
+        self.assertTrue(cut.endswith('prova.'))
+
 
 if __name__ == '__main__':
     unittest.main()

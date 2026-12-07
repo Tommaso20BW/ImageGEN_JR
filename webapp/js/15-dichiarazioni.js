@@ -4,12 +4,15 @@
    (app/dichiarazioni.py) fa la versione Telegram dal completo (emoji del canale, nomi e temi in
    grassetto, parlato in corsivo, firma) e quella per X dal 280 (hashtag, @SkySport); con un blocco
    solo, lo stesso testo per tutti e due. Si vedono le due versioni; in basso "Invia" manda nel bot
-   quella Telegram e "Post" apre X con la sua (09-rete.js). Stato in `dich`. */
-const dich = {post:null, busy:false, key:'', kind:'📲', photos:[]};   // News: kind della fonte, photos [{id, url, file, wait}]
+   quella Telegram e "Post" apre X con la sua (09-rete.js). Stato in `dich`.
+   Grafica Parlato (solo Dichiarazioni): con una foto, "Prepara i testi" fa anche la grafica (graphics/parlato.py)
+   col parlato completo e chi parla; nella pagina dopo si vede sopra i post, il testo e la riga sotto si correggono
+   e "Aggiorna la grafica" la rifà. "Invia" manda la grafica con il testo Telegram sotto, "Post" la dà a X. */
+const dich = {post:null, busy:false, key:'', kind:'📲', photos:[], graphic:null};   // News: kind della fonte, photos [{id, url, file, wait}]; graphic {id, image, text, source, photo, file}
 
 function dichReset() {
   dich.photos.forEach(p => URL.revokeObjectURL(p.url));
-  Object.assign(dich, {post:null, busy:false, key:'', kind:'📲', photos:[]});
+  Object.assign(dich, {post:null, busy:false, key:'', kind:'📲', photos:[], graphic:null});
   if ($('dichText')) { $('dichText').value = ''; $('dichHint').textContent = ''; dichCount(); }
   if ($('dichSrcIn')) { $('dichSrcIn').value = ''; dichSrcShow(); dichPhotosRender(); }
 }
@@ -37,11 +40,15 @@ function dichTexts() {
   const tips = news
     ? [['Aa','Testo semplice: grassetti e hashtag li mette lui'], ['📲','Fonte nel suo campo: vuoto = senza fonte'],
        ['–','Più fonti col trattino: Fabrizio Romano - YouTube']]
-    : [['Aa','Testo già scritto, con le virgolette'], ['2×','Due versioni: la lunga su Telegram, la corta su X']];
+    : [['Aa','Testo già scritto, con le virgolette'], ['2×','Due versioni: la lunga su Telegram, la corta su X'],
+       ['“ ”','Con la foto esce anche la grafica col parlato']];
   $('dichTips').innerHTML = tips.map(([i, t]) => `<div class="dt-tip"><span class="dt-ti">${i}</span><span></span></div>`).join('');
   $('dichTips').querySelectorAll('.dt-tip span:last-child').forEach((el, i) => { el.textContent = tips[i][1]; });
-  $('dichSrcBox').hidden = $('dichPhotoBox').hidden = !news;
-  if (news) { dichSrcShow(); dichPhotosRender(); }
+  $('dichSrcBox').hidden = !news;
+  $('dichPhotoBox').hidden = false;
+  $('dichPhotoLab').textContent = news ? 'Foto' : 'Foto per la grafica';
+  if (news) dichSrcShow();
+  dichPhotosRender();
   dichCount();
 }
 
@@ -49,13 +56,12 @@ function dichCount() { $('dichCount').textContent = `${[...$('dichText').value.t
 
 // "Prepara i testi": versioni Telegram e X (una volta per testo). false = resta sulla pagina.
 async function dichConvert() {
-  if (dichNews()) {
-    dichSrcPull();
-    if (dich.photos.some(p => p.wait)) { showError('Aspetta: sto caricando le foto.'); return false; }
-  }
+  if (dichNews()) dichSrcPull();
+  if (dich.photos.some(p => p.wait)) { showError('Aspetta: sto caricando le foto.'); return false; }
   const text = dichFullText();
   if (text.length < 5) { showError('Incolla il testo da sistemare.'); return false; }
-  if (dich.key === text && dich.post) return true;
+  const gphoto = dichNews() ? '' : ((dich.photos.find(p => p.id) || {}).id || '');
+  if (dich.key === text && dich.post && (dich.graphic ? dich.graphic.photo : '') === gphoto) return true;
   if (dich.busy) return false;
   if (!directBase || !session) { showError('Sessione vecchia. Riavvia ImageGen dal workflow.'); return false; }
   dich.busy = true;
@@ -63,8 +69,10 @@ async function dichConvert() {
   try {
     const body = await dichPost(dichNews() ? {text, mode:'news'} : {text}, 20000);
     if (!body.post) throw new Error('Nessun testo trovato.');
-    Object.assign(dich, {post:body.post, key:text});
+    Object.assign(dich, {post:body.post, key:text, graphic:null});
     share.state = {};                                           // testo nuovo: i tasti ripartono
+    const g = body.post.graphic;
+    if (gphoto && g && g.text) await dichGraphicMake(gphoto, g.text, g.source || '');   // grafica Parlato
     haptic('success');
     return true;
   } catch (error) {
@@ -93,8 +101,13 @@ function dichRender() {
     photos.forEach(ph => { const im = document.createElement('img'); im.src = ph.url; im.alt = ''; g.appendChild(im); });
     bub.prepend(g);
   }
+  if (!dichNews() && dich.graphic) {
+    dichGraphicRender(box);
+    $('dichOutLead').textContent = `Così escono i post. “Invia” manda nel bot la grafica con il testo sotto${p.x ? ', “Post” la dà a X con il testo (il testo è anche negli appunti)' : ''}.`;
+    return;
+  }
   $('dichOutLead').textContent = photos.length
-    ? `Così escono i post. “Invia” manda nel bot ${photos.length === 1 ? 'la foto' : 'le foto'} con il testo sotto${p.x ? ', “Post” le dà a X con il testo (il testo è anche negli appunti)' : ''}.`
+    ?`Così escono i post. “Invia” manda nel bot ${photos.length === 1 ? 'la foto' : 'le foto'} con il testo sotto${p.x ? ', “Post” le dà a X con il testo (il testo è anche negli appunti)' : ''}.`
     : p.x ? 'Così escono i post. “Invia” lo manda nel bot per Telegram, “Post” apre X con il testo.' : 'Così esce il post. “Invia” lo manda nel bot per Telegram.';
 }
 
@@ -185,6 +198,50 @@ const DICH_EMOJI_ALL = /\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\u
 const DICH_FOLD = 210;                                         // px visibili prima di "Mostra altro" (circa 10 righe)
 
 // "Invia": nel bot solo la versione Telegram (una volta sola); X lo apre il tasto "Post".
+// Grafica Parlato: foto + parlato + riga sotto -> anteprima e id per l'invio (il file serve a "Post" per X).
+async function dichGraphicMake(photo, text, source) {
+  try {
+    const body = await dichPost({graphic:{photo, text, source}}, 90000);
+    const g = body.graphic || {};
+    const blob = await (await fetch(g.image)).blob();
+    dich.graphic = {id:g.id, image:g.image, text, source, photo, file:new File([blob], 'JR-parlato.jpg', {type:'image/jpeg'})};
+    return true;
+  } catch (error) {
+    showError(error && error.name === 'AbortError' ? 'La grafica non è arrivata. Riprova.' : (error.message || 'Grafica non riuscita.'));
+    return false;
+  }
+}
+
+// Pagina dei testi: la grafica sopra i post, con il parlato e la riga sotto da correggere.
+function dichGraphicRender(box) {
+  const g = dich.graphic;
+  if (!g) return;
+  const wrap = document.createElement('section');
+  wrap.className = 'dp dg';
+  wrap.innerHTML = `<img class="dg-img" alt="Grafica"><div class="dt-box dt-small"><div class="dt-head"><span class="dt-lab">Testo della grafica</span></div>` +
+    `<textarea class="dt-area dg-text" spellcheck="true"></textarea></div>` +
+    `<div class="dt-box dt-small"><div class="dt-head"><span class="dt-lab">Sotto</span><span class="dt-opt">chi parla e dove</span></div>` +
+    `<input class="dt-in dg-src" type="text" autocomplete="off" spellcheck="false"></div>` +
+    `<button type="button" class="dg-redo" hidden>Aggiorna la grafica</button>`;
+  wrap.querySelector('.dg-img').src = g.image;
+  const text = wrap.querySelector('.dg-text'), src = wrap.querySelector('.dg-src'), redo = wrap.querySelector('.dg-redo');
+  text.value = g.text;
+  src.value = g.source;
+  const changed = () => { redo.hidden = text.value.trim() === g.text && src.value.trim() === g.source; };
+  text.addEventListener('input', changed);
+  src.addEventListener('input', changed);
+  redo.addEventListener('click', async () => {
+    if (dich.busy) return;
+    dich.busy = redo.disabled = true;
+    redo.textContent = 'Sto rifacendo la grafica…';
+    const ok = await dichGraphicMake(g.photo, text.value.trim(), src.value.trim());
+    dich.busy = redo.disabled = false;
+    if (ok) { share.state = {}; haptic('success'); dichRender(); shareRender(); }
+    else redo.textContent = 'Aggiorna la grafica';
+  });
+  box.prepend(wrap);
+}
+
 async function dichSend() {
   if (!dich.post || dich.busy || share.state.tg) return;
   dich.busy = true;
@@ -192,10 +249,13 @@ async function dichSend() {
   shareRender();
   try {
     const photos = dichNews() ? dich.photos.filter(p => p.id).map(p => p.id) : [];
-    await dichPost({post:{raw:dich.post.raw, ...(photos.length ? {photos} : {})}}, photos.length ? 120000 : 30000);
+    const graphic = !dichNews() && dich.graphic ? dich.graphic.id : '';
+    await dichPost({post:{raw:dich.post.raw, ...(photos.length ? {photos} : {}), ...(graphic ? {graphic} : {})}},
+                   photos.length || graphic ? 120000 : 30000);
     share.state.tg = 'done';
     haptic('success');
-    showToastSafe(photos.length ? `Nel bot: Telegram con ${photos.length === 1 ? 'la foto' : `${photos.length} foto`}.` : 'Nel bot: Telegram.');
+    showToastSafe(graphic ? 'Nel bot: la grafica con il testo sotto.'
+      : photos.length ? `Nel bot: Telegram con ${photos.length === 1 ? 'la foto' : `${photos.length} foto`}.` : 'Nel bot: Telegram.');
     shareAfter();                                               // fatti tutti i tasti: si chiude
   } catch (error) {
     share.state.tg = '';
@@ -218,6 +278,7 @@ const dichSrc = {list:null, loading:null};
 const DICH_KINDS = ['📲', '📰', '🖥'];
 const DICH_SRC_LINE = /^\s*(📲|📰|🖥)️?\s*(.*\S)\s*$/u;
 const DICH_MAX_PHOTOS = 10;
+const dichMaxPhotos = () => dichNews() ? DICH_MAX_PHOTOS : 1;     // Dichiarazioni: una foto, per la grafica
 
 // Testo che va al servizio: la notizia e, se c'è, la fonte come ultima riga.
 function dichFullText() {
@@ -361,21 +422,23 @@ function dichPhotosRender() {
     });
     box.appendChild(d);
   });
-  if (dich.photos.length < DICH_MAX_PHOTOS) {
+  const max = dichMaxPhotos();
+  if (dich.photos.length < max) {
     const add = document.createElement('button');
     add.type = 'button'; add.className = 'dt-add';
     add.innerHTML = `<b>+</b>${dich.photos.length ? 'Altra' : 'Foto'}`;
     add.addEventListener('click', () => $('dichPhotoFile').click());
     box.appendChild(add);
   }
-  $('dichPhotoN').textContent = dich.photos.length ? `${dich.photos.length}/${DICH_MAX_PHOTOS}` : `facoltative, fino a ${DICH_MAX_PHOTOS}`;
+  $('dichPhotoN').textContent = max === 1 ? (dich.photos.length ? 'grafica col parlato' : 'facoltativa: fa la grafica')
+    : dich.photos.length ? `${dich.photos.length}/${max}` : `facoltative, fino a ${max}`;
 }
 
 async function dichPhotosAdd(files) {
   if (!files.length) return;
   if (!directBase || !session) { showError('Sessione vecchia. Riavvia ImageGen dal workflow.'); return; }
-  const room = DICH_MAX_PHOTOS - dich.photos.length;
-  if (files.length > room) showError(`Massimo ${DICH_MAX_PHOTOS} foto: ho preso le prime ${room}.`);
+  const max = dichMaxPhotos(), room = max - dich.photos.length;
+  if (files.length > room) showError(max === 1 ? 'Una foto sola per la grafica: ho preso la prima.' : `Massimo ${max} foto: ho preso le prime ${room}.`);
   const added = files.slice(0, room).map(file => ({id:'', url:URL.createObjectURL(file), file:null, wait:true}));
   dich.photos.push(...added);
   dichPhotosRender();
