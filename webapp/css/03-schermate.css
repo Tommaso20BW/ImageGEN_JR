@@ -177,11 +177,12 @@ button.parsed-row{width:100%;text-align:left;color:inherit;font:inherit;font-wei
 .dt-in::placeholder{color:var(--muted);opacity:.7}
 .dt-x{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:var(--surface2);color:var(--muted);font-size:18px;line-height:1;padding:0}
 .dt-x[hidden]{display:none}
+.dg .dg-open{position:relative;display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:16px}
 .dg .dg-img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:16px;box-shadow:var(--shadow-soft);background:#000}
-.dg .dg-text{min-height:110px}
-.dg .dg-src{width:100%;padding:10px 14px 12px}
-.dg-redo{display:block;width:100%;margin-top:12px;padding:13px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-weight:600}
-.dg-redo:disabled{opacity:.6}
+.dg .dg-edit{position:absolute;left:12px;top:12px;padding:7px 13px 7px 32px;border-radius:999px;background:rgba(0,0,0,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'/%3E%3C/svg%3E") no-repeat 11px center/15px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:14px;font-weight:700}
+.dg-sh .dt-box{margin-bottom:10px}
+.dg-sh .dt-area{min-height:130px}
+.dg-sh .dt-in{width:100%;padding:10px 14px 12px}
 .dt-photos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 12px 12px}
 .dt-ph{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--surface2)}
 .dt-ph img{width:100%;height:100%;object-fit:cover;display:block}

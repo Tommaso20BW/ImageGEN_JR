@@ -212,34 +212,66 @@ async function dichGraphicMake(photo, text, source) {
   }
 }
 
-// Pagina dei testi: la grafica sopra i post, con il parlato e la riga sotto da correggere.
+// Pagina dei testi: la grafica sopra i post; toccandola si apre il foglio per correggere parlato e riga sotto.
 function dichGraphicRender(box) {
   const g = dich.graphic;
   if (!g) return;
   const wrap = document.createElement('section');
   wrap.className = 'dp dg';
-  wrap.innerHTML = `<img class="dg-img" alt="Grafica"><div class="dt-box dt-small"><div class="dt-head"><span class="dt-lab">Testo della grafica</span></div>` +
-    `<textarea class="dt-area dg-text" spellcheck="true"></textarea></div>` +
-    `<div class="dt-box dt-small"><div class="dt-head"><span class="dt-lab">Sotto</span><span class="dt-opt">chi parla e dove</span></div>` +
-    `<input class="dt-in dg-src" type="text" autocomplete="off" spellcheck="false"></div>` +
-    `<button type="button" class="dg-redo" hidden>Aggiorna la grafica</button>`;
+  wrap.innerHTML = `<button type="button" class="dg-open" aria-label="Modifica la grafica"><img class="dg-img" alt="Grafica">` +
+    `<span class="dg-edit">Modifica</span></button>`;
   wrap.querySelector('.dg-img').src = g.image;
-  const text = wrap.querySelector('.dg-text'), src = wrap.querySelector('.dg-src'), redo = wrap.querySelector('.dg-redo');
-  text.value = g.text;
-  src.value = g.source;
-  const changed = () => { redo.hidden = text.value.trim() === g.text && src.value.trim() === g.source; };
-  text.addEventListener('input', changed);
-  src.addEventListener('input', changed);
-  redo.addEventListener('click', async () => {
-    if (dich.busy) return;
-    dich.busy = redo.disabled = true;
-    redo.textContent = 'Sto rifacendo la grafica…';
-    const ok = await dichGraphicMake(g.photo, text.value.trim(), src.value.trim());
-    dich.busy = redo.disabled = false;
-    if (ok) { delete share.state.igp; haptic('success'); dichRender(); shareRender(); }
-    else redo.textContent = 'Aggiorna la grafica';
-  });
+  wrap.querySelector('.dg-open').addEventListener('click', () => { haptic('light'); dichGraphicSheet(); });
   box.prepend(wrap);
+}
+
+// Foglio "Modifica grafica", come quello del Calendario: testo, riga sotto, Annulla / Aggiorna.
+function dichGraphicSheet() {
+  const g = dich.graphic;
+  if (!g || dich.busy) return;
+  let ov = $('dgOv');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'dgOv';
+    ov.className = 'mod-ov';
+    ov.innerHTML = `<div class="mod-sh dg-sh" role="dialog" aria-modal="true" aria-labelledby="dgShTitle"><div class="mod-bar"></div>` +
+      `<div class="mod-top"><b id="dgShTitle">Modifica grafica</b><button type="button" id="dgShClose">Chiudi</button></div>` +
+      `<div class="dt-box dt-small"><div class="dt-head"><span class="dt-lab">Testo</span><span class="dt-opt">tra le virgolette</span></div>` +
+      `<textarea id="dgShText" class="dt-area" spellcheck="true"></textarea></div>` +
+      `<div class="dt-box dt-small"><div class="dt-head"><span class="dt-lab">Sotto</span><span class="dt-opt">chi parla e dove</span></div>` +
+      `<input id="dgShSrc" class="dt-in" type="text" autocomplete="off" spellcheck="false"></div>` +
+      `<div class="cal-sh-btns"><button type="button" id="dgShCancel" class="btn ghost">Annulla</button>` +
+      `<button type="button" id="dgShSave" class="btn primary">Aggiorna</button></div></div>`;
+    document.body.appendChild(ov);
+    const close = () => { if (!dich.busy) ov.classList.remove('open'); };
+    $('dgShClose').addEventListener('click', close);
+    $('dgShCancel').addEventListener('click', close);
+    ov.addEventListener('click', e => { if (e.target === ov) close(); });
+    const changed = () => {
+      const cur = dich.graphic || {};
+      $('dgShSave').disabled = !$('dgShText').value.trim()
+        || ($('dgShText').value.trim() === cur.text && $('dgShSrc').value.trim() === cur.source);
+    };
+    $('dgShText').addEventListener('input', changed);
+    $('dgShSrc').addEventListener('input', changed);
+    $('dgShSave').addEventListener('click', async () => {
+      const cur = dich.graphic;
+      if (!cur || dich.busy) return;
+      const save = $('dgShSave');
+      dich.busy = save.disabled = true;
+      save.textContent = 'Sto rifacendo…';
+      const ok = await dichGraphicMake(cur.photo, $('dgShText').value.trim(), $('dgShSrc').value.trim());
+      dich.busy = false;
+      save.textContent = 'Aggiorna';
+      if (ok) { ov.classList.remove('open'); delete share.state.igp; haptic('success'); dichRender(); shareRender(); }
+      else changed();
+    });
+  }
+  $('dgShText').value = g.text;
+  $('dgShSrc').value = g.source;
+  $('dgShSave').disabled = true;
+  $('dgShSave').textContent = 'Aggiorna';
+  ov.classList.add('open');
 }
 
 // "Post IG": descrizione negli appunti e grafica nella galleria (la salva Telegram), poi il post da Instagram.
