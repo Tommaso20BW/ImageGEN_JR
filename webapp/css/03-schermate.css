@@ -116,7 +116,7 @@ button.parsed-row{width:100%;text-align:left;color:inherit;font:inherit;font-wei
 .mod-btn svg,.mod-tile svg,.mod-new svg{border-radius:6px;background:rgba(127,127,127,.14)}
 .mod-btn rect.lc{fill:var(--text)}.mod-tile rect.lc{fill:var(--muted)}.mod-tile.on rect.lc{fill:var(--text)}
 .mod-btn circle,.mod-new circle{fill:var(--text)}.mod-tile circle{fill:var(--muted)}.mod-tile.on circle{fill:var(--text)}
-.mod-ov{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;background:rgba(0,0,0,.4)}
+.mod-ov{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;background:rgba(0,0,0,.72)}
 .mod-ov.open{display:flex}
 .mod-sh{width:100%;max-width:560px;margin:0 auto;max-height:82vh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:10px 12px calc(20px + env(safe-area-inset-bottom,0px))}
 .lnk-row{display:flex;gap:8px;align-items:center}
@@ -141,7 +141,7 @@ button.parsed-row{width:100%;text-align:left;color:inherit;font:inherit;font-wei
 .lay-role label{color:var(--muted);font-size:13px;font-weight:700}
 .lay-role input{width:92px;min-height:38px;text-align:center;text-transform:uppercase;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font:inherit;font-weight:800;font-size:16px}
 /* Popup numero di maglia */
-.ask{position:fixed;inset:0;z-index:70;display:none;place-items:center;padding:24px;background:rgba(0,0,0,.45)}
+.ask{position:fixed;inset:0;z-index:70;display:none;place-items:center;padding:24px;background:rgba(0,0,0,.72)}
 .ask.open{display:grid}
 .ask-card{width:100%;max-width:340px;padding:20px;border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow-hover)}
 .ask-card h2{margin:0 0 6px;font-size:20px}

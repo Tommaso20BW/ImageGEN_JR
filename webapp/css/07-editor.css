@@ -109,7 +109,7 @@
 
 /* foglio dal basso: Aggiungi / Livelli */
 .fr-sheet{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0);transition:background .2s;display:flex;align-items:flex-end}
-.fr-sheet.open{background:rgba(0,0,0,.35)}
+.fr-sheet.open{background:rgba(0,0,0,.72)}
 .fr-sheet-card{width:100%;max-height:75vh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;
   padding:8px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .22s ease}
 .fr-sheet.open .fr-sheet-card{transform:none}
@@ -208,7 +208,9 @@
 .fr-sheet{align-items:center;justify-content:center;padding:16px}
 .fr-sheet-card{max-width:380px;max-height:84vh;border-radius:14px;padding:14px 14px 16px;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.25);transform:none}
 html[data-theme="dark"] .fr-sheet-card{background:#2C2C2E}
-.fr-sheet-head{padding:0 0 12px}
+.fr-sheet-head{display:grid;grid-template-columns:80px 1fr 80px;padding:0 0 12px}
+.fr-sheet-head b{grid-column:2;text-align:center;font-size:17px;font-weight:700}
+.fr-sheet-head button{grid-column:3;justify-self:end;font-size:16px;font-weight:500}
 .fr-sheet-head .link-btn{color:var(--tint)}
 .fr-sheet-card .fr-lrow,.fr-sheet-card .fr-lrow.drag{background:var(--bg)}
 html[data-theme="dark"] .fr-sheet-card .fr-lrow,html[data-theme="dark"] .fr-sheet-card .fr-lrow.drag{background:#1C1C1E}

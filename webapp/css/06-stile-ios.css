@@ -369,7 +369,7 @@ textarea.field-input{min-height:190px!important;overflow:hidden}
 #jrcCu:not(.on) .ios-chev{margin-left:auto}
 /* popup al centro, come Modulo */
 .jrc-ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,0);visibility:hidden;transition:background .25s,visibility 0s .3s}
-.jrc-ov.open{background:rgba(0,0,0,.4);visibility:visible;transition:background .25s}
+.jrc-ov.open{background:rgba(0,0,0,.72);visibility:visible;transition:background .25s}
 .jrc-ov:not(.open) .jrc-sh{display:none}
 .jrc-sh{--jrc-g:var(--bg);width:100%;max-width:380px;max-height:86vh;overflow:auto;overscroll-behavior:contain;border-radius:14px;padding:14px 14px 16px;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.25)}
 html[data-theme="dark"] .jrc-sh{--jrc-g:#3A3A3C;background:#2C2C2E}
@@ -528,10 +528,13 @@ html[data-theme="dark"] .ig-pop .mod-sh{background:#2C2C2E}
 .bd-emo-val{margin-left:auto;display:flex;align-items:center;color:var(--muted);font-weight:500}
 .bd-emo-miss{color:#d33;font-weight:600}
 .bd-emo-warn{color:#d33}
-.bd-emo-sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
+.bd-emo-sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}
 .bd-emo-sheet[hidden]{display:none}
-.bd-emo-card{width:100%;max-width:520px;max-height:75vh;overflow:auto;background:var(--surface);border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
-.bd-emo-head{display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px;font-size:16px}
+.bd-emo-card{width:100%;max-width:380px;max-height:84vh;overflow:auto;background:var(--surface);border-radius:14px;padding:14px 14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+html[data-theme="dark"] .bd-emo-card{background:#2C2C2E}
+.bd-emo-head{display:grid;grid-template-columns:80px 1fr 80px;align-items:center;margin:0 0 12px}
+.bd-emo-head b{grid-column:2;text-align:center;font-size:17px;font-weight:700}
+.bd-emo-head button{grid-column:3;justify-self:end;color:var(--tint);font-size:16px;font-weight:500}
 .bd-emo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:4px}
 .bd-emo-grid .emo-cell{display:grid;place-items:center;height:50px;border:0;border-radius:10px;background:none;cursor:pointer}
 .bd-emo-grid .emo-cell.on{background:var(--line)}
