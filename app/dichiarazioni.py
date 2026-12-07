@@ -486,6 +486,8 @@ def ig_version(block, source=''):
     if head:
         _, lead, _gap, who, rest = head
         lead = caption.plain(_head_emoji(lead, who, rest, False)).strip()
+        normal = {'👨‍🦲': BALD, '🤵‍♂': STAFF_X}                   # emoji normali come su X (pelato rosa)
+        lead = ''.join(normal.get(g.replace('️', ''), g) for g in graphemes(lead))
         if who:
             tags.append(caption.ig_tag(who.split()[-1]))
         before = _QUOTE.split(rest)[0] if _QUOTE.search(rest) else rest

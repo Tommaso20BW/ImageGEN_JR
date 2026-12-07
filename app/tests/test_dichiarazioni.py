@@ -171,6 +171,7 @@ class ComeIlCanaleTest(unittest.TestCase):
         other = g('🗣️ Comolli alla Gazzetta dello Sport: “Il progetto è chiaro”.')['ig'].split('\n\n')
         self.assertTrue(other[0].endswith('Le parole di Damien Comolli alla Gazzetta dello Sport'))
         self.assertEqual(other[2], '#juve #juventus #comolli')               # niente partita: niente hashtag
+        self.assertTrue(g('🗣️ Spalletti: “Siamo pronti”.')['ig'].startswith('👨🏻‍🦲'))  # pelato rosa, come su X
         self.assertEqual(g('🗣️ Yildiz a DAZN: “Sono felice”, poi ha aggiunto: “Voglio vincere tutto”.')['text'],
                          'Sono felice. Voglio vincere tutto.')                 # più pezzi: uniti
         self.assertEqual(g('🇮🇹🗣️ Spalletti in conferenza stampa pre #JuveOmonia:\nPARTITA – “Serve una grande '
