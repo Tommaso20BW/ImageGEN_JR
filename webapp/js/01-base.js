@@ -203,7 +203,7 @@ const SA_VIEWS = [['table','Classifica'],['custom','Personalizzata']];
 const tableViews = () => tableComp === 'SA' ? SA_VIEWS : TABLE_VIEWS;
 const tableCustom = () => tableComp === 'SA' && tableView === 'custom';
 const tableViewOf = () => tableComp === 'CI' ? 'bracket' : tableCustom() ? 'results' : tableView;
-const tableWithResults = () => tableViewOf() === 'table' || tableComp === 'CI';
+const tableWithResults = () => tableViewOf() === 'table';     // tabellone (anche Coppa Italia): una foto sola, niente cursore
 const IQ_MODES = [['post','Post'],['story','Storia'],['comment','Commento']];
 const JR_STYLES = [['classic','Classica'],['blur','Sfocata'],['collage','Collage'],['title','Titolo']];
 // Formati della Classica: larghezza fissa 1080, cambia l'altezza (come graphics/photo_jr.py RATIOS).
