@@ -204,9 +204,8 @@
 .fr-tplsave .btn{flex:none;width:auto;margin:0;padding:10px 18px}
 .fr-tplsave small{font-size:12.5px;color:var(--muted)}
 .fr-tplsave small:empty{display:none}
-/* Livelli: popup al centro come tutti gli altri fogli (Modulo) */
-.fr-sheet{align-items:center;justify-content:center;padding:16px}
-.fr-sheet-card{max-width:380px;max-height:84vh;border-radius:14px;padding:14px 14px 16px;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.25);transform:none}
+/* Livelli: dal basso come tutti gli altri fogli */
+.fr-sheet-card{margin:0 auto;max-width:560px;max-height:84vh;border-radius:18px 18px 0 0;padding:14px 14px calc(20px + env(safe-area-inset-bottom,0px));background:var(--surface);transform:none}
 html[data-theme="dark"] .fr-sheet-card{background:#2C2C2E}
 .fr-sheet-head{display:grid;grid-template-columns:80px 1fr 80px;padding:0 0 12px}
 .fr-sheet-head b{grid-column:2;text-align:center;font-size:17px;font-weight:700}
