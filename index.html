@@ -897,6 +897,13 @@
               <div class="guides" aria-hidden="true"><i class="v" style="left:25%"></i><i class="v mid" style="left:50%"></i><i class="v" style="left:75%"></i><i class="h" style="top:25%"></i><i class="h mid" style="top:50%"></i><i class="h" style="top:75%"></i></div>
             </div>
             <div id="iqcPos" class="iqc-pos" role="radiogroup" aria-label="Posizione del commento" hidden></div>
+            <div id="edTools" class="ed-tools" hidden>
+              <div id="edLabel" class="ed-label">Ruota</div>
+              <div class="ed-row" role="tablist">
+                <button class="ed-tool" type="button" data-t="rot" role="tab" aria-label="Ruota"><svg class="ed-arc" viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="22.5" pathLength="100"/><circle class="val" cx="24" cy="24" r="22.5" pathLength="100"/></svg><span class="ed-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></span><span class="ed-num"></span></button>
+                <button class="ed-tool" type="button" data-t="shade" role="tab" aria-label="Ombra"><svg class="ed-arc" viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="22.5" pathLength="100"/><circle class="val" cx="24" cy="24" r="22.5" pathLength="100"/></svg><span class="ed-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></span><span class="ed-num"></span></button>
+              </div>
+            </div>
             <div id="rotDial" class="rot-dial" hidden>
               <button id="rotVal" class="rot-val" type="button" aria-label="Rotazione (tocca per tornare a 0°)">0°</button>
               <div class="rot-track" aria-hidden="true"><div id="rotTicks" class="rot-ticks"></div><i class="rot-needle"></i></div>
@@ -904,10 +911,6 @@
             <div id="shadeDialA" class="rot-dial shade-dial" hidden>
               <button class="rot-val" type="button" aria-label="Ombra: tocca per accenderla o spegnerla"></button>
               <div class="rot-track" aria-hidden="true"><div class="rot-ticks"></div><i class="rot-needle"></i></div>
-            </div>
-            <div id="edTools" class="ed-tools" role="tablist" hidden>
-              <button class="ed-tool" type="button" data-t="rot" role="tab" aria-label="Ruota"><span class="ed-ring"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
-              <button class="ed-tool" type="button" data-t="shade" role="tab" aria-label="Ombra"><span class="ed-ring"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
             </div>
             <input id="photoFile" type="file" accept="image/*" hidden>
             <div id="photoSummary" class="hint" style="text-align:center"></div>

@@ -346,17 +346,26 @@ body.live .brand-btn{pointer-events:none}
 .rot-ticks i{position:absolute;bottom:8px;width:1px;height:9px;margin-left:-.5px;background:var(--muted);opacity:.55}
 .rot-ticks i.major{height:15px;opacity:.9}
 .rot-ticks i.zero{height:18px;width:2px;margin-left:-1px;opacity:1}
-/* Come Modifica di Foto su iPhone: icone tonde (Ruota, Ombra), quella scelta ha l'anello giallo;
-   sopra c'è la sua rotella. L'anello pieno a metà dice che quella modifica è attiva. */
-.ed-tools{display:flex;justify-content:center;gap:22px;margin:6px auto 0}
+/* Come Modifica di Foto su iPhone: nome della modifica in piccolo, icone tonde con l'anello che si
+   riempie col valore (giallo), sotto la rotella di quella scelta. La scelta mostra il numero. */
+.ed-tools{display:flex;flex-direction:column;align-items:center;gap:8px;margin:12px auto 0}
 .ed-tools[hidden]{display:none}
-.ed-tool{position:relative;width:46px;height:46px;border-radius:50%;border:0;background:var(--surface2);color:var(--muted);display:grid;place-items:center;padding:0;-webkit-tap-highlight-color:transparent}
-.ed-tool svg{position:relative}
-.ed-ring{position:absolute;inset:0;border-radius:50%;border:2px solid transparent}
+.ed-label{font:800 11px/1 inherit;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ed-row{display:flex;justify-content:center;gap:20px}
+.ed-tool{position:relative;width:48px;height:48px;border-radius:50%;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0;-webkit-tap-highlight-color:transparent}
+.ed-tool > *{grid-area:1/1}
+.ed-arc{width:48px;height:48px;transform:rotate(-90deg)}
+.ed-arc circle{fill:none;stroke-width:2}
+.ed-arc .trk{stroke:color-mix(in srgb,var(--muted) 35%,transparent)}
+.ed-arc .val{stroke:#f5c84c;stroke-linecap:round;stroke-dasharray:0 100;transition:stroke-dasharray .12s ease}
 .ed-tool.sel{color:var(--text)}
-.ed-tool.sel .ed-ring{border-color:#f5c84c}
-.ed-tool.on:not(.sel) .ed-ring{border-color:color-mix(in srgb,var(--muted) 55%,transparent)}
-.ed-tool.on{color:var(--text)}
+.ed-tool.sel .ed-arc .trk{stroke:color-mix(in srgb,var(--text) 55%,transparent)}
+.ed-ico{display:grid;place-items:center}
+.ed-num{font:800 15px/1 inherit;font-variant-numeric:tabular-nums;color:var(--text)}
+.ed-tool .ed-num:empty{display:none}
+.ed-tool .ed-num:not(:empty) ~ .ed-ico,.ed-tool:has(.ed-num:not(:empty)) .ed-ico{display:none}
+.screen.ed-mode .rot-dial{margin-top:2px}
+.screen.ed-mode .rot-dial .rot-val{display:none}
 .rot-needle{position:absolute;left:50%;bottom:4px;width:2px;height:26px;margin-left:-1px;border-radius:1px;background:#f5c84c}
 /* Impostazioni › Fonti delle News */
 .nsrc-row{gap:12px}

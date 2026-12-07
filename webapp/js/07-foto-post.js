@@ -132,62 +132,97 @@ const ROT_STEP = 9;      // pixel tra una tacca (1°) e l'altra
 // Una rotella: dial = contenitore (.rot-dial con .rot-val, .rot-track e .rot-ticks dentro),
 // get/set = rotazione in gradi, ready = c'è qualcosa da ruotare, after = ridisegna.
 // start/finish (facoltativi) = inizio e fine del trascinamento.
-function makeRotDial(dial, {get, set, ready, after, start, finish}) {
+/* Rotella a tacche (gradi, Ombra): trascini per regolare; un colpo veloce ("lancio") la fa
+   continuare da sola, rallentando piano, fino in fondo se il colpo è forte. Vibra sulle tacche grandi. */
+function makeTickDial(dial, o) {
   const val = dial.querySelector('.rot-val'), track = dial.querySelector('.rot-track'), ticks = dial.querySelector('.rot-ticks');
-  for (let d = -45; d <= 45; d++) {
+  for (let d = o.min; d <= o.max; d++) {
     const t = document.createElement('i');
-    t.className = d === 0 ? 'zero' : d % 5 === 0 ? 'major' : '';
-    t.style.left = `${(d + 45) * ROT_STEP}px`;
+    t.className = d === o.zero ? 'zero' : d % o.major === 0 ? 'major' : '';
+    t.style.left = `${(d - o.min) * o.step}px`;
     ticks.appendChild(t);
   }
   const show = () => {
-    dial.hidden = !ready();
-    const r = Math.round((get() || 0) * 10) / 10;
-    val.textContent = `${Math.round(r)}°`;
-    val.classList.toggle('on', Math.round(r) !== 0);
-    ticks.style.transform = `translateX(${-(r + 45) * ROT_STEP}px)`;
+    dial.hidden = !o.ready();
+    const v = o.get() || 0;
+    if (val) { val.textContent = o.label(v); val.classList.toggle('on', Math.round(v) !== o.zero); }
+    ticks.style.transform = `translateX(${-(v - o.min) * o.step}px)`;
   };
-  let startX = null, startRot = 0, lastStep = 0, activeId = null;
+  let mark = null, anim = 0, busy = false;
+  const apply = raw => {
+    const v = o.round(Math.max(o.min, Math.min(o.max, raw)));
+    const m = Math.round(v);
+    if (mark !== null && m !== mark && (m === o.zero || m % o.major === 0 || m === o.min || m === o.max)) haptic('select');
+    mark = m;
+    o.set(v); o.after();
+    return v;
+  };
+  const stop = () => { if (anim) cancelAnimationFrame(anim); anim = 0; if (busy) { busy = false; if (o.finish) o.finish(); } };
+  let startX = null, startV = 0, activeId = null, samples = [];
   track.addEventListener('pointerdown', e => {
-    if (!ready() || activeId !== null) return;     // un secondo dito non fa saltare la rotazione
+    if (!o.ready() || activeId !== null) return;     // un secondo dito non fa saltare la rotella
+    const flinging = !!anim;
+    if (anim) cancelAnimationFrame(anim); anim = 0;
     activeId = e.pointerId;
     track.setPointerCapture(e.pointerId);
-    startX = e.clientX; startRot = get() || 0; lastStep = Math.round(startRot);
+    startX = e.clientX; startV = o.get() || 0; mark = Math.round(startV);
+    samples = [{t:performance.now(), x:e.clientX}];
     dial.classList.add('dragging');
-    if (start) start();
+    if (!flinging && !busy && o.start) o.start();
+    busy = true;
   });
   track.addEventListener('pointermove', e => {
     if (e.pointerId !== activeId) return;
-    let r = Math.max(-45, Math.min(45, startRot - (e.clientX - startX) / ROT_STEP));
-    if (Math.abs(r) < .6) r = 0;                       // si ferma volentieri sullo 0
-    const step = Math.round(r);
-    if (step !== lastStep && (step === 0 || step % 5 === 0)) haptic('select');
-    lastStep = step;
-    set(Math.round(r * 10) / 10);
-    after();
+    let raw = startV - (e.clientX - startX) / o.step;
+    if (o.snap && Math.abs(raw - o.zero) < o.snap) raw = o.zero;        // si ferma volentieri sullo 0
+    apply(raw);
+    const now = performance.now();
+    samples.push({t:now, x:e.clientX});
+    while (samples.length > 2 && now - samples[0].t > 90) samples.shift();
   });
   const end = e => {
     if (e.pointerId !== activeId) return;
     activeId = null; startX = null;
     dial.classList.remove('dragging');
-    if (finish) finish();
+    const first = samples[0], last = samples[samples.length - 1];
+    const dt = last && first ? last.t - first.t : 0;
+    const px = dt > 0 && performance.now() - last.t < 60 ? (last.x - first.x) / dt : 0;   // px al ms
+    if (Math.abs(px) < .3) { stop(); return; }
+    let speed = -px / o.step, cur = o.get() || 0, prev = performance.now();
+    const tick = now => {
+      const d = Math.min(40, now - prev); prev = now;
+      cur += speed * d;
+      speed *= Math.pow(.9965, d);
+      const atEnd = cur <= o.min || cur >= o.max;
+      apply(cur);
+      if (atEnd || Math.abs(speed * o.step) < .02) { anim = 0; if (atEnd) haptic('select'); stop(); return; }
+      anim = requestAnimationFrame(tick);
+    };
+    anim = requestAnimationFrame(tick);
   };
   track.addEventListener('pointerup', end);
   track.addEventListener('pointercancel', end);
   track.addEventListener('lostpointercapture', end);
   track.addEventListener('touchmove', e => e.preventDefault(), {passive:false});
-  val.addEventListener('click', () => { if (get()) { set(0); haptic('select'); after(); } });
+  if (val && o.tap) val.addEventListener('click', () => { haptic('select'); stop(); o.tap(); o.after(); });
   return show;
 }
+
+// Rotella dei gradi (anche Compleanno, MOTM...): -45°..45°, tocca il numero per tornare a 0°.
+const makeRotDial = (dial, {get, set, ready, after, start, finish}) => makeTickDial(dial, {min:-45, max:45, zero:0, major:5,
+  step:ROT_STEP, snap:.6, get, set, ready, after, start, finish, round:v => Math.round(v * 10) / 10,
+  label:v => `${Math.round(v)}°`, tap:() => set(0)});
 
 let rotDialShow = () => {};
 
 function initRotDial() {
   // Durante il trascinamento si riparte sempre dalla posizione iniziale: ruotare e tornare a 0 non sposta la foto.
   let base = null;
-  rotDialShow = makeRotDial($('rotDial'), {get:() => photoState.rot,
+  rotDialShow = makeTickDial($('rotDial'), {min:-45, max:45, zero:0, major:5, step:ROT_STEP, snap:.6,
+    get:() => photoState.rot, round:v => Math.round(v * 10) / 10, label:v => `${Math.round(v)}°`,
     set:r => { photoState.rot = r; if (base) { photoState.x = base.x; photoState.y = base.y; } },
     ready:() => !!photoState.id && !(edToolsOn() && edTool === 'shade'), after:layoutPhoto,
+    tap:() => { photoState.rot = 0; },
     start:() => { base = {x:photoState.x, y:photoState.y}; }, finish:() => { base = null; }});
 }
 
@@ -456,59 +491,36 @@ function jrShadePaint() {
   });
   const tools = $('edTools');
   tools.hidden = !edToolsOn() || !photoState.id;
+  $('rotDial').closest('.screen').classList.toggle('ed-mode', edToolsOn());
+  $('edLabel').textContent = edTool === 'rot' ? 'Ruota' : 'Ombra';
   tools.querySelectorAll('.ed-tool').forEach(b => {
-    const t = b.dataset.t;
-    b.classList.toggle('sel', t === edTool);
-    b.setAttribute('aria-selected', t === edTool ? 'true' : 'false');
-    b.classList.toggle('on', t === 'rot' ? Math.round(photoState.rot || 0) !== 0 : jrb.shade > 0);
+    const t = b.dataset.t, sel = t === edTool;
+    const v = t === 'rot' ? Math.round(photoState.rot || 0) : jrb.shade || 0;
+    b.classList.toggle('sel', sel);
+    b.setAttribute('aria-selected', sel ? 'true' : 'false');
+    b.querySelector('.ed-arc .val').style.strokeDasharray = `${t === 'rot' ? Math.abs(v) / 45 * 100 : v} 100`;
+    b.querySelector('.ed-num').textContent = sel && v ? String(v) : '';
   });
   shadeDials.forEach(show => show());
 }
+let shadeLast = 50, rotLast = 0;
+const shadeToggle = () => { if (jrb.shade) { shadeLast = jrb.shade; jrb.shade = 0; } else jrb.shade = shadeLast || 50; };
 function makeShadeDial(dial, ready) {
-  const STEP = 5, val = dial.querySelector('.rot-val'), track = dial.querySelector('.rot-track'), ticks = dial.querySelector('.rot-ticks');
-  for (let d = 0; d <= 100; d++) {
-    const t = document.createElement('i');
-    t.className = d === 0 ? 'zero' : d % 10 === 0 ? 'major' : '';
-    t.style.left = `${d * STEP}px`;
-    ticks.appendChild(t);
-  }
-  let last = 50;
-  const show = () => {
-    dial.hidden = !ready();
-    const v = jrb.shade || 0;
-    val.textContent = v ? `Ombra ${v}` : 'Ombra spenta';
-    val.classList.toggle('on', v > 0);
-    ticks.style.transform = `translateX(${-v * STEP}px)`;
-  };
-  const set = v => { jrb.shade = Math.max(0, Math.min(100, Math.round(v))); if (jrb.shade) last = jrb.shade; jrShadePaint(); };
-  let startX = null, start = 0, step = 0, activeId = null;
-  track.addEventListener('pointerdown', e => {
-    if (!ready() || activeId !== null) return;
-    activeId = e.pointerId; track.setPointerCapture(e.pointerId);
-    startX = e.clientX; start = jrb.shade || 0; step = start;
-    dial.classList.add('dragging');
-  });
-  track.addEventListener('pointermove', e => {
-    if (e.pointerId !== activeId) return;
-    const v = Math.round(Math.max(0, Math.min(100, start - (e.clientX - startX) / STEP)));
-    if (v !== step && v % 10 === 0) haptic('select');
-    step = v; set(v);
-  });
-  const end = e => { if (e.pointerId !== activeId) return; activeId = null; dial.classList.remove('dragging'); };
-  track.addEventListener('pointerup', end);
-  track.addEventListener('pointercancel', end);
-  track.addEventListener('lostpointercapture', end);
-  track.addEventListener('touchmove', e => e.preventDefault(), {passive:false});
-  val.addEventListener('click', () => { haptic('select'); set(jrb.shade ? 0 : last); });
+  const show = makeTickDial(dial, {min:0, max:100, zero:0, major:10, step:5,
+    get:() => jrb.shade, round:Math.round, label:v => v ? `Ombra ${v}` : 'Ombra spenta',
+    set:v => { jrb.shade = v; if (v) shadeLast = v; }, ready, after:jrShadePaint, tap:shadeToggle});
   shadeDials.push(show);
-  return set;
 }
 function initJrShade() {
-  const toggleA = makeShadeDial($('shadeDialA'), () => edToolsOn() && !!photoState.id && edTool === 'shade');
+  makeShadeDial($('shadeDialA'), () => edToolsOn() && !!photoState.id && edTool === 'shade');
   makeShadeDial($('shadeDialB'), () => kind === 'jr' && jrb.style === 'blur');
   $('edTools').querySelectorAll('.ed-tool').forEach(b => b.addEventListener('click',() => {
     haptic('select');
-    if (b.dataset.t === 'shade' && edTool === 'shade') { $('shadeDialA').querySelector('.rot-val').click(); return; }
+    // Come su iPhone: toccare di nuovo la modifica scelta la spegne (o la riaccende com'era).
+    if (b.dataset.t === edTool) {
+      if (edTool === 'shade') shadeToggle();
+      else if (photoState.rot) { rotLast = photoState.rot; photoState.rot = 0; } else photoState.rot = rotLast;
+    }
     edTool = b.dataset.t;
     layoutPhoto();
   }));
