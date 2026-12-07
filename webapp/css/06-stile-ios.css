@@ -369,7 +369,7 @@ textarea.field-input{min-height:190px!important;overflow:hidden}
 #jrcCu:not(.on) .ios-chev{margin-left:auto}
 /* popup al centro, come Modulo */
 .jrc-ov{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:0;background:rgba(0,0,0,0);visibility:hidden;transition:background .25s,visibility 0s .3s}
-.jrc-ov.open{background:rgba(0,0,0,.72);visibility:visible;transition:background .25s}
+.jrc-ov.open{background:rgba(0,0,0,.86);visibility:visible;transition:background .25s}
 .jrc-ov:not(.open) .jrc-sh{display:none}
 .jrc-sh{--jrc-g:var(--bg);width:100%;max-height:84vh;overflow:auto;overscroll-behavior:contain;max-width:560px;border-radius:18px 18px 0 0;padding:14px 14px calc(20px + env(safe-area-inset-bottom,0px));background:var(--surface)}
 html[data-theme="dark"] .jrc-sh{--jrc-g:#3A3A3C;background:#2C2C2E}
@@ -526,7 +526,7 @@ html[data-theme="dark"] .ig-pop .mod-sh{background:#2C2C2E}
 .bd-emo-val{margin-left:auto;display:flex;align-items:center;color:var(--muted);font-weight:500}
 .bd-emo-miss{color:#d33;font-weight:600}
 .bd-emo-warn{color:#d33}
-.bd-emo-sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center;padding:0}
+.bd-emo-sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.86);display:flex;align-items:flex-end;justify-content:center;padding:0}
 .bd-emo-sheet[hidden]{display:none}
 .bd-emo-card{width:100%;max-width:560px;max-height:84vh;border-radius:18px 18px 0 0;padding:14px 14px calc(20px + env(safe-area-inset-bottom,0px));overflow:auto;background:var(--surface)}
 html[data-theme="dark"] .bd-emo-card{background:#2C2C2E}
