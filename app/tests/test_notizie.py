@@ -21,6 +21,13 @@ class NotizieTest(unittest.TestCase):
         self.assertEqual(n.render(TEXT)['x'],
                          '🆙 Il #Newcastle vuole Kenan #Yildiz dopo #ComoJuve.\n\n📲 @FabrizioRomano')
 
+    def test_hashtag_incollati_tolti(self):
+        p = n.render('🆙 Il #Newcastle vuole Kenan #Yildiz dopo #ComoJuve.\n\nFabrizio Romano')
+        self.assertNotIn('#', p['tg'])
+        self.assertIn('Kenan Yildiz', p['tg'])
+        self.assertIn('Kenan #Yildiz', p['x'])
+        self.assertNotIn('##', p['x'])
+
     def test_flag_second_and_surname_source(self):
         p = n.render('🇬🇧⚠️ Bruno Fernandes resta al Manchester United.\n\nOrnstein')
         self.assertTrue(p['x'].startswith('⚠️🇬🇧 #BrunoFernandes resta al'))

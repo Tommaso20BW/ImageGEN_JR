@@ -428,7 +428,17 @@ function dichSrcSuggest() {
   else dichSourcesLoad().then(dichSrcRender);
 }
 
+// News incollata da X: via i # davanti alle parole (#Vlahovic -> Vlahovic), gli hashtag li rimette il servizio
+function dichNoHash(area) {
+  const tag = /#(?=[\p{L}\p{N}_])/gu;
+  if (!tag.test(area.value)) return;
+  const pos = area.selectionStart, before = area.value.slice(0, pos).replace(tag, '');
+  area.value = before + area.value.slice(pos).replace(tag, '');
+  area.setSelectionRange(before.length, before.length);
+}
+
 $('dichText').addEventListener('input', e => {
+  if (dichNews() && e && /^insert(FromPaste|FromDrop|ReplacementText)/.test(e.inputType || '')) dichNoHash($('dichText'));
   dichCount();
   // incollato (o dettato) con la riga 📲: la fonte va nel suo campo
   if (dichNews() && e && /^insert(FromPaste|FromDrop|ReplacementText)/.test(e.inputType || '') && dichSrcPull()) {

@@ -324,7 +324,7 @@ _SIGN_LINE = re.compile(r'^(?:👉️?\s*)?@juventus_reborn\s*$', re.I)
 
 def parse(text):
     """(testo, fonte o None): la fonte è l'ultimo paragrafo, se è una riga sola con una fonte."""
-    text = dich._clean(text)
+    text = re.sub(r'#(?=\w)', '', dich._clean(text))    # hashtag incollati da X: resta la parola
     paras = text.split('\n\n')
     # firma scritta a mano in fondo (👉 @Juventus_Reborn): via, la mette già il bot (e su X non va)
     while len(paras) > 1 and _SIGN_LINE.match(paras[-1].strip()):
