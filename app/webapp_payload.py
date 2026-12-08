@@ -365,6 +365,8 @@ def _build_state(envelope, catalog, now, expected_session):
         if incoming.get('with_results') is True and view == 'table':
             data['with_results'] = True
         # Solo alcune partite nella foto dei risultati (nessuna = tutte).
+        if view == 'results' and incoming.get('album') is True:     # seconda foto dell'album: sfondo disteso
+            data['album'] = True
         matches = incoming.get('matches')
         if matches and (view == 'results' or data.get('with_results')):
             if (not isinstance(matches, list) or len(matches) > 40

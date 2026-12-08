@@ -545,15 +545,16 @@ function buildHead(key){
   return `<div class="col-head"><div>${key === 'SA' ? 'Pos' : ''}</div><div></div><div>Squadra</div><div>PT</div><div>DR</div></div>`;
 }
 
+const NOMI_COMP = {SA:'Serie A', UCL:'Champions League', UEL:'Europa League', UECL:'Conference League'};
 function render(data){
   const key = (data.competition||'SA').toUpperCase();
   const cfg = CFG[key] || CFG.SA;
 
   document.body.className = 'comp-'+key;
-  document.getElementById('heroTitle').textContent = cfg.titolo;
+  document.getElementById('heroTitle').textContent = 'CLASSIFICA';     // il tipo di grafica; la competizione nel sottotitolo
   document.getElementById('competitionIcon').src = COMPETITION_ICONS[key] || COMPETITION_ICONS.SA;
   const stagione = data.stagione || stagioneCorrente();
-  document.getElementById('heroSub').textContent = cfg.subLabel(data.giornata || '—', stagione);
+  document.getElementById('heroSub').textContent = cfg.subLabel(data.giornata || '—', stagione).replace(/^Classifica/, NOMI_COMP[key] || cfg.titolo);
 
   const area = document.getElementById('tableArea');
   let html='';

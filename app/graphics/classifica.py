@@ -13,6 +13,7 @@ import io
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 import requests
@@ -99,22 +100,25 @@ window.__ready = new Promise(r => setTimeout(r, 0))
 </script>'''
 
 
-def render(competition, story=False):
-    """PNG 1920x2560 della classifica aggiornata (SA, UCL, UEL o UECL); story=True: storia IG 1920x3413."""
+def render(competition, story=False, pano=None):
+    """PNG 1920x2560 della classifica aggiornata (SA, UCL, UEL o UECL); story=True: storia IG 1920x3413.
+    pano='L': prima foto dell'album con i risultati (sfondo disteso sulle due foto, vedi pano_html)."""
     import classifica_data
 
     data = classifica_data.fetch(competition)
-    png = render_data(data, story)
+    png = render_data(data, story, pano)
     _last[data['competition']] = data
     return png
 
 
-def render_data(data, story=False):
+def render_data(data, story=False, pano=None):
     data = json.loads(json.dumps(data))
     _embed_logos(data)
     html = build_html(data)
     if story:
         html = story_html(html, STORY_CSS + story_backgrounds('comp-'))
+    elif pano:
+        html = pano_html(html, pano, data['competition'])
     try:
         png = render_html(html, page=STORY_PAGE if story else PAGE)
     except Exception as exc:  # noqa: BLE001 - errore della pagina -> messaggio leggibile
@@ -122,6 +126,33 @@ def render_data(data, story=False):
             raise ValueError('Classifica incompleta: alcuni loghi non si vedono. Riprova tra poco.') from exc
         raise
     return _texture(png, TEXTURES.get(data['competition']), story)
+
+
+@lru_cache(maxsize=4)
+def _pano_uri(comp):
+    """Sfondo largo 3:2 della coppa (allungato con Meta AI): canva/classifica/bg-<coppa>-pano.jpg."""
+    return _data_uri(images_dir() / f'bg-{comp.lower()}-pano.jpg')
+
+
+def pano_html(html, side, comp=None):
+    """Album di 2 foto (classifica + risultati): lo sfondo è uno solo, disteso sulle due foto, così
+    scorrendole sembra un'unica immagine. side 'L' = metà sinistra, 'R' = metà destra. Serie A: le
+    fasce in alto e in basso larghe il doppio, ognuna ne mostra metà. Coppe: sfondo largo 1800x1200,
+    ogni foto ne mostra metà."""
+    x = '-900px' if side == 'R' else '0'
+    css = ['html.pano body.comp-SA :is(.header,.legend){background-size:1800px 100%;background-repeat:no-repeat;'
+           f'background-position:{x} 0;}}']
+    if comp in ('UCL', 'UEL', 'UECL'):
+        css.append(f'html.pano body.comp-{comp}{{background-image:url("{_pano_uri(comp)}");'
+                   f'background-size:1800px 1200px;background-position:{x} 0;background-repeat:no-repeat;}}')
+    if comp == 'UCL':   # linee chiare dietro titolo e sottotitolo: sfumatura nel blu dello sfondo
+        css.append('html.pano body.comp-UCL{background-image:linear-gradient(180deg,rgb(2,26,194) 0,'
+                   'rgb(2,26,194) 170px,rgba(2,26,194,.85) 260px,rgba(2,26,194,0) 420px),'
+                   f'url("{_pano_uri(comp)}");background-size:100% 100%,1800px 1200px;'
+                   f'background-position:0 0,{x} 0;background-repeat:no-repeat;}}'
+                   'html.pano body.comp-UCL :is(.header-title,.header-sub){text-shadow:0 2px 10px rgba(0,0,60,.5);}')
+    html = html.replace('<html lang="it">', '<html lang="it" class="pano">', 1)
+    return html.replace('</head>', '<style>' + ''.join(css) + '</style></head>', 1)
 
 
 def build_html(data):

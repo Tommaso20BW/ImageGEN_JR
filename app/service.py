@@ -1489,7 +1489,7 @@ class Service:
 
     def _results_png(self, data):
         """Risultati della giornata per l'album: l'anteprima appena fatta, se recente, o un render nuovo."""
-        results = {'kind': 'table', 'competition': data['competition'], 'view': 'results',
+        results = {'kind': 'table', 'competition': data['competition'], 'view': 'results', 'album': True,
                    **({'matches': data['matches']} if data.get('matches') else {})}
         fingerprint = self._fingerprint(results)
         with self.preview_cache_lock:

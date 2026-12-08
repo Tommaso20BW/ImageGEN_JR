@@ -302,14 +302,17 @@ class Renderer:
             if data.get('view') == 'results':                     # risultati della giornata: solo 3:4
                 from graphics import risultati
 
-                return risultati.render(data['competition'], matches=data.get('matches'))
+                return risultati.render(data['competition'], matches=data.get('matches'),
+                                        pano='R' if data.get('album') else None)
             if data.get('view') == 'bracket':
                 from graphics import tabellone
 
                 return tabellone.render(data['competition'], story=bool(data.get('story')))
             from graphics import classifica
 
-            return classifica.render(data['competition'], story=bool(data.get('story')))
+            story = bool(data.get('story'))
+            return classifica.render(data['competition'], story=story,
+                                     pano='L' if data.get('with_results') and not story else None)
 
         if kind in ('igq', 'xq', 'thq'):
             from graphics import ig_quote

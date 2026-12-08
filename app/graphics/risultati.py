@@ -33,21 +33,24 @@ html.story .card .t-logo img{width:34px;height:34px;}
 '''
 
 
-def render(competition, story=False, matches=None):
-    """PNG dei risultati dell'ultima giornata (SA, UCL, UEL o UECL); matches = solo quelle partite."""
+def render(competition, story=False, matches=None, pano=None):
+    """PNG dei risultati dell'ultima giornata (SA, UCL, UEL o UECL); matches = solo quelle partite.
+    pano='R': seconda foto dell'album dopo la classifica (sfondo disteso sulle due foto)."""
     import risultati_data
     data = risultati_data.fetch(competition)
-    png = render_data(risultati_data.scegli(data, matches), story)
+    png = render_data(risultati_data.scegli(data, matches), story, pano)
     _last[data['competition']] = data
     return png
 
 
-def render_data(data, story=False):
+def render_data(data, story=False, pano=None):
     data = json.loads(json.dumps(data))
     _embed_logos(data)
     html = build_html(data)
     if story:
         html = cl.story_html(html, STORY_CSS + cl.story_backgrounds('comp-'))
+    elif pano:
+        html = cl.pano_html(html, pano, data.get('competition'))
     try:
         png = render_html(html, page=cl.STORY_PAGE if story else cl.PAGE)
     except Exception as exc:  # noqa: BLE001 - errore della pagina -> messaggio leggibile

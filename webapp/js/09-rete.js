@@ -487,7 +487,7 @@ async function previewGraphic(keepBusy=false) {   // keepBusy: continua il caric
     const [blob, story, results] = await Promise.all([
       fetchPreview(raw),
       dual ? fetchPreview(JSON.stringify(storyPayload(payload))) : null,
-      album ? fetchPreview(JSON.stringify({...payload, data:{kind:'table', competition:payload.data.competition, view:'results',
+      album ? fetchPreview(JSON.stringify({...payload, data:{kind:'table', competition:payload.data.competition, view:'results', album:true,
         ...(payload.data.matches ? {matches:payload.data.matches} : {})}})) : null,
     ]);
 

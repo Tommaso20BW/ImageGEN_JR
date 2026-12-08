@@ -116,8 +116,8 @@ const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').re
 function render(data){
   const comp = data.competition;
   document.body.className = 'th-' + (data.theme || comp);
-  document.getElementById('title').textContent = TITLES[comp] || data.competition_name;
-  document.getElementById('sub').textContent = `Tabellone · ${data.stagione || ''}`;
+  document.getElementById('title').textContent = 'TABELLONE';     // il tipo di grafica; la competizione nel sottotitolo
+  document.getElementById('sub').textContent = `${TITLES[comp] || data.competition_name} · ${data.stagione || ''}`;
 
   const rounds = data.rounds, side = rounds.length - 1;          // turni per lato, finale esclusa
   const area = document.getElementById('bracket');

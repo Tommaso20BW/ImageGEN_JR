@@ -37,6 +37,11 @@ class PayloadTests(unittest.TestCase):
     def test_not_for_european_bracket(self):
         self.assertNotIn('with_results', self.parse(table(competition='UCL', view='bracket', with_results=True)))
 
+    def test_album_flag_only_for_results(self):
+        self.assertIs(self.parse(table(competition='SA', view='results', album=True))['album'], True)
+        self.assertNotIn('album', self.parse(table(competition='SA', view='results')))
+        self.assertNotIn('album', self.parse(table(competition='SA', album=True)))
+
     def test_only_when_true(self):
         self.assertNotIn('with_results', self.parse(table(competition='SA', with_results='yes')))
         self.assertNotIn('with_results', self.parse(table(competition='SA')))
@@ -92,7 +97,7 @@ class ResultsPngTests(unittest.TestCase):
 
     def test_uses_fresh_preview(self):
         svc = self.svc()
-        results = {'kind': 'table', 'competition': 'SA', 'view': 'results'}
+        results = {'kind': 'table', 'competition': 'SA', 'view': 'results', 'album': True}   # anteprima della seconda foto
         svc._cache_put({'fingerprint': svc._fingerprint(results), 'png': b'anteprima', 'updated': 1e12})
         self.assertEqual(svc._results_png({'kind': 'table', 'competition': 'SA', 'with_results': True}), b'anteprima')
 

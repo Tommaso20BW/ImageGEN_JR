@@ -152,6 +152,7 @@
   body.comp-SA .legend-item.date{font-size:.8rem;}
 </style>
 <script>
+const NOMI = {SA:'Serie A', CI:'Coppa Italia', UCL:'Champions League', UEL:'Europa League', UECL:'Conference League'};
 const TITOLI = {SA:'SERIE A', CI:'COPPA ITALIA', UCL:'CHAMPIONS LEAGUE', UEL:'EUROPA LEAGUE', UECL:'CONFERENCE LEAGUE'};
 const ICONE = {SA:'serie-a-scudetto.png', CI:'coppa-italia-mark.png', UCL:'ucl-mark.png', UEL:'uel-mark.png', UECL:'uecl-mark.png'};
 function nota(p){
@@ -218,10 +219,10 @@ function renderRisultati(data){
   const n = partite.length, k = n <= 6 ? 1.45 : n <= 8 ? 1.12 : 1;
   document.body.style.setProperty('--k', k);
   document.body.style.setProperty('--kn', Math.min(k, 1.2));    // i nomi crescono meno: devono starci
-  document.getElementById('heroTitle').textContent = TITOLI[key] || TITOLI.SA;
+  document.getElementById('heroTitle').textContent = 'RISULTATI';     // il tipo di grafica; la competizione nel sottotitolo
   document.getElementById('competitionIcon').src = ICONE[key] || ICONE.SA;
   const turno = data.giornata ? `Giornata ${data.giornata}` : (data.turno || '');
-  document.getElementById('heroSub').textContent = ['Risultati', turno, data.stagione].filter(Boolean).join(' · ');
+  document.getElementById('heroSub').textContent = [NOMI[key] || NOMI.SA, turno, data.stagione].filter(Boolean).join(' · ');
   const area = document.getElementById('tableArea');
   if (layout === 'slim' && n <= 4) {
     // Poche partite (Coppa Italia): una tessera grande per partita, alte quanto serve a riempire il riquadro
