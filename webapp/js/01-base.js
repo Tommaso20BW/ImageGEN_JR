@@ -132,7 +132,7 @@ const REQUESTS = [
   {id:'ita',    kind:'ita',   icon:'ita', title:'Italia',       desc:'Grafiche della Nazionale', keys:'nazionale azzurri'}
 ];
 // Ordine dagli invii veri (3/11-7/12/2026: 205 grafiche): Notizie in cima (ogni giorno), poi le più usate
-// (Storia IG 65, Pre-gara 57, Giocatori 24, Classifiche 18, Citazioni 13); in fondo la partita in diretta, che fa già il bot.
+// (Storia IG 65, Pre-gara 57, Giocatori 24, Classifiche 18, Citazioni 13); poi la partita in diretta (la fa già il bot) e la Nazionale.
 const HOME_GROUPS = [
   {icon:'g-news', title:'Notizie',               ids:['news','dich']},
   {icon:'jr', title:'Post e storie',             ids:['igbn','jr']},
@@ -140,9 +140,9 @@ const HOME_GROUPS = [
   {icon:'motm', title:'Giocatori',               ids:['af','awards','bday','rin']},
   {icon:'table', title:'Classifiche e calendario', ids:['table','cal']},
   {icon:'igq', title:'Citazioni',                ids:['igq','xq','thq']},
-  {icon:'ita', title:'Nazionale',                ids:['ita','conv']},
   {icon:'g-events', title:'Fasi della partita', ids:['kick','half','second','end90','full']},
   {icon:'g-play', title:'In partita',            ids:['goal','saved','sub','stats']},
+  {icon:'ita', title:'Nazionale',                ids:['ita','conv']},
   {icon:'free', title:'Altro',                   ids:['free']}          // Ultimi invii: in Impostazioni
 ];
 const currentRequest = () => REQUESTS.find(r => r.kind === kind && ((kind !== 'match' && kind !== 'dich') || (r.phase || '') === phase));   // Dichiarazioni e News: stesso flusso, phase 'news';
