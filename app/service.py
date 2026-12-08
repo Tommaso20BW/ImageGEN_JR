@@ -982,6 +982,10 @@ class Service:
             from graphics import tabellone
             raw = json.dumps((tabellone._last.get(comp) or {}).get('rounds'), sort_keys=True, ensure_ascii=False, default=str)
             return hashlib.sha256(raw.encode('utf-8')).hexdigest()[:16]
+        if data.get('view') == 'matchweek':
+            from graphics import matchweek
+            raw = json.dumps((matchweek._last.get(comp) or {}).get('partite'), sort_keys=True, ensure_ascii=False, default=str)
+            return hashlib.sha256(raw.encode('utf-8')).hexdigest()[:16]
         from graphics import classifica
         snap = classifica._last.get(comp) or {}
         raw = json.dumps(snap.get('classifica'), sort_keys=True, ensure_ascii=False, default=str)
@@ -2307,7 +2311,8 @@ def _send_detail(data):
     if kind == 'table':
         names = {'SA': 'Serie A', 'CI': 'Coppa Italia', 'UCL': 'Champions League', 'UEL': 'Europa League',
                  'UECL': 'Conference League'}
-        return {**empty, 'player': names.get(str(data.get('competition') or ''), '')}
+        return {**empty, 'player': names.get(str(data.get('competition') or ''), ''),
+                **({'note': 'Matchweek'} if data.get('view') == 'matchweek' else {})}
     if kind == 'jr':
         style = {'classic': 'Classica', 'blur': 'Sfocata', 'collage': 'Collage',
                  'title': 'Titolo'}.get(data.get('style'), '')

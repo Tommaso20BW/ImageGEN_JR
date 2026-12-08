@@ -1,0 +1,73 @@
+<!-- MATCHWEEK: partite della prossima giornata di Serie A, sopra la pagina della classifica (template.html)
+     che dà intestazione, sfondo e logo JR. Una colonna: divisore per ogni giorno, poi una riga per partita
+     (casa · stemma · orario · stemma · trasferta) con posizione e punti in classifica sotto il nome.
+     La Juve: riga come le altre, solo l'orario in una pillola blu. -->
+<style>
+  body{--acc:#0757d7;--name:#08245e;--dim:#7d96ba;--line2:#dce8f8;--hl:linear-gradient(100deg,#052878 0%,#0757d7 60%,#168bd4 100%);}
+  .table-area{display:flex;flex-direction:column;padding:18px 26px 16px;}
+  .mw{flex:1;display:flex;flex-direction:column;min-height:0;}
+  .dv{flex:none;display:flex;align-items:center;gap:14px;padding:14px 4px 8px;font:900 .82rem/1 var(--f-body),sans-serif;letter-spacing:.22em;
+      text-transform:uppercase;color:var(--acc);white-space:nowrap;}
+  .dv:first-child{padding-top:2px;}
+  .dv::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,var(--acc),rgba(7,87,215,0));}
+  .r{position:relative;flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 46px 120px 46px minmax(0,1fr);
+     align-items:center;column-gap:14px;padding:0 20px;border-bottom:1.5px solid var(--line2);}
+  .r.last{border-bottom:0;}
+  .side{display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .side.home{align-items:flex-end;text-align:right;}
+  .side.away{align-items:flex-start;}
+  .t-name{font-family:var(--f-display),sans-serif;font-weight:800;font-size:1.3rem;line-height:1;text-transform:uppercase;
+     white-space:nowrap;overflow:hidden;max-width:100%;color:var(--name);}
+  .pos{font:800 .7rem/1 var(--f-body),sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);white-space:nowrap;}
+  .pos b{color:var(--acc);font-weight:900;}
+  .t-logo{display:flex;align-items:center;justify-content:center;}
+  .t-logo img{width:42px;height:42px;object-fit:contain;}
+  .t-logo.white img{filter:brightness(0);}
+  .o{justify-self:center;font-family:var(--f-num),sans-serif;font-weight:900;font-variant-numeric:tabular-nums;font-size:1.5rem;
+     line-height:1;color:var(--name);white-space:nowrap;}
+  .o.tbd{font-size:.8rem;letter-spacing:.12em;color:var(--dim);}
+  .r.hl .o{background:var(--hl);color:#fff;border-radius:999px;padding:10px 18px 9px;box-shadow:0 8px 16px -10px rgba(7,87,215,.8);}
+  .legend-item.date{font-size:.8rem;letter-spacing:.14em;}
+</style>
+<script>
+const GIORNI = ['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'];
+const MESI = ['','Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+const BIANCHI = new Set(['Juventus']);      // stemmi bianchi: neri sullo sfondo chiaro
+function esc(v){ return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function logo(src, nome){ return `<div class="t-logo${BIANCHI.has(nome) ? ' white' : ''}"><img src="${esc(src)}" alt=""></div>`; }
+function giorno(iso){
+  if (!iso) return 'Data da definire';
+  const d = new Date(iso + 'T12:00:00');
+  return `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth() + 1]}`;
+}
+
+function renderMatchweek(data){
+  const T = {};
+  (data.classifica || []).forEach(r => T[r.team] = r);
+  const pos = n => T[n] ? `<div class="pos"><b>${T[n].pos}°</b> · ${T[n].pt} pt</div>` : '';
+  const side = (n, cls) => `<div class="side ${cls}"><div class="t-name">${esc(n)}</div>${pos(n)}</div>`;
+  const P = data.partite || [];
+  let out = '', prev = null;
+  P.forEach((p, i) => {
+    if (p.giorno !== prev) { out += `<div class="dv">${esc(giorno(p.giorno))}</div>`; prev = p.giorno; }
+    const last = !P[i + 1] || P[i + 1].giorno !== p.giorno;
+    const juve = p.home === 'Juventus' || p.away === 'Juventus';
+    const ora = p.ora ? `<div class="o">${esc(p.ora)}</div>` : `<div class="o tbd">${p.stato === 'rinviata' ? 'RINVIATA' : 'DA DEFINIRE'}</div>`;
+    out += `<div class="r${juve ? ' hl' : ''}${last ? ' last' : ''}">${side(p.home, 'home')}${logo(p.home_logo, p.home)}${ora}`
+         + `${logo(p.away_logo, p.away)}${side(p.away, 'away')}</div>`;
+  });
+  document.body.className = 'comp-SA';
+  document.getElementById('heroTitle').textContent = 'MATCHWEEK';
+  document.getElementById('competitionIcon').src = 'serie-a-scudetto.png';
+  document.getElementById('heroSub').textContent = ['Serie A', data.giornata ? `Giornata ${data.giornata}` : '', data.stagione]
+    .filter(Boolean).join(' · ');
+  document.getElementById('tableArea').innerHTML = `<div class="mw">${out}</div>`;
+  document.getElementById('legend').innerHTML = `<div class="legend-item date">${[data.date, 'Orari italiani'].filter(Boolean).map(esc).join(' · ')}</div>`;
+  // Nomi troppo lunghi: si stringono finché ci stanno
+  document.querySelectorAll('.t-name').forEach(n => {
+    let f = parseFloat(getComputedStyle(n).fontSize);
+    while (n.scrollWidth > n.clientWidth && f > 12) { f -= .5; n.style.fontSize = f + 'px'; }
+  });
+}
+renderMatchweek(window.__MATCHWEEK__);
+</script>

@@ -304,6 +304,10 @@ class Renderer:
 
                 return risultati.render(data['competition'], matches=data.get('matches'),
                                         pano='R' if data.get('album') else None)
+            if data.get('view') == 'matchweek':                   # prossima giornata di Serie A
+                from graphics import matchweek
+
+                return matchweek.render(story=bool(data.get('story')))
             if data.get('view') == 'bracket':
                 from graphics import tabellone
 

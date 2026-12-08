@@ -534,6 +534,9 @@ def _other_caption(data):
         if comp == 'CI' or (data.get('view') == 'bracket' and comp not in BRACKET_NAMES):
             return f"{E_CI}{E_UP} Tabellone<b> Coppa Italia </b>aggiornato."
         flag, name = TABLES.get(comp, ('', ''))
+        if data.get('view') == 'matchweek':      # prossima giornata: 🇮🇹⚔️ Serie A | Matchweek + 📆 15ª Giornata
+            round_ = _giornata(comp, 'matchweek')
+            return f"{flag}{E_VS}<b> {name} | Matchweek</b>" + (f"\n{E_DAY}<i> {round_}ª Giornata</i>" if round_ else '')
         if data.get('view') == 'results':
             text = f"{flag}⚽️<b> {name} | Risultati</b>"
             round_ = _giornata(comp, 'risultati')
@@ -734,6 +737,9 @@ def _x_other(data):
         icon, name = X_TABLES.get(comp, ('', ''))
         if data.get('view') == 'bracket':
             return f"🆙{icon} Tabellone {x_tag(BRACKET_NAMES[comp])} aggiornato."
+        if data.get('view') == 'matchweek':
+            round_ = _giornata(comp, 'matchweek')
+            return f"⚔️{icon} {name} | Matchweek" + (f"\n📆 {round_}ª Giornata" if round_ else '')
         results = data.get('view') == 'results'
         text = f"{'⚽️' if results else '📊'}{icon} {name} | {'Risultati' if results else 'Classifica'}"
         round_ = _giornata(comp, 'risultati' if results else 'classifica')

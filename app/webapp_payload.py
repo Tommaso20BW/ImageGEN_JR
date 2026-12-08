@@ -355,7 +355,9 @@ def _build_state(envelope, catalog, now, expected_session):
         # Coppa Italia: solo tabellone. Serie A: solo classifica. Coppe europee: classifica o tabellone.
         # "results": i risultati della giornata da soli (l'anteprima della Mini App per l'album).
         view = 'bracket' if competition == 'CI' else str(incoming.get('view') or 'table')
-        if view not in ('table', 'bracket', 'results') or (competition == 'SA' and view == 'bracket'):
+        # "matchweek": le partite della prossima giornata (solo Serie A), post e storia.
+        if (view not in ('table', 'bracket', 'results', 'matchweek') or (competition == 'SA' and view == 'bracket')
+                or (competition != 'SA' and view == 'matchweek')):
             raise ValueError('Scegli classifica o tabellone.')
         data = {'kind': 'table', 'competition': competition}
         if view != 'table':

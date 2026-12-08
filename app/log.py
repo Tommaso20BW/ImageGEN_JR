@@ -59,7 +59,7 @@ def kind_name(kind):
 def graphic_name(data):
     """Nome della grafica per il log: "Half Time", "Italia · Half Time"..."""
     view = data.get('view') if data.get('kind') == 'table' else None
-    name = {'bracket': 'Tabellone', 'results': 'Risultati'}.get(view) or kind_name(data.get('kind'))
+    name = {'bracket': 'Tabellone', 'results': 'Risultati', 'matchweek': 'Matchweek'}.get(view) or kind_name(data.get('kind'))
     return f'Italia · {name}' if data.get('team') == 'italy' else name
 
 

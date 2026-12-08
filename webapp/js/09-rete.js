@@ -475,8 +475,9 @@ async function previewGraphic(keepBusy=false) {   // keepBusy: continua il caric
     $('backButton').disabled = true;
     $('nextButton').textContent = 'Anteprima…';
     const bracket = kind === 'table' && tableViewOf() === 'bracket';    // tempi e testo a parte: ci mette di più
+    const mw = kind === 'table' && tableViewOf() === 'matchweek';
     if (!(keepBusy && busy)) showBusy('Genero l’anteprima…',bracket ? 'Leggo il tabellone aggiornato da Diretta.it.'
-      : BUSY_SUB[realKind()] || '',bracket ? 'bracket' : realKind());
+      : mw ? 'Leggo la prossima giornata da Diretta.it.' : BUSY_SUB[realKind()] || '',bracket ? 'bracket' : realKind());
 
     // Compleanno (anche ex calciatori), Starting XI, Probabili, Squad List, Classifica, Tabellone e Man of the Match:
     // anche la versione per le storie IG, preparata insieme al 3:4.

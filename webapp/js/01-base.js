@@ -198,8 +198,9 @@ const TABLE_COMPS = [['SA','Serie A'],['CI','Coppa Italia'],['UCL','Champions Le
 // Serie A: solo classifica. Coppa Italia: solo tabellone. Coppe europee: si sceglie.
 // Classifica e tabellone della Coppa Italia: il post è un album con i risultati della giornata.
 const TABLE_VIEWS = [['table','Classifica'],['bracket','Tabellone']];
-// Serie A: classifica (con tutti i risultati) o personalizzata (solo i risultati delle partite scelte).
-const SA_VIEWS = [['table','Classifica'],['custom','Personalizzata']];
+// Serie A: classifica (con tutti i risultati), personalizzata (solo i risultati delle partite scelte)
+// o matchweek (le partite della prossima giornata, post e storia).
+const SA_VIEWS = [['table','Classifica'],['custom','Personalizzata'],['matchweek','Matchweek']];
 const tableViews = () => tableComp === 'SA' ? SA_VIEWS : TABLE_VIEWS;
 const tableCustom = () => tableComp === 'SA' && tableView === 'custom';
 const tableViewOf = () => tableComp === 'CI' ? 'bracket' : tableCustom() ? 'results' : tableView;

@@ -825,9 +825,9 @@ function updateScreenValues() {
     buildFlow();
   });
   renderOptions('tableViewOpts',tableViews(),tableView,v => { tableView = v; buildFlow(); });
-  $('tableViewTitle').textContent = tableComp === 'SA' ? 'Classifica o personalizzata?' : 'Classifica o tabellone?';
+  $('tableViewTitle').textContent = tableComp === 'SA' ? 'Che grafica?' : 'Classifica o tabellone?';
   $('tableViewLead').textContent = tableComp === 'SA'
-    ? 'Classifica: il post arriva con tutti i risultati della giornata come seconda foto. Personalizzata: solo i risultati delle partite che scegli.'
+    ? 'Classifica: il post arriva con tutti i risultati della giornata come seconda foto. Personalizzata: solo i risultati delle partite che scegli. Matchweek: le partite della prossima giornata.'
     : 'Classifica: il post arriva con i risultati della giornata come seconda foto. Tabellone: la fase a eliminazione diretta.';
   renderOptions('calMonthOpts',CAL_MONTHS.map((m,i) => [String(i + 1),m]),String(calMonth || ''),v => { if (calMonth !== Number(v)) calRows = []; calMonth = Number(v); autoCalendar(); });
   const poseList = posesForPlayer();
