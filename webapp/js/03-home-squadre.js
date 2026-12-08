@@ -181,11 +181,43 @@ function renderHome() {
         '<svg class="hm-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
       b.querySelector('.hm-name').textContent = r.title;
       b.querySelector('.hm-desc').textContent = r.desc;
-      b.addEventListener('click',() => (r.kind === 'free' ? frStart(r) : openRequest(r)));
+      b.dataset.find = homeNorm([r.title, r.desc, r.keys, g.title].join(' '));
+      b.addEventListener('click',() => { homeSearch(''); (r.kind === 'free' ? frStart(r) : openRequest(r)); });
       list.appendChild(b);
     });
     box.appendChild(sec);
   });
+  const q = $('homeQ');
+  q.addEventListener('input', () => homeSearch(q.value, true));
+  q.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const first = box.querySelector('.hm-item:not([hidden])');
+    if (q.value.trim() && first) { q.blur(); first.click(); }     // Invio: apre il primo risultato
+  });
+  $('homeQx').addEventListener('click', () => { homeSearch(''); q.focus(); });
+}
+
+// Ricerca della home: ogni parola scritta deve stare nel nome, nella descrizione, nelle parole chiave
+// o nel gruppo (senza accenti); i gruppi senza risultati spariscono.
+const homeNorm = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+function homeSearch(text, typed) {
+  const q = $('homeQ'), words = homeNorm(text).split(/\s+/).filter(Boolean);
+  if (!typed) q.value = text;
+  $('homeQx').hidden = !q.value;
+  let any = false;
+  document.querySelectorAll('#homeList .hm-group').forEach(sec => {
+    let last = null;
+    sec.querySelectorAll('.hm-item').forEach(b => {
+      b.hidden = !words.every(w => b.dataset.find.includes(w));
+      b.classList.remove('hm-last');
+      if (!b.hidden) last = b;
+    });
+    if (last) last.classList.add('hm-last');
+    sec.hidden = !last;
+    any = any || !!last;
+  });
+  $('homeNone').hidden = any;
 }
 
 // Etichetta in alto di ogni pagina: nome della richiesta.

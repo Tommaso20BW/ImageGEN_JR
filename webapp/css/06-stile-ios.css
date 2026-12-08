@@ -601,3 +601,15 @@ html[data-theme="dark"] .mod-sh .dt-box,html[data-theme="dark"] .mod-sh .cal-sea
 .mod-sh .btn.ghost{background:var(--bg)}
 html[data-theme="dark"] .mod-sh .btn.ghost{background:#3A3A3C}
 .mod-sh .mod-top .cal-back{grid-column:1;justify-self:start}
+
+/* Home: ricerca come su Impostazioni di iPhone, sotto il titolo grande */
+.hm-search{display:flex;align-items:center;gap:6px;height:38px;margin:10px 0 0;padding:0 8px;border-radius:11px;background:rgba(118,118,128,.12);cursor:text}
+html[data-theme="dark"] .hm-search{background:rgba(118,118,128,.24)}
+.hm-search>svg{flex:0 0 auto;width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:2.2;stroke-linecap:round}
+.hm-search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:17px;padding:0}
+.hm-search input::placeholder{color:var(--muted)}
+.hm-qx{flex:0 0 auto;display:grid;place-items:center;width:28px;height:28px;margin-right:-4px;border:0;background:none;padding:0;cursor:pointer}
+.hm-qx svg{width:18px;height:18px;fill:var(--muted);stroke:var(--surface);stroke-width:2;stroke-linecap:round;opacity:.8}
+.hm-item.hm-last{border-bottom:0!important}
+.hm-item[hidden],.hm-group[hidden]{display:none!important}
+.hm-none{margin:28px 0 0;text-align:center;color:var(--muted);font-size:17px}
