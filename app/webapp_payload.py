@@ -823,8 +823,9 @@ def parse_webapp_request(envelope, catalog, now, expected_session):
         expected_session,
     )
     data = state['data']
-    if (data.get('kind') in STORY_KINDS and data.get('team') != 'italy' and data.get('view') != 'results'
-            and envelope['data'].get('story') is True):          # risultati: solo post, niente storia
+    if (data.get('kind') in STORY_KINDS and data.get('team') != 'italy'
+            and data.get('view') not in ('results', 'matchweek')
+            and envelope['data'].get('story') is True):          # risultati e matchweek: solo post, niente storia
         data['story'] = True
         data.pop('with_results', None)                           # la storia è della sola classifica
     return state

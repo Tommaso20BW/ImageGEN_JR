@@ -33,11 +33,11 @@ DATA = {'competition': 'SA', 'giornata': 15, 'date': '11–14 Dicembre', 'stagio
 
 
 class PayloadTests(unittest.TestCase):
-    def test_serie_a_matchweek_post_and_story(self):
+    def test_serie_a_matchweek_solo_post(self):
         state = webapp_payload.parse_webapp_request(envelope('SA'), None, 0, 's1')
         self.assertEqual(state['data'], {'kind': 'table', 'competition': 'SA', 'view': 'matchweek'})
         state = webapp_payload.parse_webapp_request(envelope('SA', story=True), None, 0, 's1')
-        self.assertTrue(state['data']['story'])           # la matchweek ha anche la storia
+        self.assertNotIn('story', state['data'])          # niente storia IG: solo il post
 
     def test_only_serie_a(self):
         for comp in ('UCL', 'UEL'):

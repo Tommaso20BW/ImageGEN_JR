@@ -307,7 +307,7 @@ class Renderer:
             if data.get('view') == 'matchweek':                   # prossima giornata di Serie A
                 from graphics import matchweek
 
-                return matchweek.render(story=bool(data.get('story')))
+                return matchweek.render()
             if data.get('view') == 'bracket':
                 from graphics import tabellone
 

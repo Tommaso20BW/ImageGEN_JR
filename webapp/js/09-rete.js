@@ -436,8 +436,9 @@ function initLayoutEditor() {
 }
 
 const DUAL_KINDS = new Set(['bday','bdold','xi','pxi','squad','table','motm','igc','igq','xq','thq']);
-// Risultati della giornata: solo post, la storia c'è per la classifica.
-const isDualPayload = p => !LIVE && !!p && !!p.data && DUAL_KINDS.has(p.data.kind) && p.data.team !== 'italy' && p.data.view !== 'results';
+// Risultati della giornata e Matchweek: solo post, la storia c'è per la classifica.
+const isDualPayload = p => !LIVE && !!p && !!p.data && DUAL_KINDS.has(p.data.kind) && p.data.team !== 'italy'
+  && !['results','matchweek'].includes(p.data.view);
 // Versione 9:16: nelle citazioni "story" vuol dire già citare una storia, quindi si chiede con "vertical".
 const storyPayload = p => ({...p, data:{...p.data, ...(isQuoteKind(p.data.kind) ? {vertical:true} : {story:true})}});
 
