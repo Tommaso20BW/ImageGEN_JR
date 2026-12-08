@@ -27,7 +27,6 @@
      line-height:1;color:var(--name);white-space:nowrap;}
   .o.tbd{font-size:.8rem;letter-spacing:.12em;color:var(--dim);}
   .r.hl .o{background:var(--hl);color:#fff;border-radius:999px;padding:10px 18px 9px;box-shadow:0 8px 16px -10px rgba(7,87,215,.8);}
-  .legend-item.date{font-size:.8rem;letter-spacing:.14em;}
 </style>
 <script>
 const GIORNI = ['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'];
@@ -62,7 +61,7 @@ function renderMatchweek(data){
   document.getElementById('heroSub').textContent = ['Serie A', data.giornata ? `Giornata ${data.giornata}` : '', data.stagione]
     .filter(Boolean).join(' · ');
   document.getElementById('tableArea').innerHTML = `<div class="mw">${out}</div>`;
-  document.getElementById('legend').innerHTML = `<div class="legend-item date">${[data.date, 'Orari italiani'].filter(Boolean).map(esc).join(' · ')}</div>`;
+  document.getElementById('legend').innerHTML = '';     // niente date né "orari italiani": bastano i divisori
   // Nomi troppo lunghi: si stringono finché ci stanno
   document.querySelectorAll('.t-name').forEach(n => {
     let f = parseFloat(getComputedStyle(n).fontSize);
