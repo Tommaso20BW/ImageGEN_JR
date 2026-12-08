@@ -34,6 +34,17 @@ function renderCalRows() {
   $('calSummary').textContent = calRows.length ? `${calRows.length} / ${CAL_MAX} partite` : 'Nessuna partita: tocca un giorno per aggiungerla.';
 }
 
+// Turno: numero = giornata (14 -> 14ª sulla carta); fasi delle coppe come le scrive fixtures.py.
+const CAL_KO = [['1/32','Trentaduesimi'],['1/16','Sedicesimi'],['PLAYOFF','Playoff'],['1/8','Ottavi'],['1/4','Quarti'],
+  ['1/2','Semifinale'],['FINALE','Finale']];
+function calRoundDay(r) { const m = String(r || '').trim().match(/^(\d{1,2})\s*[ªº°aA]?$/); return m && Number(m[1]) ? String(Number(m[1])) : ''; }
+function calRoundLabel(r) {
+  const day = calRoundDay(r);
+  if (day) return `${day}ª giornata`;
+  const ko = CAL_KO.find(([code]) => code === String(r || '').trim().toUpperCase());
+  return ko ? ko[1] : String(r || '').trim();
+}
+
 function openCalSheet(day) {
   const [y, m] = calYearMonth();
   const row = calRows.find(r => Number(r.day) === day);
@@ -41,66 +52,90 @@ function openCalSheet(day) {
     round: row ? row.round || '' : '', isNew: !row};
   const w = CAL_DOW[new Date(y, m - 1, day).getDay()];
   $('calShTitle').textContent = `${w.charAt(0).toUpperCase()}${w.slice(1)} ${day} ${CAL_MONTHS[m - 1].toLowerCase()}`;
-  $('calShQ').value = row ? displayTeamName(row.team) : '';
-  $('calShRound').value = calEdit.round;
   $('calShDel').hidden = !row;
   $('calShDel').parentElement.classList.toggle('solo', !row);
   $('calShErr').textContent = '';
   calSheetSync();
   $('calOv').classList.add('open');
   renderCalRows();
-  if (!row) setTimeout(() => $('calShQ').focus(), 50);
+  calPage(row ? 'main' : 'team');          // giorno vuoto: subito la ricerca dell'avversario
+}
+
+// Pagine del foglio: main (le quattro righe) o team / comp / round (elenchi con "‹ Indietro").
+function calPage(name) {
+  ['main', 'team', 'comp', 'round'].forEach(n => { $(`calPg${n.charAt(0).toUpperCase()}${n.slice(1)}`).hidden = n !== name; });
+  $('calSh').scrollTop = 0;
+  if (name === 'team') {
+    $('calShQ').value = '';
+    calTeamList();
+    setTimeout(() => $('calShQ').focus(), 50);
+  } else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (name === 'round') $('calShDay').value = calRoundDay(calEdit.round);
 }
 
 function closeCalSheet() {
   if (!calEdit) return;
   calEdit = null;
   $('calOv').classList.remove('open');
-  if ($('calShQ') === document.activeElement) $('calShQ').blur();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   if (flow[flowIndex] === 'calrows') renderCalRows();
 }
 
 function calSheetSync() {
-  fillLogo($('calShLogo'), calEdit.team ? calTeam(calEdit.team) : null);
+  const team = calEdit.team ? calTeam(calEdit.team) : null;
+  fillLogo($('calShLogo'), team);
+  $('calShLogo').hidden = !team;
+  $('calShTeam').textContent = calEdit.team ? displayTeamName(calEdit.team) : 'Scegli';
+  $('calShCompV').textContent = COMP_SHORT[calEdit.competition] || 'Nessuna';
+  $('calShRoundV').textContent = calRoundLabel(calEdit.round) || 'Nessuno';
   $('calSh').querySelectorAll('.cal-seg button').forEach(b => {
     const on = b.dataset.side === calEdit.side;
     b.classList.toggle('on', on);
     b.setAttribute('aria-checked', on ? 'true' : 'false');
   });
-  $('calShComp').querySelectorAll('button').forEach(b => {
+  $('calShComp').querySelectorAll('[data-comp]').forEach(b => {
     const on = b.dataset.comp === calEdit.competition;
     b.classList.toggle('on', on);
     b.setAttribute('aria-checked', on ? 'true' : 'false');
   });
+  const day = calRoundDay(calEdit.round);
+  $('calRDay').classList.toggle('on', !!day);
+  $('calPgRound').querySelectorAll('[data-round]').forEach(b => {
+    const on = !day && b.dataset.round === String(calEdit.round || '').trim().toUpperCase();
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+}
+
+// Avversario: elenco delle squadre trovate (la scelta torna alle righe).
+function calTeamList() {
   const box = $('calShSug');
   box.innerHTML = '';
   const q = $('calShQ').value;
-  if (!norm(q) || (calEdit.team && norm(displayTeamName(calEdit.team)) === norm(q))) return;
-  searchTeams(teams, q).slice(0, 4).forEach(team => {
+  const found = norm(q) ? searchTeams(teams, q).slice(0, 8) : (calEdit.team && calTeam(calEdit.team) ? [calTeam(calEdit.team)] : []);
+  box.hidden = !found.length;
+  found.forEach(team => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.innerHTML = '<span class="logo"></span><span></span>';
-    b.lastChild.textContent = displayTeamName(team.name);
+    b.className = 'ios-row cal-r' + (team.name === calEdit.team ? ' on' : '');
+    b.innerHTML = '<span class="logo"></span><span class="lab"></span><span class="ck">✓</span>';
+    b.querySelector('.lab').textContent = displayTeamName(team.name);
     fillLogo(b.firstChild, team);
     b.addEventListener('click', () => {
       calEdit.team = team.name;
-      $('calShQ').value = displayTeamName(team.name);
       $('calShErr').textContent = '';
+      haptic('select');
       calSheetSync();
+      calPage('main');
     });
     box.appendChild(b);
   });
 }
 
 function initCalendarSheet() {
-  $('calShQ').addEventListener('input', () => {
-    const q = norm($('calShQ').value);
-    const exact = teams.find(t => namesFor(t).some(n => norm(n) === q));
-    calEdit.team = exact ? exact.name : '';
-    $('calShErr').textContent = '';
-    calSheetSync();
-  });
-  $('calShRound').addEventListener('input', () => { calEdit.round = $('calShRound').value; });
+  $('calShQ').addEventListener('input', calTeamList);
+  $('calSh').querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { haptic('light'); calPage(b.dataset.go); }));
+  $('calSh').querySelectorAll('.cal-back').forEach(b => b.addEventListener('click', () => { calSheetSync(); calPage('main'); }));
   $('calSh').querySelectorAll('.cal-seg button').forEach(b => b.addEventListener('click', () => {
     calEdit.side = b.dataset.side; haptic('select'); calSheetSync();
   }));
@@ -108,20 +143,44 @@ function initCalendarSheet() {
   Object.entries(COMP_SHORT).forEach(([code, label]) => {
     const b = document.createElement('button');
     b.type = 'button';
+    b.className = 'ios-row cal-r';
     b.dataset.comp = code;
     b.setAttribute('role', 'radio');
-    b.textContent = label;
+    b.innerHTML = '<span class="lab"></span><span class="ck">✓</span>';
+    b.firstChild.textContent = label;
     b.addEventListener('click', () => {
       calEdit.competition = calEdit.competition === code ? '' : code; haptic('select'); calSheetSync();
+      if (calEdit.competition) calPage('main');
     });
     $('calShComp').appendChild(b);
   });
+  // Turno: giornata col numero, oppure una fase delle coppe, oppure nessuno.
+  CAL_KO.forEach(([code, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ios-row cal-r';
+    b.dataset.round = code;
+    b.setAttribute('role', 'radio');
+    b.innerHTML = '<span class="lab"></span><span class="ck">✓</span>';
+    b.firstChild.textContent = label;
+    $('calShKo').appendChild(b);
+  });
+  $('calPgRound').querySelectorAll('[data-round]').forEach(b => b.addEventListener('click', () => {
+    calEdit.round = b.dataset.round; $('calShDay').value = ''; haptic('select'); calSheetSync(); calPage('main');
+  }));
+  $('calShDay').addEventListener('input', () => {
+    const v = $('calShDay').value.replace(/\D/g, '').slice(0, 2);
+    $('calShDay').value = v;
+    calEdit.round = Number(v) ? String(Number(v)) : '';
+    calSheetSync();
+  });
+  $('calShDay').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); calPage('main'); } });
   $('calShSave').addEventListener('click', () => {
-    if (!calEdit.team) { $('calShErr').textContent = 'Scegli l’avversario dall’elenco.'; return; }
+    if (!calEdit.team) { $('calShErr').textContent = 'Scegli l’avversario.'; return; }
     if (calEdit.isNew && calRows.length >= CAL_MAX) { $('calShErr').textContent = `Al massimo ${CAL_MAX} partite.`; return; }
     calRows = calRows.filter(r => Number(r.day) !== calEdit.day);
     calRows.push({day: String(calEdit.day), team: calEdit.team, side: calEdit.side, competition: calEdit.competition,
-      round: calEdit.round.trim()});
+      round: String(calEdit.round || '').trim()});
     calRows.sort((a, b) => a.day - b.day);
     haptic('success');
     clearError();

@@ -1104,14 +1104,34 @@
 <input id="setFile" type="file" accept="image/png,image/webp,image/jpeg" hidden>
 <div id="calOv" class="mod-ov"><div id="calSh" class="mod-sh cal-sh" role="dialog" aria-modal="true" aria-labelledby="calShTitle">
   <div class="mod-bar"></div>
-  <div class="mod-top"><b id="calShTitle"></b><button type="button" id="calShClose">Chiudi</button></div>
-  <label class="cal-search"><span class="logo" id="calShLogo"></span><input id="calShQ" type="text" placeholder="Avversario" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
-  <div id="calShSug" class="cal-sug"></div>
-  <div class="cal-seg" role="radiogroup" aria-label="Casa o trasferta"><button type="button" data-side="home">Casa</button><button type="button" data-side="away">Trasferta</button></div>
-  <div id="calShComp" class="cal-comp" role="radiogroup" aria-label="Competizione"></div>
-  <label class="cal-round"><input id="calShRound" type="text" placeholder="Turno (14, 1/8, FINALE…)" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Turno"></label>
-  <div id="calShErr" class="lnk-err"></div>
-  <div class="cal-sh-btns"><button type="button" id="calShDel" class="btn ghost">Togli</button><button type="button" id="calShSave" class="btn primary">Salva</button></div>
+  <div id="calPgMain" class="cal-pg">
+    <div class="mod-top"><b id="calShTitle"></b><button type="button" id="calShClose">Chiudi</button></div>
+    <div class="ios-list cal-form">
+      <button type="button" class="ios-row cal-r" data-go="team"><span class="lab">Avversario</span><span class="val"><span class="logo" id="calShLogo"></span><span id="calShTeam"></span></span><span class="chev">›</span></button>
+      <div class="ios-row cal-r"><span class="lab">Dove</span><div class="cal-seg" role="radiogroup" aria-label="Casa o trasferta"><button type="button" data-side="home">Casa</button><button type="button" data-side="away">Trasferta</button></div></div>
+      <button type="button" class="ios-row cal-r" data-go="comp"><span class="lab">Competizione</span><span class="val" id="calShCompV"></span><span class="chev">›</span></button>
+      <button type="button" class="ios-row cal-r" data-go="round"><span class="lab">Turno</span><span class="val" id="calShRoundV"></span><span class="chev">›</span></button>
+    </div>
+    <div id="calShErr" class="lnk-err"></div>
+    <div class="cal-sh-btns"><button type="button" id="calShDel" class="btn ghost">Togli</button><button type="button" id="calShSave" class="btn primary">Salva</button></div>
+  </div>
+  <div id="calPgTeam" class="cal-pg" hidden>
+    <div class="mod-top"><button type="button" class="cal-back">‹ Indietro</button><b>Avversario</b></div>
+    <label class="cal-search"><input id="calShQ" type="text" placeholder="Cerca squadra" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
+    <div id="calShSug" class="ios-list cal-form cal-list"></div>
+  </div>
+  <div id="calPgComp" class="cal-pg" hidden>
+    <div class="mod-top"><button type="button" class="cal-back">‹ Indietro</button><b>Competizione</b></div>
+    <div id="calShComp" class="ios-list cal-form cal-list" role="radiogroup" aria-label="Competizione"></div>
+    <div class="cal-cap">Tocca di nuovo quella scelta per toglierla: nessuna = niente simbolo sulla carta.</div>
+  </div>
+  <div id="calPgRound" class="cal-pg" hidden>
+    <div class="mod-top"><button type="button" class="cal-back">‹ Indietro</button><b>Turno</b></div>
+    <div class="ios-list cal-form"><label class="ios-row cal-r" id="calRDay"><span class="lab">Giornata</span><input id="calShDay" class="cal-num" type="text" inputmode="numeric" maxlength="2" placeholder="—" autocomplete="off" aria-label="Numero della giornata"><span class="ck">✓</span></label></div>
+    <div class="cal-cap">Coppe</div>
+    <div id="calShKo" class="ios-list cal-form cal-list" role="radiogroup" aria-label="Fase"></div>
+    <div class="ios-list cal-form cal-list"><button type="button" class="ios-row cal-r" data-round=""><span class="lab muted">Nessuno</span><span class="ck">✓</span></button></div>
+  </div>
 </div></div>
 <div id="lnkOv" class="ask ios-alert-ov" role="dialog" aria-modal="true" aria-labelledby="lnkTitle"><div id="lnkSh" class="ios-alert">
   <div class="ia-body">

@@ -596,7 +596,8 @@ html[data-theme="dark"] .bd-emo-card{background:#2C2C2E}
 .sub-next.done{color:var(--ok);font-weight:800}
 .nat-flag{flex:none;font-size:20px;line-height:1;font-weight:400}
 /* dentro i popup (sfondo grigio chiaro / grigio scuro): campi col colore della pagina */
-.mod-sh .dt-box,.mod-sh .cal-search,.mod-sh .cal-round,.mod-sh .cal-seg{background:var(--bg)}
-html[data-theme="dark"] .mod-sh .dt-box,html[data-theme="dark"] .mod-sh .cal-search,html[data-theme="dark"] .mod-sh .cal-round,html[data-theme="dark"] .mod-sh .cal-seg{background:#1C1C1E}
-.mod-sh .btn.ghost,.mod-sh .cal-comp button:not(.on){background:var(--bg)}
-html[data-theme="dark"] .mod-sh .btn.ghost,html[data-theme="dark"] .mod-sh .cal-comp button:not(.on){background:#3A3A3C}
+.mod-sh .dt-box,.mod-sh .cal-search,.mod-sh .cal-form{background:var(--bg)}
+html[data-theme="dark"] .mod-sh .dt-box,html[data-theme="dark"] .mod-sh .cal-search,html[data-theme="dark"] .mod-sh .cal-form{background:#1C1C1E}
+.mod-sh .btn.ghost{background:var(--bg)}
+html[data-theme="dark"] .mod-sh .btn.ghost{background:#3A3A3C}
+.mod-sh .mod-top .cal-back{grid-column:1;justify-self:start}
