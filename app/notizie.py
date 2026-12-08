@@ -373,7 +373,15 @@ def _groups(segment, line_start):
         if len(re.sub(r'\W', '', name)) < 2 or (single and dich._key(name) in _plain()):
             continue
         out.append((start, start + len(name), name))
-    return sorted(out)
+    # cognomi col trattino (Kolo-Muani, Mac-Allister): un nome solo -> X #KoloMuani;
+    # due squadre (Como-Juventus) restano separate: su X diventano la partita #ComoJuve
+    joined = []
+    for g in sorted(out):
+        if joined and segment[joined[-1][1]:g[0]] == '-' and not (_team_tag(joined[-1][2]) and _team_tag(g[2])):
+            s = joined.pop()[0]
+            g = (s, g[1], segment[s:g[1]])
+        joined.append(g)
+    return joined
 
 
 def _nomi_nel_testo(body):

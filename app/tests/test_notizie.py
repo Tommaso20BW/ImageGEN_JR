@@ -28,6 +28,11 @@ class NotizieTest(unittest.TestCase):
         self.assertIn('Kenan #Yildiz', p['x'])
         self.assertNotIn('##', p['x'])
 
+    def test_cognomi_col_trattino(self):
+        p = n.render('🆙 Il Liverpool vuole Alexis Mac-Allister e Kolo-Muani dopo Como-Juventus.')
+        self.assertEqual(p['x'], '🆙 Il #Liverpool vuole Alexis #MacAllister e #KoloMuani dopo #ComoJuve.')
+        self.assertIn('<b>Alexis Mac-Allister</b> e <b>Kolo-Muani</b>', p['tg'])
+
     def test_flag_second_and_surname_source(self):
         p = n.render('🇬🇧⚠️ Bruno Fernandes resta al Manchester United.\n\nOrnstein')
         self.assertTrue(p['x'].startswith('⚠️🇬🇧 #BrunoFernandes resta al'))
